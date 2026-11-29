@@ -99,7 +99,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 
 | Fase | Subfase | Requisitos | Decisiones | Modelo | Estado |
 |---|---|---|---|---|---|
-| 0 Spec | 0 Enmiendas de SPEC-115 (`draft`) antes de los tests: H1 a H6, C2, C4 a C6, R2 a R4, N5, N6, D19 (FR-013) y C14 a C16; fila en `specs/SPECS_REGISTRY.md` (iteracion 4) | FR-002 a FR-005, FR-009, FR-011 a FR-013, SC-003, SC-012 | C1 a C16, D19, D21 | Opus 5.5 (interactiva) | pendiente |
+| 0 Spec | 0 Enmiendas de SPEC-115 (`draft`) antes de los tests: H1 a H6, C2, C4 a C6, R2 a R4, N5, N6, D19 (FR-013) y C14 a C16; fila en `specs/SPECS_REGISTRY.md` (iteracion 4) | FR-002 a FR-005, FR-009, FR-011 a FR-013, SC-003, SC-012 | C1 a C16, D19, D21 | Opus 5.5 (interactiva) | hecho (b2fbd54) |
 | 1 Nucleo (`shared/llm`) | 1a Tests RED: funciones puras de limite de tasa, contador, validador y punto de llamada (xfail strict por subfase); payloads 429 nuevos | FR-001 a FR-004, FR-006 a FR-010 (contador), FR-013, SC-001 a SC-005, SC-007, SC-008 (contador), SC-011, SC-012 | D1 a D8, D11, D15, D16, D18 | Sonnet 5.5 | pendiente |
 | | 1b `shared/llm/rate_limit.py` (decision, cabeceras, backoff, reloj), `LLMFailure.es_limite_tasa`, `FailureTracker` (presupuesto, conteo, esperas, cooldown, corte, `snapshot`, `is_rate_limit_abort`, `EXIT_RATE_LIMIT`), validador y reloj simulado autouse (GREEN de lo marcado "1b") | FR-001 (campo), FR-002, FR-003 (decision), FR-004, FR-009, FR-010 (contador), FR-013 (estado), SC-002, SC-008 (contador), SC-011 | D1, D2, D5 (estado), D7, D8, D11, D15, D18 (estado) | Sonnet 5.5 | pendiente |
 | | 1c Punto de llamada: presupuesto propio del 429, espera por cabecera o backoff, 429 no transitorio sin espera, espera interrumpible, aviso `INFO` con modelo, corte por limite persistente; ajuste de los conteos de tests existentes (GREEN de "1c") | FR-001, FR-002, FR-003, FR-004, FR-005 (emision), FR-006, FR-008, FR-013, SC-001, SC-003, SC-004, SC-005, SC-012 | D2, D3, D4, D6, D18 | Opus 5.5 | pendiente |
@@ -110,7 +110,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | | 3b `run_seeds`: corte ante 75 y `BATCH_COOLDOWN` con `--jobs 1` | FR-012 (`run_seeds`), SC-010 (`run_seeds`) | D14 | Sonnet 5.5 | pendiente |
 | 4 Docs y enmiendas | 4a Docs: `GEPA_MANEJO_ERRORES.md`, `LLM_CONFIG.md`, `YAML_CONFIG_REFERENCE.md`, `METADATA_REPRODUCIBILIDAD.md`, `DEVELOPMENT.md`, `PROTOCOLO_N_SEEDS.md` | FR-004, FR-005, FR-009, FR-010, FR-011, FR-012 (docs) | todas | Sonnet 5.5 | pendiente |
 | | 4b Enmiendas de SPEC-104 (FR-007, FR-011, FR-015), SPEC-105 (FR-002, FR-011; C10) y SPEC-106 (FR-005) con traza en `historial/sdd.md` | FR-003, FR-005, FR-011 | C10 | Opus 5.5 | pendiente |
-| 5 Revision | 5 Revision integral sin red contra la spec (diff `<commit de 0>..HEAD`); hallazgos al plan | todos | todas | Opus 5.5 | pendiente |
+| 5 Revision | 5 Revision integral sin red contra la spec (diff `b2fbd54..HEAD`); hallazgos al plan | todos | todas | Opus 5.5 | pendiente |
 | 6 Verificacion (sesion interactiva, opcional) | Corrida corta real por subproyecto sin 429 forzado (regresion: `rate_limit_waits` en cero, salida 0); el 429 se verifica simulado | SC-005, SC-006 (regresion) | - | Sonnet 5.5 | pendiente |
 | Cierre (sesion interactiva) | `[SDD-Check]`, spec y registro a `active`, Coverage mapping vigente, deuda | todos | - | Opus 5.5 | pendiente |
 
@@ -1101,7 +1101,7 @@ CONFIRMADAS por el usuario el 2026-11-29 con el valor recomendado de cada una
 
 Plan creado y aprobado el 2026-11-27 (C1 a C9 confirmadas); revisado el
 2026-11-29 (conformidad y revision funcional, C10 a C16 confirmadas).
-Siguiente: subfase 0 en sesion interactiva (Opus 5.5); con C11, las subfases de
+Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). Siguiente: con C11, las subfases de
 `PLAN_SPEC-105_revision_conformidad.md` que tocan SPEC-105 y `call.py`; despues
 1a (Sonnet 5.5, `claude-e -p`) con el comando de "Lanzamiento por CLI" o por la
 sesion de Seguimiento (Opus 5.5, `claude`).
