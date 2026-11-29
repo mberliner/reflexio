@@ -480,8 +480,10 @@ en consola igual a `run.json` en ambos orquestadores
 (`tests/test_sc005_logs_vs_run_json.py`), FR-013 corte activado durante la espera
 de cooldown de una llamada que ya espero (`shared/llm/call.py`,
 `tests/test_rate_limit_wait.py`) y docs de FR-003 (ii) y (iii) y FR-011
-(`docs/GEPA_MANEJO_ERRORES.md`, `docs/LLM_CONFIG.md`). Pendientes: enmiendas de
-SPEC-104, SPEC-105 y SPEC-106 (4b).
+(`docs/GEPA_MANEJO_ERRORES.md`, `docs/LLM_CONFIG.md`). Vigentes tras 4b
+(`5a09ca7`): enmiendas de SPEC-104 FR-006 (FR-003 (ii)), FR-007 (FR-005), FR-011
+(FR-001, FR-002, FR-004) y FR-015 (FR-003 (iii)), SPEC-105 FR-002 y FR-011
+(FR-004) y SPEC-106 FR-005 (FR-011), trazadas en `historial/sdd.md`.
 
 | Requisito | Derivado previsto (codigo/test/config) |
 |---|---|
