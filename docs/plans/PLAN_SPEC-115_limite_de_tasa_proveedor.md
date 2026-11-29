@@ -101,7 +101,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 |---|---|---|---|---|---|
 | 0 Spec | 0 Enmiendas de SPEC-115 (`draft`) antes de los tests: H1 a H6, C2, C4 a C6, R2 a R4, N5, N6, D19 (FR-013) y C14 a C16; fila en `specs/SPECS_REGISTRY.md` (iteracion 4) | FR-002 a FR-005, FR-009, FR-011 a FR-013, SC-003, SC-012 | C1 a C16, D19, D21 | Opus 5.5 (interactiva) | hecho (b2fbd54) |
 | 1 Nucleo (`shared/llm`) | 1a Tests RED: funciones puras de limite de tasa, contador, validador y punto de llamada (xfail strict por subfase); payloads 429 nuevos | FR-001 a FR-004, FR-006 a FR-010 (contador), FR-013, SC-001 a SC-005, SC-007, SC-008 (contador), SC-011, SC-012 | D1 a D8, D11, D15, D16, D18 | Sonnet 5.5 | hecho (a821458) |
-| | 1b `shared/llm/rate_limit.py` (decision, cabeceras, backoff, reloj), `LLMFailure.es_limite_tasa`, `FailureTracker` (presupuesto, conteo, esperas, cooldown, corte, `snapshot`, `is_rate_limit_abort`, `EXIT_RATE_LIMIT`), validador y reloj simulado autouse (GREEN de lo marcado "1b") | FR-001 (campo), FR-002, FR-003 (decision), FR-004, FR-009, FR-010 (contador), FR-013 (estado), SC-002, SC-008 (contador), SC-011 | D1, D2, D5 (estado), D7, D8, D11, D15, D18 (estado) | Sonnet 5.5 | pendiente |
+| | 1b `shared/llm/rate_limit.py` (decision, cabeceras, backoff, reloj), `LLMFailure.es_limite_tasa`, `FailureTracker` (presupuesto, conteo, esperas, cooldown, corte, `snapshot`, `is_rate_limit_abort`, `EXIT_RATE_LIMIT`), validador y reloj simulado autouse (GREEN de lo marcado "1b") | FR-001 (campo), FR-002, FR-003 (decision), FR-004, FR-009, FR-010 (contador), FR-013 (estado), SC-002, SC-008 (contador), SC-011 | D1, D2, D5 (estado), D7, D8, D11, D15, D18 (estado) | Sonnet 5.5 | hecho (cfd8840) |
 | | 1c Punto de llamada: presupuesto propio del 429, espera por cabecera o backoff, 429 no transitorio sin espera, espera interrumpible, aviso `INFO` con modelo, corte por limite persistente; ajuste de los conteos de tests existentes (GREEN de "1c") | FR-001, FR-002, FR-003, FR-004, FR-005 (emision), FR-006, FR-008, FR-013, SC-001, SC-003, SC-004, SC-005, SC-012 | D2, D3, D4, D6, D18 | Opus 5.5 | pendiente |
 | | 1d Cooldown compartido por rol entre hilos y propagacion de `es_limite_tasa` por la atribucion contra el baseline (GREEN de "1d") | FR-007, FR-001 (propagacion), SC-007 | D2, D5 | Opus 5.5 | pendiente |
 | 2 Sonda y entry points | 2a Sonda con espera solo ante 429; `LLMConnectionError.rate_limited`; mensaje por causa | FR-011 (sonda), SC-009 (sonda) | D9 | Opus 5.5 | pendiente |
@@ -827,6 +827,21 @@ Desvios y avisos para 1b/1c:
   `tests/conftest.py`, `tests/test_rate_limit_wait.py`, `tests/test_failures.py`,
   el test del validador, `tests/test_lib_contracts.py`,
   `tests/test_shared_validation.py` (si fija la lista de claves validas).
+
+Nota 1b (hecho, `cfd8840`): `rate_limit.py` con `RateLimitState` (C13), campos de
+`LLMFailure`, metodos del `FailureTracker`, claves `rate_limit_*` del validador,
+`FakeClock` y fixture autouse `fake_clock` en `tests/conftest.py`, superficie y
+mutacion `litellm.response_headers` en `tests/test_lib_contracts.py`. Sin tests
+existentes ajustados. Desvios para 1c/1d:
+- 2 tests marcados "1c" pasaban con 1b sola (XPASS estricto) y perdieron la marca:
+  `TestSc001HeaderWaitThenSuccess::test_same_request_on_every_attempt_fr008` y
+  `TestSc004NonTransient::test_insufficient_quota_record_aborts_the_run_with_exit_75_semantics`.
+  Las marcas de clase de ambas pasaron a metodo para el resto.
+- `response_headers(root)` devuelve la union de las tres fuentes (la primera que
+  trae cada clave gana); `decide` recorre las fuentes con `retry_after_seconds` (D21).
+- `is_rate_limit_abort` reconoce el aborto inmediato por la constante
+  `MOTIVO_ABORTO_INMEDIATO` de `failures.py` (C16); `record` lo fija sin umbral.
+- `enable_rate_limit_console` queda para 1c (segun el Detalle).
 
 ### 1c Punto de llamada (GREEN "1c") — Opus 5.5
 

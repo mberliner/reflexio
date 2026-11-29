@@ -427,7 +427,12 @@ Estado de los derivados: tests RED escritos en la subfase 1a (`a821458`, `xfail`
 estricto; pasan a vigentes con el GREEN de 1b, 1c y 1d). Vigentes hoy (verdes):
 SC-005 (`tests/test_rate_limit_wait.py`) y el contrato Azure `body is None` y
 las cabeceras en `litellm_response_headers` (`tests/test_lib_contracts.py`).
-Implementacion: pendiente.
+Vigentes tras 1b (`cfd8840`): `rate_limit.py` (FR-002 lectura de cabeceras, FR-003
+decision, SC-002), `LLMFailure.es_limite_tasa`, `FailureTracker` (FR-004 configure,
+FR-009 `snapshot`, FR-010 `is_rate_limit_abort` y `EXIT_RATE_LIMIT`, FR-013 estado
+del corte, SC-008 sobre el contador, SC-011), validador de `failures` y superficie
+`litellm.response_headers` (`tests/test_lib_contracts.py`). Pendientes: el punto de
+llamada (1c), el cooldown entre hilos (1d), la sonda y los entry points (fase 2).
 
 | Requisito | Derivado previsto (codigo/test/config) |
 |---|---|
