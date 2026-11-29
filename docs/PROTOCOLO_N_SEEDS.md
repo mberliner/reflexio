@@ -88,6 +88,17 @@ COMANDO: python -m shared.utils.seed_protocol --config ... --seeds 5
 SALIDA por stdout (el protocolo NO escribe a disco).
 ```
 
+### Limite del proveedor y pausa entre corridas (SPEC-115)
+
+- Si una seed sale con el codigo 75 (limite de tasa del proveedor, ver
+  `docs/DEVELOPMENT.md`), `run_seeds` corta de inmediato las seeds restantes
+  informando "limite del proveedor"; `main` salta tambien los `--config`
+  restantes, reporta lo medido hasta ahi y sale con 75. Cualquier otro codigo
+  distinto de 0 sigue contando como falla y se sigue con las demas seeds.
+- `BATCH_COOLDOWN=N` (segundos, entero >= 0, default 0) pausa entre seeds y entre
+  `--config`, solo con `--jobs 1`; con `--jobs > 1` se ignora con un `[WARN]`. Un
+  valor invalido se rechaza antes de lanzar nada.
+
 ### Que NO hace
 
 - No calcula scores propios: solo dispara las corridas estandar y lee el CSV.
@@ -282,6 +293,10 @@ ADVIERTE (D-001) y exige confirmacion antes de lanzar. La seleccion ofrece solo
 los `DUDOSO` seleccionables y delega la corrida en `seed_protocol` (que aplica el
 veredicto de `SPEC-100`). Umbrales: `TRIAGE_VARIANCE_RANGE_PTS=5`,
 `TRIAGE_MIN_REFERENCE_ROWS=3` (constantes en `seed_triage.py`).
+
+`seed_triage.py` y `run_nseeds_triage.sh` propagan el codigo 75 de `seed_protocol`
+sin cambio de codigo: el triaje tambien termina con 75 ante el limite del
+proveedor.
 
 ## Limitaciones conocidas
 

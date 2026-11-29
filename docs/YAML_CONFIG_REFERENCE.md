@@ -211,6 +211,8 @@ clase y que hace el aborto: `docs/GEPA_MANEJO_ERRORES.md`.
 | Campo | Tipo | Default | Descripcion |
 |-------|------|---------|-------------|
 | `failures.infra_retries` | int >= 0 | 3 | Reintentos (con backoff exponencial) solo ante `infraestructura`; 3 = 4 intentos |
+| `failures.rate_limit_retries` | int >= 0 | 6 | Reintentos de un 429 transitorio (presupuesto propio, aparte de `infra_retries`); 6 = 7 intentos como maximo. Detalle: `specs/SPEC-115-limite-de-tasa-proveedor.md` |
+| `failures.rate_limit_max_wait` | numero >= 0 (segundos, finito) | 120 | Tope de la espera acumulada de una llamada ante 429 y de un `Retry-After` individual (si lo supera, no se espera). Con 0 ningun 429 espera |
 | `failures.judge_retries` | int >= 0 | 2 | Reintentos del juez de RAG ante un puntaje ilegible o fuera de [0, 1], antes de clasificarlo `formato`. Solo aplica al adapter `rag` |
 | `failures.min_attempts.<rol>` | int >= 0 | `task: 20`, `judge: 20`, `reflection: 4` | Intentos minimos del rol antes de evaluar umbrales (para `entrada_dato`, casos unicos) |
 | `failures.thresholds.<clave>.<rol>` | float [0, 1] | ver tabla | Aborta si `fallas / intentos > umbral` |
@@ -234,6 +236,8 @@ Roles validos: `task`, `judge`, `reflection`. Claves de umbral validas y default
 ```yaml
 failures:
   infra_retries: 3
+  rate_limit_retries: 6
+  rate_limit_max_wait: 120
   judge_retries: 2
   min_attempts:
     task: 30

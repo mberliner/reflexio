@@ -140,7 +140,11 @@ Sin `LLM_API_KEY_REFLECTION`, el arranque falla nombrando `reflection`,
 Cada entry point valida solo los roles que usa (el optimizador: tarea y
 profesor, mas el juez en RAG; `baseline_only.py`: solo tarea). Primero la
 validacion local de todos los roles (sin red) y despues una sonda por el punto de
-llamada comun, sin reintentos. Un error de credencial, modelo o endpoint nombra
+llamada comun, sin reintentos salvo ante un 429: la sonda espera por limite de
+tasa con el presupuesto de `failures.rate_limit_*` (SPEC-115 FR-011; las esperas
+se ven en consola y cuentan en `rate_limit_waits`) y, si el 429 persiste o es no
+transitorio, sale con 75 y un mensaje que nombra el limite de tasa, no la
+credencial. Un error de credencial, modelo o endpoint nombra
 el rol y la variable concreta (`LLM_API_KEY_REFLECTION`, no `LLM_API_KEY`), se
 clasifica segun `docs/GEPA_MANEJO_ERRORES.md` (credencial o modelo invalido:
 `configuracion`; 429 o timeout: `infraestructura`) y aborta antes de la primera

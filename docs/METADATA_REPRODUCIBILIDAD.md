@@ -231,6 +231,7 @@ de las clases y roles: `docs/GEPA_MANEJO_ERRORES.md`.
 | `failures.attempts` | Casos intentados por rol (una vez por caso y candidato, no por llamada HTTP) |
 | `failures.unique_cases` | `case_id` unicos intentados por rol (denominador de `entrada_dato`) |
 | `failures.entrada_dato` | Lista ordenada de `case_id` con entrada rechazada por causa externa |
+| `failures.rate_limit_waits` | Esperas por limite de tasa del proveedor (SPEC-115), por rol: `{"waits": int, "seconds": float, "cortes": int}`. `waits` cuenta las esperas iniciadas (una por linea `INFO` de espera, incluidas cooldown y sonda), `seconds` los segundos efectivamente dormidos (tramos parciales incluidos; acumulado por hilo con `num_threads > 1`) y `cortes` las activaciones del corte por limite persistente. No toca `failures.counts` ni `usage` |
 | `failures.abort` | Detalle completo del aborto: `clase`, `rol`, `conteo`, `intentos`, `causa`, `motivo` |
 | `metrics` | `n_evaluados / n_total` por metrica reportada (los nombres dependen del subproyecto) |
 | `paired_delta` | Delta pareado optimizado - baseline sobre la interseccion de casos evaluados en val (`delta`, `baseline_score`, `optimized_score`, `n_pareados`, `sin_casos_evaluados`); omitido en corridas abortadas |

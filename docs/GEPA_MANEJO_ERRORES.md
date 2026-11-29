@@ -212,9 +212,12 @@ Consecuencias practicas:
   `n_evaluados / n_total`; el delta optimizado - baseline es pareado.
 - Reintentos: `num_retries=0` en LiteLLM y en el LM de DSPy (engine propio,
   SPEC-105); solo `infraestructura` se
-  reintenta (loop propio, backoff exponencial, default 3 reintentos). Los
-  intentos intermedios (reintentos de red, fallback de `ChatAdapter` a
-  `JSONAdapter`, reintentos del juez) van a DEBUG y no cuentan.
+  reintenta (loop propio). El resto de `infraestructura` (timeout, red, 5xx)
+  usa `failures.infra_retries` (default 3, espera de 1, 2 y 4 s); el 429
+  transitorio tiene presupuesto propio (ver "Limite de tasa del proveedor").
+  Los intentos intermedios (reintentos de red, fallback de `ChatAdapter` a
+  `JSONAdapter`, reintentos del juez) van a DEBUG y no cuentan. Unica excepcion:
+  el aviso `INFO` de cada espera por limite de tasa.
 - Cada falla deja un unico WARNING por caso con rol, clave, atribucion, causa,
   `finish_reason` y `case_id`. El conteo de esas lineas coincide con
   `run.json["failures"]["counts"]` (ver `docs/METADATA_REPRODUCIBILIDAD.md`).
@@ -248,6 +251,42 @@ Como leer el conteo del aborto:
   envoltorio cuenta la falla despues: el aborto queda pendiente hasta ese
   `record`, asi `abort.conteo` incluye la falla que lo disparo y la linea ERROR
   sale despues de su WARNING.
+
+#### Limite de tasa del proveedor (SPEC-115)
+
+Un 429 sigue siendo `infraestructura`; no hay clase ni clave de conteo nuevas.
+Lo que cambia es el presupuesto y la espera: el sistema espera el minimo que
+permite recuperar el error. La matriz completa (que 429 espera, cuanto, y cuales
+fallan sin esperar) es normativa y vive en
+`specs/SPEC-115-limite-de-tasa-proveedor.md`; no se copia aca.
+
+- Presupuesto propio: `failures.rate_limit_retries` (default 6) y
+  `failures.rate_limit_max_wait` (default 120 s por llamada, acumulado), en
+  `docs/YAML_CONFIG_REFERENCE.md`. La espera sigue la cabecera del proveedor
+  (`Retry-After`) o, sin cabecera, un backoff con jitter. Un 429 no transitorio
+  (`insufficient_quota`, "request too large", `Retry-After` mayor que el tope)
+  falla sin esperar.
+- Aviso `INFO`: cada espera deja una linea con rol, modelo, intento, segundos y
+  fuente, por el logger `shared.llm.rate_limit`. Es la excepcion al "todo
+  intermedio a DEBUG": no es una falla y no suma a `failures.counts` ni a
+  `usage`. Se cuenta en `run.json["failures"]["rate_limit_waits"]`
+  (`docs/METADATA_REPRODUCIBILIDAD.md`).
+- Interrupcion: la espera se duerme en tramos de a lo sumo 5 s y consulta el
+  aborto y el corte entre tramos; Ctrl+C no queda bloqueado.
+- Cooldown: con `optimization.num_threads > 1`, la espera recibida por un hilo se
+  propaga a los demas hilos del mismo rol para que no disparen llamadas
+  condenadas al 429.
+- Corte por limite persistente: si una llamada agota su presupuesto tras esperar,
+  el rol queda "en corte" y los 429 siguientes de ese rol fallan sin esperar (1
+  llamada, 0 s) hasta que una llamada responda. Un 429 cronico cuesta a lo sumo
+  un tope por rol, no uno por caso. No cambia umbrales ni conteos.
+- Codigo de salida 75: una corrida abortada por limite de tasa sale con 75
+  (`EX_TEMPFAIL`, `EXIT_RATE_LIMIT`) en lugar de 1, para que los batch se
+  detengan (ver `docs/DEVELOPMENT.md`). Es limite de tasa si la mayoria estricta
+  de las fallas de `infraestructura` del rol (de las totales, en `reflection`) lo
+  son, o si hubo `insufficient_quota`. Un 429 de tamano no cuenta.
+- No hay fallback de modelo: el modelo de cada rol es parte de la identidad del
+  experimento.
 
 #### Referencias a modulos anteriores (SPEC-103)
 

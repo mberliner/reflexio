@@ -97,6 +97,17 @@ fallida y lo reportan en el resumen (`Estado: ABORTADO`), para no repetir el mis
 error N veces gastando tokens. `CONTINUE_ON_FAIL=1` restaura el modo "seguir con las
 demas".
 
+Limite de tasa del proveedor (SPEC-115): una corrida abortada por limite de tasa
+sale con el codigo 75 (`EX_TEMPFAIL`, `shared.llm.EXIT_RATE_LIMIT`) en vez de 1;
+Ctrl+C sigue en 130. Ante 75, los batch se DETIENEN siempre (aun con
+`CONTINUE_ON_FAIL=1`), el resumen dice que la causa fue el limite del proveedor y
+cuantas pruebas quedaron sin ejecutar, y salen con 75. `BATCH_COOLDOWN=N`
+(segundos, entero >= 0, default 0) agrega una pausa entre pruebas consecutivas
+(no antes de la primera, ni tras la ultima o una detencion); un valor invalido
+detiene el runner antes de la primera prueba. La logica comun esta en
+`shared/utils/batch_control.sh`. Causas y presupuesto de espera:
+`docs/GEPA_MANEJO_ERRORES.md`.
+
 - Punto de entrada GEPA: `python -m gepa_standalone.universal_optimizer --config <yaml>`.
 - Punto de entrada DSPy: `python -m dspy_gepa_poc.reflexio_declarativa --config <yaml>`
   (`--config` es obligatorio).
