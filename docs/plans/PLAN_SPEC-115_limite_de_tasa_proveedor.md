@@ -110,7 +110,8 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | 3 Runners | 3a `BATCH_COOLDOWN` y corte ante 75 en `run_dspy_total.sh` y `run_demos_gepa.sh` (helper comun), tests con python simulado | FR-012 (runners), SC-010 (runners) | D12, D13 | Sonnet 5.5 | hecho (2949fda) |
 | | 3b `run_seeds`: corte ante 75 y `BATCH_COOLDOWN` con `--jobs 1` | FR-012 (`run_seeds`), SC-010 (`run_seeds`) | D14 | Sonnet 5.5 | hecho (0ae679a) |
 | 4 Docs y enmiendas | 4a Docs: `GEPA_MANEJO_ERRORES.md`, `LLM_CONFIG.md`, `YAML_CONFIG_REFERENCE.md`, `METADATA_REPRODUCIBILIDAD.md`, `DEVELOPMENT.md`, `PROTOCOLO_N_SEEDS.md` | FR-004, FR-005, FR-009, FR-010, FR-011, FR-012 (docs) | todas | Sonnet 5.5 | hecho (e0fc52b) |
-| | 4b Enmiendas de SPEC-104 (FR-007, FR-011, FR-015), SPEC-105 (FR-002, FR-011; C10) y SPEC-106 (FR-005) con traza en `historial/sdd.md` | FR-003, FR-005, FR-011 | C10 | Opus 5.5 | pendiente |
+| | 4a-fix Correcciones de la revision de 2b a 4a: `baseline_only.py` con 75 tambien ante la sonda (F1), tests de consola de los `main()` sin fuga del logger (F2), docs de C16, H1 y el 429 de tamano (F3), corte durante la espera de cooldown de un hilo que ya espero (F5) | FR-005, FR-010, FR-011, FR-013, SC-006 | C16, D6, D8, D19 | Opus 5.5 | pendiente |
+| | 4b Enmiendas de SPEC-104 (FR-006, FR-007, FR-011, FR-015), SPEC-105 (FR-002, FR-011; C10) y SPEC-106 (FR-005) con traza en `historial/sdd.md` | FR-003, FR-005, FR-011 | C10 | Opus 5.5 | pendiente |
 | 5 Revision | 5 Revision integral sin red contra la spec (diff `b2fbd54..HEAD`); hallazgos al plan | todos | todas | Opus 5.5 | pendiente |
 | 6 Verificacion (sesion interactiva, opcional) | Corrida corta real por subproyecto sin 429 forzado (regresion: `rate_limit_waits` en cero, salida 0); el 429 se verifica simulado | SC-005, SC-006 (regresion) | - | Sonnet 5.5 | pendiente |
 | Cierre (sesion interactiva) | `[SDD-Check]`, spec y registro a `active`, Coverage mapping vigente, deuda | todos | - | Opus 5.5 | pendiente |
@@ -128,11 +129,11 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
   cabecera con `getattr` sobre la excepcion, sin importar `litellm`).
 - 2a requiere 1c. 2b requiere 2a y 1d.
 - 3a y 3b requieren 1b (usan `EXIT_RATE_LIMIT`); son independientes de la fase 2.
-- 4a requiere 2b, 3a y 3b. 4b requiere 4a y las "Decisiones a confirmar".
+- 4a requiere 2b, 3a y 3b. 4a-fix requiere 4a. 4b requiere 4a-fix y las "Decisiones a confirmar".
 - 5 requiere 4b. 6 requiere 5 y sus correcciones. Cierre requiere 6 (o su
   omision decidida por el usuario).
 
-Orden lineal recomendado: 0, 1a, 1b, 1c, 1c-fix, 1d, 2a, 2b, 3a, 3b, 4a, 4b, 5, 6, Cierre.
+Orden lineal recomendado: 0, 1a, 1b, 1c, 1c-fix, 1d, 2a, 2b, 3a, 3b, 4a, 4a-fix, 4b, 5, 6, Cierre.
 
 ## Verificacion empirica (2026-11-27, al escribir el plan)
 
@@ -339,6 +340,19 @@ el codigo (A1 reproducido). Correcciones en 1c-fix salvo donde se indica.
 | M2 | MEDIA | `test_thread_waiting_when_the_cut_is_activated_fails_without_waiting_again` fija 2 llamadas (reintenta tras un tramo unico) y FR-013 dice "fallar sin reintentar" | Usuario, 2026-11-29: 1 llamada. Spec iteracion 5 (FR-013: el corte se consulta tambien al terminar cada tramo). 1c-fix: implementarlo en `_rate_limit_wait` y ajustar ese test a `fn.calls == 1`; si `test_wait_is_interrupted_within_one_chunk_when_another_thread_cuts` pasa a XPASS, quitar su marca "1d" |
 | B1 | BAJA | `_rate_limit_wait` cuenta la espera y emite la linea `INFO` antes del primer `check_abort`: espera fantasma de 0 s si el aborto llego con `fn()` en vuelo | 1c-fix: `check_abort` al inicio de `_rate_limit_wait`, con test |
 | B2 | BAJA | (a) `FakeClock.sleep` intercambia `on_sleep` fuera del lock; (b) `test_cooldown_wait_does_not_consume_the_rate_limit_budget` no verifica que la espera de cooldown ocurrio; (c) Coverage mapping con frase residual y "Pendientes" incompleto | (a) 1c-fix; (b) 1d (asercion `clock.total >= 11.0` al existir la espera previa); (c) spec iteracion 5 |
+
+## Revision de 2b a 4a (2026-11-29, al `cb9694c`)
+
+Revision externa de las subfases 2b, 3a, 3b y 4a, verificada por la sesion de
+Seguimiento contra el codigo. Correcciones en 4a-fix salvo donde se indica.
+
+| ID | Sev. | Hallazgo | Resolucion |
+|---|---|---|---|
+| F1 | MEDIA | `baseline_only.py` sale con `exit_code_for` ante `RunAborted` (contra la decision de D6/D8 que decia 1) y no captura `LLMConnectionError`: un 429 persistente en su sonda sale con traceback y 1 | Usuario, opcion a: 4a-fix captura `LLMConnectionError` con `exit_code_for(e)` (test con `rate_limited` -> 75 y sin -> 1); decision reescrita en este plan (bloque de `baseline_only.py`) |
+| F2 | MEDIA | Ningun test verifica que los tres `main()` llamen a `enable_rate_limit_console()`; `_gepa_main`/`_dspy_main` de `tests/test_rate_limit_exit.py` dejan el handler instalado en `shared.llm.rate_limit` (fuga entre modulos de test) | 4a-fix: fixture que restaura handlers y nivel del logger; un test por `main()` (GEPA, DSPy, `baseline_only`) que verifica el handler instalado |
+| F3 | MEDIA | `docs/GEPA_MANEJO_ERRORES.md` ("Aborto de la corrida") omite el aborto inmediato por `insufficient_quota` (C16); `docs/LLM_CONFIG.md` dice que todo 429 no transitorio de la sonda sale con 75 (el de tamano sale con 1) y omite H1 (Azure `insufficient_quota` con `body=None`, transitorio sin cabecera acotado por el tope y FR-013) | 4a-fix: ajustar esos dos parrafos, enlazando a la spec sin copiar la matriz |
+| F4 | BAJA | `0ae679a` y `5077a54` (3b) llevan `Co-Authored-By`; la fila de 4b omitia SPEC-104 FR-006 | Historia sin reescribir; la fila de 4b ya nombra FR-006 y 4b agrega `specs/SPECS_REGISTRY.md` a sus Archivos |
+| F5 | BAJA/MEDIA | (a) `test_falla_comun_no_activa_la_pausa_posterior` contradice su asercion; (b) sin test e2e de `cortes` en consola (SC-006); (c) un hilo con `budget.attempt > 0` que espera un cooldown extendido por otro hilo y ve activarse el corte hace una llamada mas (FR-013 iteracion 5: "fallar sin reintentar") | 4a-fix: (a) renombrar; (b) test e2e con lineas de corte activado = `cortes` de `run.json`; (c) ese hilo falla sin la llamada siguiente (0 llamadas HTTP extra, `es_limite_tasa=True`, mensaje que nombra el corte); con `budget.attempt == 0` la llamada se sigue haciendo (decision de 1d, FR-013) |
 
 ## Decisiones de diseno
 
@@ -648,9 +662,11 @@ D18. Corte por limite persistente (FR-013, SC-012; C9):
 - `probe_completion` (D9) no llama a ninguno de los tres metodos.
 - 429 no transitorios (FR-003) y demas `infraestructura`: sin cambio.
 
-`dspy_gepa_poc/scripts/baseline_only.py` (decision explicita): recibe el handler
-de D6 pero sigue saliendo con 1 ante cualquier aborto. FR-010 nombra solo los dos
-entry points y ningun runner invoca `baseline_only.py`.
+`dspy_gepa_poc/scripts/baseline_only.py` (decision explicita, revisada por el
+usuario el 2026-11-29, F1 opcion a): recibe el handler de D6 y SHOULD salir como
+los dos entry points de FR-010, con `exit_code_for(e)` ante `RunAborted` y ante
+`LLMConnectionError` (75 si es limite de tasa, 1 si no). FR-010 nombra solo los
+dos entry points y ningun runner invoca `baseline_only.py`.
 
 ## Tests existentes que la spec obliga a ajustar (con su FR)
 
@@ -1136,6 +1152,20 @@ existentes ajustados: ninguno. Sin bloqueos.
   matriz (SSOT).
 - Archivos: esos seis y las filas del Coverage mapping de la spec.
 
+### 4a-fix Correcciones de la revision de 2b a 4a — Opus 5.5
+
+- Aplica la columna "Resolucion" de "Revision de 2b a 4a" que dice 4a-fix: F1,
+  F2, F3 y F5 (a), (b) y (c).
+- Tests primero: F1 (sonda `rate_limited` en `baseline_only` -> 75), F2 (cada
+  `main()` instala el handler; el logger queda como estaba tras el test) y F5 (c)
+  (corte activado durante la espera de cooldown de un hilo que ya espero -> sin
+  llamada siguiente) fallan antes del cambio. Sin marcas `xfail` nuevas.
+- Archivos: `shared/llm/call.py`, `dspy_gepa_poc/scripts/baseline_only.py`,
+  `docs/GEPA_MANEJO_ERRORES.md`, `docs/LLM_CONFIG.md`,
+  `tests/test_rate_limit_exit.py`, `tests/test_rate_limit_wait.py`,
+  `tests/test_batch_runners.py`, `tests/test_sc005_logs_vs_run_json.py`.
+- Commit `fix(spec-115): 4a-fix correcciones de la revision de 2b a 4a`.
+
 ### 4b Enmiendas — Opus 5.5
 
 - SPEC-104: FR-006 (con C16, `insufficient_quota` estructurado aborta la
@@ -1149,7 +1179,8 @@ existentes ajustados: ninguno. Sin bloqueos.
   enmiendas de SPEC-115 ya no van aca: las aplica la subfase 0.
 - Archivos: `specs/SPEC-104-fallas-tecnicas-justas.md`,
   `specs/SPEC-105-punto-llamada-desacoplado.md`,
-  `specs/SPEC-106-roles-intercambiables.md`, `historial/sdd.md`.
+  `specs/SPEC-106-roles-intercambiables.md`, `specs/SPECS_REGISTRY.md` (fila de
+  cada spec enmendada, si sube su iteracion), `historial/sdd.md`.
 
 ### 5 Revision integral — Opus 5.5
 
@@ -1243,7 +1274,7 @@ Control de salida (todos deben cumplirse):
 - `git diff --stat` del commit toca solo los "Archivos" de la subfase (mas los
   tests existentes de la excepcion, listados en la nota).
 - El diff cumple los FR de la fila, contrastado con el texto de la spec. Diff
-  completo en 1c, 1c-fix, 1d y 2a, y cuando otro punto falla.
+  completo en 1c, 1c-fix, 1d, 2a y 4a-fix, y cuando otro punto falla.
 - Ningun test nuevo duerme de verdad (la duracion de `ci_local.sh` no crece mas
   que la de los tests de runners de 3a).
 - La spec sigue en `draft`.
