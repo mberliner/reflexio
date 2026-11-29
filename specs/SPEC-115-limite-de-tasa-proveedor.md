@@ -446,15 +446,17 @@ Vigentes tras 1c-fix (`f3d543d`): FR-005 consola con stdout cerrado, FR-003 (ii)
 aborto fijado en el punto de llamada, FR-002 tope con jitter, FR-013 corte
 consultado al terminar cada tramo (tambien la interrupcion de la espera por el
 corte de otro hilo) y FR-006 `check_abort` antes de contar la espera
-(`tests/test_rate_limit_wait.py`). Pendientes: el cooldown entre hilos y la
-propagacion de `es_limite_tasa` y
-`aborto_inmediato` por la atribucion contra el baseline (1d); la sonda y los entry
-points (fase 2); runners y `run_seeds` (fase 3); docs y enmiendas de SPEC-104,
+(`tests/test_rate_limit_wait.py`). Vigentes tras 1d (`cc48a1f`): FR-007 cooldown
+por rol entre hilos (espera previa, re-espera solo por extension, omitido en
+corte, jitter propio) y SC-007 (`tests/test_rate_limit_wait.py`), y FR-001
+propagacion de `es_limite_tasa` y `aborto_inmediato` por la atribucion contra el
+baseline (`shared/llm/attribution.py`, `tests/test_attribution.py`). Pendientes:
+la sonda y los entry points (fase 2); runners y `run_seeds` (fase 3); docs y enmiendas de SPEC-104,
 SPEC-105 y SPEC-106 (fase 4).
 
 | Requisito | Derivado previsto (codigo/test/config) |
 |---|---|
-| FR-001 | `shared/llm/failures.py` (`LLMFailure.es_limite_tasa`, clasificacion), `shared/llm/call.py`; `tests/test_rate_limit_wait.py` |
+| FR-001 | `shared/llm/failures.py` (`LLMFailure.es_limite_tasa`, clasificacion), `shared/llm/call.py`, `shared/llm/attribution.py` (propagacion contra el baseline); `tests/test_rate_limit_wait.py`, `tests/test_attribution.py` |
 | FR-002 | `shared/llm/rate_limit.py` (lectura de cabeceras, espera, tope acumulado, reloj inyectable), `shared/llm/call.py`; `tests/test_rate_limit_wait.py`; `tests/test_lib_contracts.py` (superficie `litellm_response_headers`) |
 | FR-003 | `shared/llm/rate_limit.py` (decision), `shared/llm/call.py`, `shared/llm/failures.py` (aborto por `insufficient_quota`); `tests/test_rate_limit_wait.py`, `tests/test_litellm_failure_mapping.py`, `tests/test_lib_contracts.py` (Azure `body is None`) |
 | FR-004 | `shared/llm/failures.py` (`FailureTracker.configure`, defaults), `shared/validation/base_validator.py` (`FAILURES_KEYS`); `docs/YAML_CONFIG_REFERENCE.md` |

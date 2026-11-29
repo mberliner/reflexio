@@ -104,7 +104,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | | 1b `shared/llm/rate_limit.py` (decision, cabeceras, backoff, reloj), `LLMFailure.es_limite_tasa`, `FailureTracker` (presupuesto, conteo, esperas, cooldown, corte, `snapshot`, `is_rate_limit_abort`, `EXIT_RATE_LIMIT`), validador y reloj simulado autouse (GREEN de lo marcado "1b") | FR-001 (campo), FR-002, FR-003 (decision), FR-004, FR-009, FR-010 (contador), FR-013 (estado), SC-002, SC-008 (contador), SC-011 | D1, D2, D5 (estado), D7, D8, D11, D15, D18 (estado) | Sonnet 5.5 | hecho (cfd8840) |
 | | 1c Punto de llamada: presupuesto propio del 429, espera por cabecera o backoff, 429 no transitorio sin espera, espera interrumpible, aviso `INFO` con modelo, corte por limite persistente; ajuste de los conteos de tests existentes (GREEN de "1c") | FR-001, FR-002, FR-003, FR-004, FR-005 (emision), FR-006, FR-008, FR-013, SC-001, SC-003, SC-004, SC-005, SC-012 | D2, D3, D4, D6, D18 | Opus 5.5 | hecho (73f3830) |
 | | 1c-fix Correcciones de la revision de 1c: consola con stdout cerrado (A1), aborto inmediato en el punto de llamada (A2), test del tope con jitter (M1), corte consultado al terminar cada tramo (M2), `check_abort` antes de contar la espera (B1), lock de `FakeClock` (B2) | FR-002, FR-003 (ii), FR-005, FR-013, SC-004 | C14 (precision), C16, D4, D6, D19 | Opus 5.5 | hecho (f3d543d) |
-| | 1d Cooldown compartido por rol entre hilos y propagacion de `es_limite_tasa` y `aborto_inmediato` por la atribucion contra el baseline (GREEN de "1d") | FR-007, FR-001 (propagacion), SC-007 | D2, D5 | Opus 5.5 | pendiente |
+| | 1d Cooldown compartido por rol entre hilos y propagacion de `es_limite_tasa` y `aborto_inmediato` por la atribucion contra el baseline (GREEN de "1d") | FR-007, FR-001 (propagacion), SC-007 | D2, D5 | Opus 5.5 | hecho (cc48a1f) |
 | 2 Sonda y entry points | 2a Sonda con espera solo ante 429; `LLMConnectionError.rate_limited`; mensaje por causa | FR-011 (sonda), SC-009 (sonda) | D9 | Opus 5.5 | pendiente |
 | | 2b Entry points: codigo 75, orden `configure_failure_tracker` antes de la sonda en GEPA, handler `INFO` acotado, claves nuevas del YAML; SC-006 visible en consola | FR-005 (consola), FR-010, FR-011 (orden), SC-006, SC-008, SC-009 | D6, D8, D10, D11, D17 | Sonnet 5.5 | pendiente |
 | 3 Runners | 3a `BATCH_COOLDOWN` y corte ante 75 en `run_dspy_total.sh` y `run_demos_gepa.sh` (helper comun), tests con python simulado | FR-012 (runners), SC-010 (runners) | D12, D13 | Sonnet 5.5 | pendiente |
@@ -967,6 +967,31 @@ toma `on_sleep` bajo su lock. Sin bloqueos.
   `shared/llm/attribution.py`, `tests/test_rate_limit_wait.py`,
   `tests/test_attribution.py`.
 
+Nota 1d (hecho, `cc48a1f`): `call_with_infra_retry` llama `_cooldown_wait` antes
+de cada `fn()` con `waited_until` local (`-inf`); `_handle_rate_limit` devuelve el
+`until` que fijo y espero, asi el hilo no espera dos veces. `_cooldown_wait` itera
+solo mientras `cooldown_until(rol) > waited_until` (re-espera si otro hilo lo
+extendio; no re-sondea el reloj), se omite con el rol en corte, suma su jitter
+`U(0, 0.25)` y emite `fuente=cooldown` con intento `attempt_rl + 1` sin consumir
+presupuesto. Si el corte se activa durante la espera de cooldown la llamada se
+hace igual (en corte falla en el acto, FR-013). `BaselineOutcome` gana
+`es_limite_tasa` y `aborto_inmediato` (los llena `BaselineProbe.outcome` desde la
+falla); `attribute_failure` los toma al sustituir la clase. `failures.py` no
+necesito cambios. Sin bloqueos.
+- Tests nuevos: `tests/test_attribution.py::TestAttributionKeepsRateLimit` (6:
+  sustitucion con `es_limite_tasa` y `aborto_inmediato`, falla conservada sin
+  ellos, baseline real `azure_429_tpm` y `openai_429_insufficient_quota` con
+  aborto y `is_rate_limit_abort`); `tests/test_rate_limit_wait.py::TestSc007Cooldown`
+  `test_threads_of_the_role_wait_for_the_cooldown_in_a_pool` (`ThreadPoolExecutor`,
+  barrera en el jitter para que los 3 hilos lean el resto antes de dormir sobre el
+  reloj compartido), `test_cooldown_is_skipped_with_the_role_in_cut`,
+  `test_a_thread_waits_again_only_if_the_cooldown_was_extended`. B2 (b):
+  `clock.total >= 11.0`. Quitadas las 3 marcas "1d" (quedan 0 xfail de SPEC-115).
+- Ajuste en el mismo archivo (FR-007):
+  `TestWaitInChunks::test_header_wait_has_a_positive_jitter_only` reinicia el
+  contador entre sus dos vueltas: el cooldown de la primera quedaba en el futuro
+  del reloj nuevo de la segunda. Ningun test de otro archivo se ajusto.
+
 ### 2a Sonda — Opus 5.5
 
 - Tests primero en `tests/test_role_probe.py`: 429 con `Retry-After: 2` y luego
@@ -1246,4 +1271,5 @@ CONFIRMADAS por el usuario el 2026-11-29 con el valor recomendado de cada una
 Plan creado y aprobado el 2026-11-27 (C1 a C9 confirmadas); revisado el
 2026-11-29 (conformidad y revision funcional, C10 a C16 confirmadas).
 Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`), 1b
-(`cfd8840`), 1c (`73f3830`) y 1c-fix (`f3d543d`). Sigue 1d (Opus 5.5).
+(`cfd8840`), 1c (`73f3830`), 1c-fix (`f3d543d`) y 1d (`cc48a1f`). Sigue 2a
+(Opus 5.5; parada obligatoria despues).
