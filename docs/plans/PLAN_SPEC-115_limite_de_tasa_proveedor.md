@@ -105,7 +105,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | | 1c Punto de llamada: presupuesto propio del 429, espera por cabecera o backoff, 429 no transitorio sin espera, espera interrumpible, aviso `INFO` con modelo, corte por limite persistente; ajuste de los conteos de tests existentes (GREEN de "1c") | FR-001, FR-002, FR-003, FR-004, FR-005 (emision), FR-006, FR-008, FR-013, SC-001, SC-003, SC-004, SC-005, SC-012 | D2, D3, D4, D6, D18 | Opus 5.5 | hecho (73f3830) |
 | | 1c-fix Correcciones de la revision de 1c: consola con stdout cerrado (A1), aborto inmediato en el punto de llamada (A2), test del tope con jitter (M1), corte consultado al terminar cada tramo (M2), `check_abort` antes de contar la espera (B1), lock de `FakeClock` (B2) | FR-002, FR-003 (ii), FR-005, FR-013, SC-004 | C14 (precision), C16, D4, D6, D19 | Opus 5.5 | hecho (f3d543d) |
 | | 1d Cooldown compartido por rol entre hilos y propagacion de `es_limite_tasa` y `aborto_inmediato` por la atribucion contra el baseline (GREEN de "1d") | FR-007, FR-001 (propagacion), SC-007 | D2, D5 | Opus 5.5 | hecho (cc48a1f) |
-| 2 Sonda y entry points | 2a Sonda con espera solo ante 429; `LLMConnectionError.rate_limited`; mensaje por causa | FR-011 (sonda), SC-009 (sonda) | D9 | Opus 5.5 | pendiente |
+| 2 Sonda y entry points | 2a Sonda con espera solo ante 429; `LLMConnectionError.rate_limited`; mensaje por causa | FR-011 (sonda), SC-009 (sonda) | D9 | Opus 5.5 | hecho (9e11929) |
 | | 2b Entry points: codigo 75, orden `configure_failure_tracker` antes de la sonda en GEPA, handler `INFO` acotado, claves nuevas del YAML; SC-006 visible en consola | FR-005 (consola), FR-010, FR-011 (orden), SC-006, SC-008, SC-009 | D6, D8, D10, D11, D17 | Sonnet 5.5 | pendiente |
 | 3 Runners | 3a `BATCH_COOLDOWN` y corte ante 75 en `run_dspy_total.sh` y `run_demos_gepa.sh` (helper comun), tests con python simulado | FR-012 (runners), SC-010 (runners) | D12, D13 | Sonnet 5.5 | pendiente |
 | | 3b `run_seeds`: corte ante 75 y `BATCH_COOLDOWN` con `--jobs 1` | FR-012 (`run_seeds`), SC-010 (`run_seeds`) | D14 | Sonnet 5.5 | pendiente |
@@ -1007,6 +1007,37 @@ necesito cambios. Sin bloqueos.
   (tests de mensaje de la sonda ante 429).
 - Parada obligatoria al terminar: el usuario revisa la sonda.
 
+Nota 2a (hecho, `9e11929`): `probe_completion` arma un `_RateLimitBudget` con la
+configuracion del tracker y reintenta solo `infraestructura` con `is_rate_limit`
+(`_probe_rate_limit`): `decide`; no transitorio -> `LLMCallFailure` inmediata con
+`es_limite_tasa` de la decision (`insufficient_quota` no fija el aborto: no hay
+corrida); `_planned_wait` igual que la corrida (tope acumulado C14); agotado ->
+`LLMCallFailure` con la causa "limite de tasa persistente tras N esperas". Sin
+cooldown y sin corte. `_rate_limit_wait` gana `in_run: bool = True`; con `False`
+(sonda, D22) no consulta `check_abort` ni `rate_limit_cut`, y la espera cuenta en
+`rate_limit_waits` (C5). La causa compartida se extrajo a `_persistent_cause`.
+`LLMConnectionError` gana `rate_limited: bool = False`; `validate_connection`, con
+`es_limite_tasa`, arma el mensaje "limite de tasa del proveedor (429), class
+infraestructura: <falla>" con sugerencias de cuota, y `variable=None`. El 429 de
+tamano sale con `rate_limited=False` y el mensaje generico de `infraestructura`.
+Sin bloqueos.
+- Tests nuevos: `tests/test_role_probe.py::TestProbeRateLimit` (10: 429
+  `Retry-After: 2` y 200 -> valida tras >= 2 s, 1 linea `INFO` con rol y modelo,
+  `waits` 1, sin uso ni fallas; persistente con `rate_limit_retries: 2` -> 3
+  llamadas, `rate_limited`, sin credencial; sin cabecera -> espera <= tope, sin
+  corte; `rate_limit_max_wait: 0` -> 1 llamada; `Retry-After: 3600` e
+  `insufficient_quota` -> 1 llamada, 0 esperas, `rate_limited`, sin aborto;
+  "request too large" -> `rate_limited=False`; aborto previo y rol en corte no
+  frenan la sonda ni el corte se levanta; `probe_completion` marca
+  `es_limite_tasa`); `tests/test_shared_llm.py` (mensaje ante 429 persistente,
+  `insufficient_quota`, tamano, 5xx, default de `rate_limited`).
+- Ajustes (FR-011, en archivos de la lista): `INFRA_CASES` y
+  `test_infraestructura_is_not_retried` de `tests/test_role_probe.py` pasan del
+  429 a 5xx/timeout (`test_rate_limit_or_timeout_is_infraestructura` renombrado
+  a `test_server_error_or_timeout_is_infraestructura`); `test_error_429` de
+  `tests/test_shared_llm.py` pasa de "retry later" al mensaje de limite de tasa.
+  Ningun test de otro archivo se ajusto.
+
 ### 2b Entry points — Sonnet 5.5
 
 - Implementa `exit_code_for` (D8), D10, la llamada a
@@ -1271,5 +1302,6 @@ CONFIRMADAS por el usuario el 2026-11-29 con el valor recomendado de cada una
 Plan creado y aprobado el 2026-11-27 (C1 a C9 confirmadas); revisado el
 2026-11-29 (conformidad y revision funcional, C10 a C16 confirmadas).
 Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`), 1b
-(`cfd8840`), 1c (`73f3830`), 1c-fix (`f3d543d`) y 1d (`cc48a1f`). Sigue 2a
-(Opus 5.5; parada obligatoria despues).
+(`cfd8840`), 1c (`73f3830`), 1c-fix (`f3d543d`), 1d (`cc48a1f`) y 2a
+(`9e11929`). Parada obligatoria: el usuario revisa la sonda antes de 2b (Sonnet
+5.5).

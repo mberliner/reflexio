@@ -450,8 +450,13 @@ corte de otro hilo) y FR-006 `check_abort` antes de contar la espera
 por rol entre hilos (espera previa, re-espera solo por extension, omitido en
 corte, jitter propio) y SC-007 (`tests/test_rate_limit_wait.py`), y FR-001
 propagacion de `es_limite_tasa` y `aborto_inmediato` por la atribucion contra el
-baseline (`shared/llm/attribution.py`, `tests/test_attribution.py`). Pendientes:
-la sonda y los entry points (fase 2); runners y `run_seeds` (fase 3); docs y enmiendas de SPEC-104,
+baseline (`shared/llm/attribution.py`, `tests/test_attribution.py`). Vigentes
+tras 2a (`9e11929`): FR-011 y SC-009 en la sonda (`shared/llm/call.py::probe_completion`
+espera solo ante 429 sin consultar aborto ni corte, `LLMConnectionError.rate_limited`
+y mensaje por causa en `shared/llm/config.py`; `tests/test_role_probe.py`,
+`tests/test_shared_llm.py`); la salida 75 de la sonda y el orden de
+`configure_failure_tracker` en GEPA quedan para 2b. Pendientes:
+los entry points (2b); runners y `run_seeds` (fase 3); docs y enmiendas de SPEC-104,
 SPEC-105 y SPEC-106 (fase 4).
 
 | Requisito | Derivado previsto (codigo/test/config) |
