@@ -7,6 +7,7 @@ from dspy.evaluate import Evaluate
 
 from dspy_gepa_poc import AppConfig, CSVDataLoader, GEPAOptimizer, LLMConfig, LLMConnectionError
 from dspy_gepa_poc.call_failures import guard_program_and_metric, run_evaluate
+from dspy_gepa_poc.config import models_overrides
 from dspy_gepa_poc.dynamic_factory import DynamicModuleFactory
 from dspy_gepa_poc.metrics import (
     create_dynamic_metric,
@@ -206,14 +207,10 @@ class ReflexioDeclarativa:
             self.reflection_config = LLMConfig.from_env("reflection")
         used = [c for c in (self.task_config, self.reflection_config) if c is not None]
 
-        models_config = self.config.raw_config.get("models", {})
+        overrides = models_overrides(self.config.raw_config)
         for cfg in used:
-            if "temperature" in models_config:
-                cfg.temperature = models_config["temperature"]
-            if "max_tokens" in models_config:
-                cfg.max_tokens = models_config["max_tokens"]
-            if "cache" in models_config:
-                cfg.cache = models_config["cache"]
+            for key, value in overrides.items():
+                setattr(cfg, key, value)
 
         self.seed = generate_seed()
 

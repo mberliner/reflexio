@@ -6,7 +6,9 @@ import yaml
 from dotenv import load_dotenv
 
 from dspy_gepa_poc import DynamicModuleFactory, LLMConfig
+from dspy_gepa_poc.config import models_overrides, verify_task_config
 from shared.display import print_header
+from shared.llm import LLMConfigError, LLMConnectionError
 from shared.llm.dspy_lm import configure_dspy
 
 
@@ -33,7 +35,8 @@ def build_inference_module(raw_config: dict) -> dspy.Module:
     return DynamicModuleFactory.create_module(sig_config, predictor_type=predictor_type)
 
 
-def run_production_inference(run_dir_path: str):
+def run_production_inference(run_dir_path: str, strict: bool = False) -> int:
+    """Inferencia interactiva sobre un run. 0 ok, 1 error, 2 `--strict` no verificado."""
     # 1. Cargar Variables de Entorno (API Keys)
     project_dir = Path(__file__).parent
     env_path = project_dir / ".env"
@@ -45,7 +48,7 @@ def run_production_inference(run_dir_path: str):
     run_dir = Path(run_dir_path)
     if not run_dir.exists():
         print(f"Error: No se encontró el directorio {run_dir}")
-        return
+        return 1
 
     print("--- Iniciando Entorno de Producción ---")
     print(f"Cargando artefactos desde: {run_dir}")
@@ -54,7 +57,7 @@ def run_production_inference(run_dir_path: str):
     config_path = run_dir / "config_snapshot.yaml"
     if not config_path.exists():
         print(f"Error: No se encontró config_snapshot.yaml en {run_dir}")
-        return
+        return 1
 
     with open(config_path, encoding="utf-8") as f:
         raw_config = yaml.safe_load(f)
@@ -62,7 +65,14 @@ def run_production_inference(run_dir_path: str):
     # 3. Configurar SOLO el Modelo Estudiante (Barato/Rapido)
     # Nota: No configuramos reflection_model ni usamos GEPA
     print("Configurando Modelo Estudiante (Inferencia)...")
-    task_config = LLMConfig.from_env("task")
+    task_config = LLMConfig.from_env("task", **models_overrides(raw_config))
+    try:
+        verified = verify_task_config(task_config, run_dir, strict)
+    except (LLMConnectionError, LLMConfigError) as exc:
+        print(f"[ERROR] {exc}")
+        return 1
+    if not verified:
+        return 2
     lm = task_config.get_dspy_lm()
     configure_dspy(lm)
     print(f"Modelo cargado: {task_config.model}")
@@ -112,6 +122,7 @@ def run_production_inference(run_dir_path: str):
             break
         except Exception as e:
             print(f"Error en inferencia: {e}")
+    return 0
 
 
 if __name__ == "__main__":
@@ -119,6 +130,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "run_dir", help="Path to the run directory containing optimized_program.json"
     )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Abortar si la configuracion vigente no coincide con run.json o no se puede verificar",
+    )
     args = parser.parse_args()
 
-    run_production_inference(args.run_dir)
+    raise SystemExit(run_production_inference(args.run_dir, strict=args.strict))

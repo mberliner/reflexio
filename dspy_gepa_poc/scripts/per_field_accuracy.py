@@ -21,7 +21,9 @@ import yaml
 from dotenv import load_dotenv
 
 from dspy_gepa_poc import CSVDataLoader, DynamicModuleFactory, LLMConfig
+from dspy_gepa_poc.config import models_overrides, verify_task_config
 from dspy_gepa_poc.metrics import _score_field
+from shared.llm import LLMConfigError, LLMConnectionError
 from shared.llm.dspy_lm import configure_dspy
 
 
@@ -55,7 +57,7 @@ def _resolve_eval_fields(raw_config: dict) -> tuple[list[str], dict, dict]:
     return eval_fields, field_cfg, defaults
 
 
-def evaluate(run_dir: Path, show_all: bool = False) -> int:
+def evaluate(run_dir: Path, show_all: bool = False, strict: bool = False) -> int:
     print("=" * 70)
     print(f"PER-FIELD ACCURACY: {run_dir.name}")
     print("=" * 70)
@@ -73,7 +75,14 @@ def evaluate(run_dir: Path, show_all: bool = False) -> int:
     project_dir = Path(__file__).resolve().parent.parent
     env_path = project_dir / ".env"
     load_dotenv(env_path if env_path.exists() else None)
-    task_config = LLMConfig.from_env("task")
+    task_config = LLMConfig.from_env("task", **models_overrides(raw_config))
+    try:
+        verified = verify_task_config(task_config, run_dir, strict)
+    except (LLMConnectionError, LLMConfigError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+    if not verified:
+        return 2
     configure_dspy(task_config.get_dspy_lm())
     print(f"  Task LM: {task_config.model}")
 
@@ -157,13 +166,18 @@ def main():
         action="store_true",
         help="Mostrar todos los fallos por campo (no solo los primeros 3).",
     )
+    p.add_argument(
+        "--strict",
+        action="store_true",
+        help="Abortar si la configuracion vigente no coincide con run.json o no se puede verificar",
+    )
     args = p.parse_args()
 
     run_dir = Path(args.run_dir).resolve()
     if not run_dir.exists():
         print(f"Error: no existe {run_dir}", file=sys.stderr)
         sys.exit(1)
-    sys.exit(evaluate(run_dir, show_all=args.show_all))
+    sys.exit(evaluate(run_dir, show_all=args.show_all, strict=args.strict))
 
 
 if __name__ == "__main__":

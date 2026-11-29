@@ -433,3 +433,135 @@ class TestLoadRunJson:
     def test_valid_object_is_returned(self, tmp_path):
         (tmp_path / "run.json").write_text('{"models": {"task": {}}}', encoding="utf-8")
         assert load_run_json(tmp_path) == {"models": {"task": {}}}
+
+
+# --- SPEC-111 FR-010: compare_role_params / format_param_diff ---------------
+
+
+def _pcfg(**kw):
+    base = {
+        "model": "azure/gpt-4.1-mini",
+        "role": "task",
+        "api_key": "k",
+        "api_base": "https://x.openai.azure.com",
+    }
+    base.update(kw)
+    return LLMConfig(**base)
+
+
+class TestCompareRoleParams:
+    def test_clean_cuando_coincide(self):
+        from shared.logging.metadata import compare_role_params
+
+        cur = _pcfg().effective_params()
+        diff = compare_role_params(cur, dict(cur))
+        assert diff.clean
+        assert not diff.missing and not diff.differences and not diff.unverifiable
+
+    @pytest.mark.parametrize(
+        "field,value",
+        [
+            ("model", "azure/otro"),
+            ("provider", "openai"),
+            ("endpoint_host", "otro.host"),
+            ("temperature", 0.123),
+            ("effort", "high"),
+            ("thinking", "adaptive"),
+            ("max_tokens", 4321),
+        ],
+    )
+    def test_cada_campo_por_separado(self, field, value):
+        from shared.logging.metadata import compare_role_params
+
+        cur = _pcfg().effective_params()
+        rec = dict(cur)
+        rec[field] = value
+        diff = compare_role_params(cur, rec)
+        assert not diff.clean
+        assert diff.differences == ((field, value, cur[field]),)
+        assert diff.unverifiable == ()
+
+    def test_clave_ausente_es_no_verificable(self):
+        from shared.logging.metadata import compare_role_params
+
+        cur = _pcfg().effective_params()
+        rec = {k: v for k, v in cur.items() if k not in ("effort", "provider")}
+        diff = compare_role_params(cur, rec)
+        assert set(diff.unverifiable) == {"effort", "provider"}
+        assert diff.differences == ()
+        assert not diff.clean
+
+    def test_null_igual_a_null(self):
+        from shared.logging.metadata import compare_role_params
+
+        cur = _pcfg().effective_params()
+        assert cur["effort"] is None
+        rec = dict(cur)
+        rec["effort"] = None
+        assert compare_role_params(cur, rec).clean
+
+    @pytest.mark.parametrize("recorded", [None, "x", ["a"]])
+    def test_recorded_ausente_es_missing(self, recorded):
+        from shared.logging.metadata import compare_role_params
+
+        diff = compare_role_params(_pcfg().effective_params(), recorded)
+        assert diff.missing and not diff.clean
+        assert diff.differences == () and diff.unverifiable == ()
+
+
+class TestFormatParamDiff:
+    def test_limpio_no_imprime(self):
+        from shared.logging.metadata import compare_role_params, format_param_diff
+
+        cur = _pcfg().effective_params()
+        assert format_param_diff(compare_role_params(cur, dict(cur))) == []
+
+    def test_diferencia_y_no_verificable(self):
+        from shared.logging.metadata import compare_role_params, format_param_diff
+
+        cur = _pcfg().effective_params()
+        rec = {k: v for k, v in cur.items() if k != "provider"}
+        rec["model"] = "azure/otro"
+        lines = format_param_diff(compare_role_params(cur, rec))
+        assert lines[0] == "[WARN] task.model: run='azure/otro' vigente='azure/gpt-4.1-mini'"
+        assert lines[1].startswith("[WARN] task: campos no verificables en run.json")
+        assert "provider" in lines[1]
+        assert len(lines) == 2
+
+    def test_missing(self):
+        from shared.logging.metadata import compare_role_params, format_param_diff
+
+        lines = format_param_diff(compare_role_params(_pcfg().effective_params(), None))
+        assert lines == ["[WARN] task: run.json sin models.task; configuracion no verificable"]
+
+    def test_sc004_ida_y_vuelta_y_un_solo_warn_por_campo(self):
+        from shared.logging.metadata import compare_role_params, format_param_diff
+
+        base = {"temperature": 0.1, "max_tokens": 4000}
+        recorded = collect_model_info(_pcfg(**base), _pcfg(role="reflection"))["task"]
+        same = _pcfg(**base).effective_params()
+        assert format_param_diff(compare_role_params(same, recorded)) == []
+        for kw in (
+            {"model": "azure/gpt-4.1"},
+            {"api_base": "https://otro.openai.azure.com"},
+            {"temperature": 0.2},
+            {"max_tokens": 5000},
+        ):
+            changed = _pcfg(**{**base, **kw})
+            lines = format_param_diff(compare_role_params(changed.effective_params(), recorded))
+            assert len(lines) == 1, (kw, lines)
+            assert next(iter(kw)).replace("api_base", "endpoint_host") in lines[0]
+
+    @pytest.mark.parametrize(
+        "kw,field", [({"effort": "high"}, "effort"), ({"thinking": "off"}, "thinking")]
+    )
+    def test_sc004_effort_y_thinking_claude(self, kw, field):
+        from shared.logging.metadata import compare_role_params, format_param_diff
+
+        model = "anthropic/claude-sonnet-5-5"
+        # max_tokens fijo: el piso de thinking adaptativo no debe mover otro campo.
+        base = {"model": model, "api_base": None, "max_tokens": 16000}
+        recorded = collect_model_info(_pcfg(**base), _pcfg(role="reflection"))["task"]
+        changed = _pcfg(**base, **kw)
+        lines = format_param_diff(compare_role_params(changed.effective_params(), recorded))
+        assert len(lines) == 1 and f"task.{field}" in lines[0]

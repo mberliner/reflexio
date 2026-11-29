@@ -11,6 +11,7 @@ import yaml
 from dotenv import load_dotenv
 
 from shared.llm import LLMConfig, LLMConnectionError  # noqa: F401
+from shared.logging.metadata import compare_role_params, format_param_diff, load_run_json
 from shared.paths import get_dspy_paths
 
 from .config_schema import ConfigValidator
@@ -20,6 +21,46 @@ _PROJECT_DIR = Path(__file__).parent
 _ENV_FILE = _PROJECT_DIR / ".env"
 if _ENV_FILE.exists():
     load_dotenv(_ENV_FILE)
+
+
+MODEL_OVERRIDE_KEYS = ("temperature", "max_tokens", "cache")
+
+
+def models_overrides(raw_config: dict) -> dict:
+    """Overrides de `models:` admitidos, solo los presentes (SPEC-111 FR-009).
+
+    Devuelve un dict nuevo. `effort` y `thinking` no se admiten: viven en `.env`.
+    """
+    models = raw_config.get("models") or {}
+    return {key: models[key] for key in MODEL_OVERRIDE_KEYS if key in models}
+
+
+def verify_task_config(task_config: LLMConfig, run_dir: Path, strict: bool) -> bool:
+    """Valida la config de `task` y la compara con `run.json` (SPEC-111 FR-011, FR-012).
+
+    `validate()` deja propagar sus errores. Devuelve False si hay que abortar:
+    con `strict`, cualquier diferencia, campo no verificable o `run.json` faltante.
+    """
+    task_config.validate()
+    print(f"Conexion: {task_config.connection_summary()}")
+
+    run_json = load_run_json(run_dir)
+    recorded = ((run_json or {}).get("models") or {}).get("task") if run_json else None
+    diff = compare_role_params(task_config.effective_params(), recorded)
+    if run_json is None:
+        lines = [f"[WARN] task: run.json ausente en {run_dir}; configuracion no verificable"]
+    else:
+        lines = format_param_diff(diff)
+    for line in lines:
+        print(line)
+
+    if strict and not diff.clean:
+        print(
+            "[ERROR] --strict: la configuracion vigente no coincide o no se puede "
+            f"verificar contra {run_dir}/run.json"
+        )
+        return False
+    return True
 
 
 @dataclass

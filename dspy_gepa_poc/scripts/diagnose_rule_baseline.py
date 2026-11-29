@@ -26,6 +26,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from dspy_gepa_poc.config import models_overrides
 from dspy_gepa_poc.reflexio_declarativa import ReflexioDeclarativa
 from shared.display import log_info, print_header, print_section
 
@@ -175,13 +176,8 @@ def _run_pilot(config_path: Path, splits: list[str], repeats: int) -> int:
     # Mismo override que ReflexioDeclarativa.setup_models: aplica models.* del config
     # (temperature/max_tokens/cache). Para reasoning models (gpt-5.4) get_dspy_lm fuerza
     # temperature=1.0 y max_tokens>=16000 por su cuenta.
-    models_cfg = raw.get("models", {})
-    if "temperature" in models_cfg:
-        task_config.temperature = models_cfg["temperature"]
-    if "max_tokens" in models_cfg:
-        task_config.max_tokens = models_cfg["max_tokens"]
-    if "cache" in models_cfg:
-        task_config.cache = models_cfg["cache"]
+    for key, value in models_overrides(raw).items():
+        setattr(task_config, key, value)
     configure_dspy(task_config.get_dspy_lm())
     log_info(f"Task LM: {task_config.describe()} | zero-shot (sin few-shot)")
 

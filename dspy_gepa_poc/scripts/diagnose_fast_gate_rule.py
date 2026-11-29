@@ -28,7 +28,9 @@ import yaml
 from dotenv import load_dotenv
 
 from dspy_gepa_poc import CSVDataLoader, DynamicModuleFactory, LLMConfig
+from dspy_gepa_poc.config import models_overrides, verify_task_config
 from dspy_gepa_poc.flujo_intents.ficha import _is_true
+from shared.llm import LLMConfigError, LLMConnectionError
 from shared.llm.dspy_lm import configure_dspy
 from shared.paths import get_dspy_paths
 
@@ -39,12 +41,20 @@ _QUESTIONS = ("p1", "p2", "p3", "p4", "p5", "alto_impacto")
 _DUMP_FIELDS = (*_QUESTIONS, "razonamiento", "clasificacion")
 
 
-def run(run_dir: str | None = None, split: str = "test") -> int:
+def run(run_dir: str | None = None, split: str = "test", strict: bool = False) -> int:
     cfg = yaml.safe_load(open(_CONFIG, encoding="utf-8"))
     project_dir = Path(__file__).resolve().parent.parent
     env_path = project_dir / ".env"
     load_dotenv(env_path if env_path.exists() else None)
-    task = LLMConfig.from_env("task")
+    task = LLMConfig.from_env("task", **models_overrides(cfg))
+    if run_dir:
+        try:
+            verified = verify_task_config(task, Path(run_dir), strict)
+        except (LLMConnectionError, LLMConfigError) as exc:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+            return 1
+        if not verified:
+            return 2
     configure_dspy(task.get_dspy_lm())
     print(f"Task LM: {task.model}")
 
@@ -136,8 +146,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Diagnostico + dump auditable de fast_gate")
     parser.add_argument("--run-dir", default=None, help="Run de GEPA: carga optimized_program.json")
     parser.add_argument("--split", default="test", choices=["train", "val", "test"])
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Con --run-dir: abortar si la configuracion no coincide con run.json",
+    )
     args = parser.parse_args()
-    return run(run_dir=args.run_dir, split=args.split)
+    if args.strict and not args.run_dir:
+        parser.error("--strict requiere --run-dir")
+    return run(run_dir=args.run_dir, split=args.split, strict=args.strict)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import random
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -90,6 +91,65 @@ def collect_model_info(
     if judge_config is not None:
         info["judge"] = judge_config.effective_params(judge_max_tokens)
     return info
+
+
+COMPARED_PARAM_FIELDS = (
+    "model",
+    "provider",
+    "endpoint_host",
+    "temperature",
+    "effort",
+    "thinking",
+    "max_tokens",
+)
+
+
+@dataclass(frozen=True)
+class ParamDiff:
+    """Resultado de `compare_role_params` (SPEC-111 FR-010)."""
+
+    missing: bool
+    differences: tuple[tuple[str, Any, Any], ...] = ()  # (campo, registrado, vigente)
+    unverifiable: tuple[str, ...] = ()
+
+    @property
+    def clean(self) -> bool:
+        return not (self.missing or self.differences or self.unverifiable)
+
+
+def compare_role_params(current: dict, recorded: dict | None) -> ParamDiff:
+    """Compara `effective_params()` vigente contra `run.json["models"][rol]` (FR-010).
+
+    Clave ausente en `recorded` es no verificable, no `null` (misma regla que FR-002).
+    """
+    if not isinstance(recorded, dict):
+        return ParamDiff(missing=True)
+    differences = []
+    unverifiable = []
+    for name in COMPARED_PARAM_FIELDS:
+        if name not in recorded:
+            unverifiable.append(name)
+        elif recorded[name] != current.get(name):
+            differences.append((name, recorded[name], current.get(name)))
+    return ParamDiff(
+        missing=False, differences=tuple(differences), unverifiable=tuple(unverifiable)
+    )
+
+
+def format_param_diff(diff: ParamDiff, role: str = "task") -> list[str]:
+    """Lineas `[WARN]` de un `ParamDiff`; lista vacia si esta limpio (FR-011)."""
+    if diff.missing:
+        return [f"[WARN] {role}: run.json sin models.{role}; configuracion no verificable"]
+    lines = [
+        f"[WARN] {role}.{name}: run={recorded!r} vigente={current!r}"
+        for name, recorded, current in diff.differences
+    ]
+    if diff.unverifiable:
+        fields = ", ".join(diff.unverifiable)
+        lines.append(
+            f"[WARN] {role}: campos no verificables en run.json (anterior a SPEC-103/106): {fields}"
+        )
+    return lines
 
 
 def _hash_file(path: Path) -> str:
