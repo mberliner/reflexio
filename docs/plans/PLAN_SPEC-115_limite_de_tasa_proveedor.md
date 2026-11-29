@@ -112,7 +112,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | 4 Docs y enmiendas | 4a Docs: `GEPA_MANEJO_ERRORES.md`, `LLM_CONFIG.md`, `YAML_CONFIG_REFERENCE.md`, `METADATA_REPRODUCIBILIDAD.md`, `DEVELOPMENT.md`, `PROTOCOLO_N_SEEDS.md` | FR-004, FR-005, FR-009, FR-010, FR-011, FR-012 (docs) | todas | Sonnet 5.5 | hecho (e0fc52b) |
 | | 4a-fix Correcciones de la revision de 2b a 4a: `baseline_only.py` con 75 tambien ante la sonda (F1), tests de consola de los `main()` sin fuga del logger (F2), docs de C16, H1 y el 429 de tamano (F3), corte durante la espera de cooldown de un hilo que ya espero (F5) | FR-005, FR-010, FR-011, FR-013, SC-006 | C16, D6, D8, D19 | Opus 5.5 | hecho (0d2b8b1) |
 | | 4b Enmiendas de SPEC-104 (FR-006, FR-007, FR-011, FR-015), SPEC-105 (FR-002, FR-011; C10) y SPEC-106 (FR-005) con traza en `historial/sdd.md` | FR-003, FR-005, FR-011 | C10 | Opus 5.5 | hecho (5a09ca7) |
-| 5 Revision | 5 Revision integral sin red contra la spec (diff `b2fbd54..HEAD`); hallazgos al plan | todos | todas | Opus 5.5 | pendiente |
+| 5 Revision | 5 Revision integral sin red contra la spec (diff `b2fbd54..HEAD`); hallazgos al plan | todos | todas | Opus 5.5 | hecho (157041e) |
 | 6 Verificacion (sesion interactiva, opcional) | Corrida corta real por subproyecto sin 429 forzado (regresion: `rate_limit_waits` en cero, salida 0); el 429 se verifica simulado | SC-005, SC-006 (regresion) | - | Sonnet 5.5 | pendiente |
 | Cierre (sesion interactiva) | `[SDD-Check]`, spec y registro a `active`, Coverage mapping vigente, deuda | todos | - | Opus 5.5 | pendiente |
 
@@ -1456,5 +1456,6 @@ Plan creado y aprobado el 2026-11-27 (C1 a C9 confirmadas); revisado el
 Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`), 1b
 (`cfd8840`), 1c (`73f3830`), 1c-fix (`f3d543d`), 1d (`cc48a1f`) y 2a
 (`9e11929`); 2b (`3b93be5`); 3a (`2949fda`); 3b (`0ae679a`); 4a (`e0fc52b`);
-4a-fix (`0d2b8b1`); 4b (`5a09ca7`). Siguiente: 5 revision integral (Opus 5.5;
-parada obligatoria despues).
+4a-fix (`0d2b8b1`); 4b (`5a09ca7`); 5 (`157041e`, hallazgos R1 a R3, todos
+BAJA). Parada obligatoria: el usuario decide R1 (enmienda de redaccion o
+`5-fix`), R2 (`5-fix-1`) y R3 (deuda del Cierre); despues 6 (opcional) y Cierre.
