@@ -125,6 +125,24 @@ mientras SPEC-115 no este implementada sigue siendo cierto, y su enmienda es de
 la subfase 4b de `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` (C10),
 que la aplica con el codigo ya hecho. Un unico dueno por enmienda.
 
+### Decisiones confirmadas en la fase 1 (2026-11-29)
+
+D3, D4 y D5 confirmadas por el usuario con el valor recomendado.
+
+- Medicion de D4 (sin red, `_raw_completion` reemplazado por un doble que lee
+  `litellm.drop_params` al entrar): orquestador de `dspy_gepa_poc`
+  (`reflexio_declarativa.setup_models`) `True`, solo porque
+  `validate_connection` lo fija antes de la primera llamada de DSPy;
+  `run_inference`, `flujo_intents/orchestrator.py` y los scripts de
+  `dspy_gepa_poc` (sin sonda) `False`; `universal_optimizer` (sonda +
+  `get_lm_function`) y `call_llm` `True`. Ningun camino pasa `drop_params` como
+  kwarg. Difiere entre caminos: hallazgo de FR-003.
+- Valor elegido: `True` en cada llamada (resuelve el `[NEEDS CLARIFICATION]` de
+  D4). Las optimizaciones de los dos subproyectos no cambian (FR-006); cambian
+  `run_inference`, `flujo_intents` y los scripts, que pasan a llamar igual que
+  la optimizacion que produjo el programa. Queda como FR-014 de la spec (sin
+  tocar FR-002 ni FR-003: el texto de reintentos de FR-002 es de C10).
+
 ## Reglas de ejecucion
 
 - TDD en las subfases con codigo: primero el test, verificar que falla por la
@@ -201,6 +219,8 @@ Orden lineal sugerido: 1, 2a, 2b, 2c, 3.
 - `docs/ARCHITECTURE.md:84`: golden de SC-008 ->
   `tests/test_dspy_engine.py::TestTaskPromptUnchanged` (R9). Si la fase 1
   partio FR-012 en FR-012/FR-013, ajustar la cita de la regla de defaults.
+- `shared/llm/dspy_lm.py`: el docstring de `chain_of_thought` (cerca de la linea
+  326) cita FR-012; pasa a FR-013 (la fase 1 partio FR-012). Solo docstrings.
 - `dspy_gepa_poc/call_failures.py`: docstrings de las lineas 4 y 149, `CheckedLM`
   -> el LM de `checked_lm` (`CheckedEngine`). Solo docstrings (R10).
 - `specs/SPEC-104-fallas-tecnicas-justas.md`, fila FR-004 del coverage: el
@@ -211,7 +231,8 @@ Orden lineal sugerido: 1, 2a, 2b, 2c, 3.
 - Verificar con `grep -rn CheckedLM` fuera de `historial/` que no quedan
   referencias vigentes (las de la spec en Hechos/coverage historico son validas
   solo si la fase 1 las dejo).
-- Archivos: los cuatro de arriba y este plan.
+- Archivos: los cuatro de arriba, `shared/llm/dspy_lm.py` (solo docstrings) y
+  este plan.
 - Commit: `docs(spec-105): 2a derivados al dia`.
 
 ### 2b Inventario verificado de superficies (Sonnet, TDD)
@@ -234,21 +255,25 @@ Orden lineal sugerido: 1, 2a, 2b, 2c, 3.
 
 - Test primero en `tests/test_single_call_point.py`: ningun modulo de
   produccion asigna `litellm.drop_params` (AST) y `_raw_completion` pasa
-  `drop_params=<valor de D4>` en cada llamada; un test por camino (DSPy engine,
-  `get_lm_function`, `call_llm`, RAG adapter) con el valor esperado en los
-  kwargs.
+  `drop_params=True` en cada llamada (FR-014); un test por camino (DSPy engine
+  sin sonda previa, `get_lm_function`, `call_llm`, RAG adapter, sonda) con
+  `drop_params=True` en los kwargs y el global sin cambiar.
 - Implementar: kwarg en `shared/llm/call.py::_raw_completion`; quitar las
   cuatro asignaciones globales. Actualizar la superficie `litellm.drop_params`
   y su mutacion en `tests/test_lib_contracts.py`.
 - `tests/test_sc006_no_failure_regression.py` y `tests/orchestrator_e2e.py`
-  MUST seguir verdes sin tocarlos (FR-006), salvo que D4 haya decidido un cambio
-  de comportamiento, en cuyo caso se lista el test ajustado con el FR.
+  MUST seguir verdes sin tocarlos (FR-006). Cambio de comportamiento elegido en
+  D4: el camino DSPy sin sonda pasa de `False` a `True`; los tests que hoy fijan
+  el global en `False` y esperan el fallo de un parametro no soportado en ese
+  camino (p. ej. `tests/test_anthropic_matrix.py::test_dspy_lm_without_drop_params`)
+  se ajustan citando FR-014 y se listan en el resumen.
 - Archivos: `shared/llm/call.py`, `shared/llm/config.py`,
   `gepa_standalone/core/llm_factory.py`,
   `gepa_standalone/adapters/simple_rag_adapter.py`,
   `tests/test_single_call_point.py`, `tests/test_lib_contracts.py`,
-  `specs/SPEC-105-punto-llamada-desacoplado.md` (filas FR-002/FR-003 del
-  coverage), este plan.
+  `specs/SPEC-105-punto-llamada-desacoplado.md` (fila FR-014 del coverage y su
+  frase en el encabezado del coverage), los tests que fijan el global de
+  `drop_params` (lista en el resumen), este plan.
 - Commit: `fix(llm): 2c drop_params solo en el punto de llamada (SPEC-105)`.
 
 ### 3 Revision y cierre (Opus, interactiva)
