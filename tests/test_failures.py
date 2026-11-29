@@ -508,3 +508,246 @@ class TestFailureTrackerThresholds:
         for _ in range(5):
             tracker.record(_failure(f, "infraestructura"))  # 10/10 > 0.9
         assert tracker.aborted
+
+
+# ============ SPEC-115 (1a, GREEN en 1b): limite de tasa en el contador ============
+
+_RED_1B = pytest.mark.xfail(strict=True, reason="SPEC-115 1b")
+
+
+def _rl(rol: str = "task", *, rate_limit: bool = True, inmediato: bool = False) -> Any:
+    """Falla de `infraestructura`; los campos de SPEC-115 se pasan por keyword."""
+    f = _failures()
+    return f.LLMFailure(
+        f.FailureClass.infraestructura,
+        rol,
+        "RateLimitError",
+        es_limite_tasa=rate_limit,
+        aborto_inmediato=inmediato,
+    )
+
+
+@_RED_1B
+class TestRateLimitFailureFields:
+    def test_defaults_keep_existing_constructions_valid(self) -> None:
+        f = _failures()
+        failure = f.LLMFailure(f.FailureClass.infraestructura, "task", "X")
+        assert failure.es_limite_tasa is False
+        assert failure.aborto_inmediato is False
+
+    def test_with_case_keeps_the_flags(self) -> None:
+        f = _failures()
+        copy = f.with_case(_rl(inmediato=True), "c1", "externa")
+        assert copy.es_limite_tasa is True and copy.aborto_inmediato is True
+        assert copy.case_id == "c1"
+
+    def test_flag_does_not_change_the_count_keys(self, tracker: Any) -> None:
+        f = _failures()
+        tracker.record(_rl())
+        tracker.record(_rl(rate_limit=False))
+        assert tracker.snapshot()["counts"] == {"infraestructura": {"task": 2}}
+        assert f.count_key(_rl()) == f.count_key(_rl(rate_limit=False))
+
+
+@_RED_1B
+class TestRateLimitConfigure:
+    def test_defaults(self, tracker: Any) -> None:
+        assert tracker.rate_limit_retries == 6
+        assert tracker.rate_limit_max_wait == 120.0
+
+    def test_valid_values_are_applied(self, tracker: Any) -> None:
+        tracker.configure(rate_limit_retries=0, rate_limit_max_wait=0)
+        assert (tracker.rate_limit_retries, tracker.rate_limit_max_wait) == (0, 0)
+        tracker.configure(rate_limit_retries=2, rate_limit_max_wait=30.5)
+        assert (tracker.rate_limit_retries, tracker.rate_limit_max_wait) == (2, 30.5)
+
+    def test_partial_configure_keeps_the_other_value(self, tracker: Any) -> None:
+        tracker.configure(rate_limit_retries=2)
+        assert tracker.rate_limit_max_wait == 120.0
+
+    @pytest.mark.parametrize("bad", [-1, True, "3", 1.5, [2]])
+    def test_invalid_retries_raise(self, tracker: Any, bad: Any) -> None:
+        with pytest.raises(ValueError, match="rate_limit_retries"):
+            tracker.configure(rate_limit_retries=bad)
+        assert tracker.rate_limit_retries == 6
+
+    @pytest.mark.parametrize("bad", [-1, -0.5, True, "5", float("nan"), float("inf")])
+    def test_invalid_max_wait_raise(self, tracker: Any, bad: Any) -> None:
+        with pytest.raises(ValueError, match="rate_limit_max_wait"):
+            tracker.configure(rate_limit_max_wait=bad)
+        assert tracker.rate_limit_max_wait == 120.0
+
+    def test_reset_restores_the_defaults(self, tracker: Any) -> None:
+        tracker.configure(rate_limit_retries=1, rate_limit_max_wait=5)
+        tracker.reset()
+        assert (tracker.rate_limit_retries, tracker.rate_limit_max_wait) == (6, 120.0)
+
+
+@_RED_1B
+class TestRateLimitWaitsInSnapshot:
+    def test_all_roles_start_at_zero(self, tracker: Any) -> None:
+        f = _failures()
+        waits = tracker.snapshot()["rate_limit_waits"]
+        assert set(waits) == set(f.ROLES)
+        for rol in f.ROLES:
+            assert waits[rol] == {"waits": 0, "seconds": 0.0, "cortes": 0}
+
+    def test_waits_and_seconds_accumulate_per_role(self, tracker: Any) -> None:
+        tracker.start_rate_limit_wait("task")
+        tracker.start_rate_limit_wait("task")
+        tracker.add_rate_limit_seconds("task", 1.23456)
+        tracker.add_rate_limit_seconds("task", 2.0)
+        tracker.start_rate_limit_wait("judge")
+        waits = tracker.snapshot()["rate_limit_waits"]
+        assert waits["task"] == {"waits": 2, "seconds": 3.235, "cortes": 0}
+        assert waits["judge"]["waits"] == 1 and waits["reflection"]["waits"] == 0
+
+    def test_unknown_role_is_rejected(self, tracker: Any) -> None:
+        with pytest.raises(ValueError):
+            tracker.start_rate_limit_wait("planner")
+
+    def test_waits_do_not_touch_counts_nor_attempts(self, tracker: Any) -> None:
+        tracker.start_rate_limit_wait("task")
+        tracker.add_rate_limit_seconds("task", 5.0)
+        snap = tracker.snapshot()
+        assert snap["counts"] == {} and snap["attempts"]["task"] == 0
+
+
+class TestSnapshotKeys:
+    """Sin marca (verde hoy): `rate_limit_waits` agrega una clave, no quita las vigentes."""
+
+    def test_snapshot_keeps_the_existing_keys(self, tracker: Any) -> None:
+        keys = set(tracker.snapshot())
+        assert {"counts", "attempts", "unique_cases", "entrada_dato", "aborted", "abort"} <= keys
+
+
+@_RED_1B
+class TestRateLimitCut:
+    def test_activate_is_true_only_the_first_time_and_counts_once(self, tracker: Any) -> None:
+        assert tracker.rate_limit_cut("task") is False
+        assert tracker.activate_rate_limit_cut("task") is True
+        assert tracker.activate_rate_limit_cut("task") is False
+        assert tracker.rate_limit_cut("task") is True
+        assert tracker.snapshot()["rate_limit_waits"]["task"]["cortes"] == 1
+
+    def test_clear_returns_whether_it_was_active(self, tracker: Any) -> None:
+        assert tracker.clear_rate_limit_cut("task") is False
+        tracker.activate_rate_limit_cut("task")
+        assert tracker.clear_rate_limit_cut("task") is True
+        assert tracker.rate_limit_cut("task") is False
+        tracker.activate_rate_limit_cut("task")
+        assert tracker.snapshot()["rate_limit_waits"]["task"]["cortes"] == 2
+
+    def test_cut_is_per_role_and_touches_neither_counts_nor_abort(self, tracker: Any) -> None:
+        tracker.activate_rate_limit_cut("task")
+        assert tracker.rate_limit_cut("judge") is False
+        assert tracker.snapshot()["counts"] == {} and not tracker.aborted
+
+    def test_reset_clears_cut_waits_and_cortes(self, tracker: Any) -> None:
+        tracker.activate_rate_limit_cut("task")
+        tracker.start_rate_limit_wait("task")
+        tracker.add_rate_limit_seconds("task", 4.0)
+        tracker.reset()
+        assert tracker.rate_limit_cut("task") is False
+        zero = {"waits": 0, "seconds": 0.0, "cortes": 0}
+        assert tracker.snapshot()["rate_limit_waits"]["task"] == zero
+
+    def test_cut_state_is_thread_safe(self, tracker: Any) -> None:
+        results: list[bool] = []
+        barrier = threading.Barrier(8)
+
+        def worker() -> None:
+            barrier.wait()
+            results.append(tracker.activate_rate_limit_cut("task"))
+
+        threads = [threading.Thread(target=worker) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert results.count(True) == 1
+        assert tracker.snapshot()["rate_limit_waits"]["task"]["cortes"] == 1
+
+
+@_RED_1B
+class TestIsRateLimitAbort:
+    """SC-008 sobre el estado del contador (no sobre la excepcion)."""
+
+    def test_exit_code_constant_is_75_and_reexported(self) -> None:
+        import shared.llm as shared_llm
+
+        assert _failures().EXIT_RATE_LIMIT == 75
+        assert shared_llm.EXIT_RATE_LIMIT == 75
+
+    def test_no_abort_is_not_rate_limit(self, tracker: Any) -> None:
+        assert tracker.is_rate_limit_abort() is False
+
+    @staticmethod
+    def _task_infra_abort(tracker: Any, rate_limit_flags: list[bool]) -> None:
+        tracker.configure(min_attempts={"task": 3})
+        _attempts(tracker, "task", 3)
+        for flag in rate_limit_flags:
+            tracker.record(_rl(rate_limit=flag))
+        assert tracker.aborted
+
+    def test_task_infra_abort_with_2_of_3_is_rate_limit(self, tracker: Any) -> None:
+        self._task_infra_abort(tracker, [True, True, False])
+        assert tracker.is_rate_limit_abort() is True
+
+    def test_task_infra_abort_with_1_of_3_is_not(self, tracker: Any) -> None:
+        self._task_infra_abort(tracker, [True, False, False])
+        assert tracker.is_rate_limit_abort() is False
+
+    def test_exactly_half_is_not_a_majority(self, tracker: Any) -> None:
+        self._task_infra_abort(tracker, [True, False])
+        assert tracker.is_rate_limit_abort() is False
+
+    def test_reflection_total_abort_with_3_of_4_is_rate_limit(self, tracker: Any) -> None:
+        _attempts(tracker, "reflection", 4)
+        for flag in (True, True, True, False):
+            tracker.record(_rl("reflection", rate_limit=flag))
+        assert tracker.aborted and tracker.snapshot()["abort"]["clase"] == "total"
+        assert tracker.is_rate_limit_abort() is True
+
+    def test_reflection_total_abort_with_1_of_4_is_not(self, tracker: Any) -> None:
+        f = _failures()
+        _attempts(tracker, "reflection", 4)
+        tracker.record(_rl("reflection", rate_limit=True))
+        for _ in range(3):
+            tracker.record(_failure(f, "sin_texto", "reflection"))
+        assert tracker.aborted
+        assert tracker.is_rate_limit_abort() is False
+
+    def test_insufficient_quota_abort_is_rate_limit_even_with_other_failures(
+        self, tracker: Any
+    ) -> None:
+        for _ in range(3):
+            tracker.record(_rl(rate_limit=False))
+        tracker.record(_rl(inmediato=True))
+        assert tracker.aborted
+        assert "insufficient_quota" in tracker.snapshot()["abort"]["motivo"]
+        assert tracker.is_rate_limit_abort() is True
+
+    def test_immediate_abort_ignores_threshold_and_min_attempts(self, tracker: Any) -> None:
+        assert tracker.snapshot()["attempts"]["task"] == 0
+        tracker.record(_rl(inmediato=True))
+        assert tracker.aborted
+
+    def test_size_429_does_not_add_up(self, tracker: Any) -> None:
+        self._task_infra_abort(tracker, [False, False, False])
+        assert tracker.is_rate_limit_abort() is False
+
+    def test_other_abort_keys_are_not_rate_limit(self, tracker: Any) -> None:
+        f = _failures()
+        _attempts(tracker, "task", 20)
+        tracker.record(_rl())
+        for _ in range(3):
+            tracker.record(_failure(f, "sin_texto", "task"))
+        assert tracker.aborted and tracker.snapshot()["abort"]["clase"] == "sin_texto"
+        assert tracker.is_rate_limit_abort() is False
+
+    def test_reset_forgets_the_rate_limit_count(self, tracker: Any) -> None:
+        self._task_infra_abort(tracker, [True, True, True])
+        tracker.reset()
+        self._task_infra_abort(tracker, [False, False, False])
+        assert tracker.is_rate_limit_abort() is False

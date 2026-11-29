@@ -524,6 +524,40 @@ class TestLitellmContracts:
             litellm.completion(**call, drop_params=False)
 
 
+class TestRateLimitContracts:
+    """SPEC-115 H1/C1 (N4): lo que LiteLLM entrega ante un 429 fija FR-002 y FR-003."""
+
+    @staticmethod
+    def _error(case_id: str) -> Exception:
+        from tests.litellm_failure_payloads import RATE_LIMIT_CASES
+
+        case = next(c for c in RATE_LIMIT_CASES if c.id == case_id)
+        _, exc, calls = litellm_tests._call_completion(case, extra_kwargs={"num_retries": 0})
+        assert exc is not None and calls == 1
+        return exc
+
+    def test_azure_insufficient_quota_arrives_without_body(self) -> None:
+        # Si un upgrade de LiteLLM preserva el cuerpo, se revisa FR-003 (ii) y la enmienda H1.
+        exc = self._error("azure_429_insufficient_quota")
+        assert type(exc).__name__ == "RateLimitError"
+        assert getattr(exc, "body", "ausente") is None
+
+    def test_openai_insufficient_quota_keeps_the_structured_body(self) -> None:
+        exc = self._error("openai_429_insufficient_quota")
+        body = getattr(exc, "body", None)
+        assert isinstance(body, dict)
+        assert body.get("type") == body.get("code") == "insufficient_quota"
+
+    @pytest.mark.parametrize("case_id", ["azure_429_tpm", "openai_429_tpm", "anthropic_429"])
+    def test_headers_live_in_litellm_response_headers_not_in_response_or_headers(
+        self, case_id: str
+    ) -> None:
+        exc = self._error(case_id)
+        assert "retry-after" in exc.litellm_response_headers
+        assert len(getattr(getattr(exc, "response", None), "headers", {}) or {}) == 0
+        assert getattr(exc, "headers", None) is None
+
+
 # ==================== SC-006: el contrato se pone rojo ====================
 
 

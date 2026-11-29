@@ -292,6 +292,42 @@ class TestFailuresSection:
         errors = BaseConfigValidator.validate(self._config(failures=section))
         assert errors and any(fragment in e for e in errors), errors
 
+    @pytest.mark.xfail(strict=True, reason="SPEC-115 1b")
+    @pytest.mark.parametrize(
+        "section",
+        [
+            {"rate_limit_retries": 0, "rate_limit_max_wait": 0},
+            {"rate_limit_retries": 6, "rate_limit_max_wait": 120},
+            {"rate_limit_max_wait": 30.5},
+        ],
+    )
+    def test_rate_limit_keys_are_accepted(self, section):
+        """SPEC-115 SC-011: claves nuevas de `failures` con valores validos."""
+        assert BaseConfigValidator.validate(self._config(failures=section)) == []
+
+    @pytest.mark.xfail(strict=True, reason="SPEC-115 1b")
+    @pytest.mark.parametrize(
+        "section, fragment",
+        [
+            ({"rate_limit_retries": -1}, "rate_limit_retries"),
+            ({"rate_limit_retries": True}, "rate_limit_retries"),
+            ({"rate_limit_retries": "6"}, "rate_limit_retries"),
+            ({"rate_limit_retries": 1.5}, "rate_limit_retries"),
+            ({"rate_limit_max_wait": -1}, "rate_limit_max_wait"),
+            ({"rate_limit_max_wait": -0.5}, "rate_limit_max_wait"),
+            ({"rate_limit_max_wait": "120"}, "rate_limit_max_wait"),
+            ({"rate_limit_max_wait": True}, "rate_limit_max_wait"),
+            ({"rate_limit_max_wait": float("nan")}, "rate_limit_max_wait"),
+            ({"rate_limit_max_wait": float("inf")}, "rate_limit_max_wait"),
+        ],
+    )
+    def test_invalid_rate_limit_keys_are_reported(self, section, fragment):
+        """SPEC-115 SC-011: se rechazan antes de gastar tokens."""
+        errors = BaseConfigValidator.validate(self._config(failures=section))
+        assert errors and any(fragment in e for e in errors), errors
+        # la clave es valida: el error es del valor, no "Unknown field"
+        assert not any("Unknown field" in e for e in errors), errors
+
     def test_rate_bounds_are_inclusive(self):
         section = {"thresholds": {"presupuesto": {"task": 0, "judge": 1}}}
         assert BaseConfigValidator.validate(self._config(failures=section)) == []

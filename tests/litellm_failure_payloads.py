@@ -57,7 +57,7 @@ PROVIDER_KWARGS: dict[str, dict[str, Any]] = {
 }
 
 ProviderName = Literal["azure", "openai", "anthropic"]
-CaseTable = Literal["input_filter", "context_window", "http_200", "retry"]
+CaseTable = Literal["input_filter", "context_window", "http_200", "retry", "rate_limit"]
 CaseType = Literal["http_error", "http_200", "transport_error"]
 Spec104Class = Literal[
     "entrada",
@@ -104,6 +104,9 @@ class FailurePayloadCase:
     expected_http_calls: dict[str, int] | None = None
     # Marca los casos que reflejan un bug o limite actual documentado en D-023
     d023_quirk: bool = False
+    # SPEC-115 (tabla "rate_limit"): (segundos, cabecera de origen) que debe leer el
+    # sistema de la respuesta; None = sin cabecera valida.
+    expected_retry_after: tuple[float, str] | None = None
 
 
 def _oai_200_body(
@@ -2077,4 +2080,140 @@ ALL_FAILURE_CASES: tuple[FailurePayloadCase, ...] = (
     *CONTEXT_WINDOW_CASES,
     *HTTP_200_CASES,
     *RETRY_CASES,
+)
+
+
+# ---- SPEC-115 D16: 429 por proveedor (cabeceras y cuerpos de la "Verificacion empirica") ----
+
+# Fecha HTTP de la cabecera `retry-after` del caso `openai_429_http_date`, y el
+# "ahora" (pared) con el que esa fecha equivale a 30 s: 2015-10-21 07:28:00 UTC.
+RATE_LIMIT_HTTP_DATE = "Wed, 21 Oct 2015 07:28:00 GMT"
+RATE_LIMIT_HTTP_DATE_NOW = 1445412480.0 - 30.0
+
+
+def _rate_limit_case(
+    slug: str,
+    provider: ProviderName,
+    headers: dict[str, str],
+    body: dict[str, Any],
+    expected_retry_after: tuple[float, str] | None,
+    expected_body_code: str | None = None,
+    expected_body_preserved: bool | None = None,
+) -> FailurePayloadCase:
+    return FailurePayloadCase(
+        id=slug,
+        table="rate_limit",
+        provider=provider,
+        model=PROVIDER_KWARGS[provider]["model"],
+        case_type="http_error",
+        spec104_class="infraestructura",
+        status_code=429,
+        headers={**JSON_HEADERS, **headers},
+        body=body,
+        expected_exception="RateLimitError",
+        expected_status_code=429,
+        expected_body_code=expected_body_code,
+        expected_body_preserved=expected_body_preserved,
+        expected_retry_after=expected_retry_after,
+    )
+
+
+RATE_LIMIT_CASES: tuple[FailurePayloadCase, ...] = (
+    _rate_limit_case(
+        "azure_429_tpm",
+        "azure",
+        {"retry-after": "20", "x-ms-retry-after-ms": "19500"},
+        {"error": {"code": "429", "message": "Requests exceeded token rate limit"}},
+        (19.5, "x-ms-retry-after-ms"),
+        expected_body_preserved=False,
+    ),
+    _rate_limit_case(
+        "azure_429_retry_after_only",
+        "azure",
+        {"retry-after": "20"},
+        {"error": {"code": "429", "message": "Requests exceeded token rate limit"}},
+        (20.0, "retry-after"),
+        expected_body_preserved=False,
+    ),
+    _rate_limit_case(
+        "openai_429_tpm",
+        "openai",
+        {"retry-after": "2", "retry-after-ms": "1500"},
+        {
+            "error": {
+                "message": "Rate limit reached for gpt-4o-mini on tokens per min (TPM)",
+                "type": "tokens",
+                "code": "rate_limit_exceeded",
+            }
+        },
+        (1.5, "retry-after-ms"),
+        expected_body_code="rate_limit_exceeded",
+    ),
+    _rate_limit_case(
+        "openai_429_retry_after_only",
+        "openai",
+        {"retry-after": "2"},
+        {"error": {"message": "Rate limit reached", "code": "rate_limit_exceeded"}},
+        (2.0, "retry-after"),
+        expected_body_code="rate_limit_exceeded",
+    ),
+    _rate_limit_case(
+        "anthropic_429",
+        "anthropic",
+        {"retry-after": "7"},
+        {"type": "error", "error": {"type": "rate_limit_error", "message": "Rate limit"}},
+        (7.0, "retry-after"),
+    ),
+    _rate_limit_case(
+        "anthropic_429_no_header",
+        "anthropic",
+        {},
+        {"type": "error", "error": {"type": "rate_limit_error", "message": "Rate limit"}},
+        None,
+    ),
+    _rate_limit_case(
+        "openai_429_http_date",
+        "openai",
+        {"retry-after": RATE_LIMIT_HTTP_DATE},
+        {"error": {"message": "Rate limit reached", "code": "rate_limit_exceeded"}},
+        (30.0, "retry-after"),
+        expected_body_code="rate_limit_exceeded",
+    ),
+    _rate_limit_case(
+        "openai_429_insufficient_quota",
+        "openai",
+        {},
+        {
+            "error": {
+                "message": "You exceeded your current quota, please check your plan",
+                "type": "insufficient_quota",
+                "code": "insufficient_quota",
+            }
+        },
+        None,
+        expected_body_code="insufficient_quota",
+    ),
+    # H1: en Azure el cuerpo no llega a `exc.body` (queda `None`).
+    _rate_limit_case(
+        "azure_429_insufficient_quota",
+        "azure",
+        {},
+        {"error": {"code": "insufficient_quota", "message": "You exceeded your current quota"}},
+        None,
+        expected_body_preserved=False,
+    ),
+    _rate_limit_case(
+        "openai_429_request_too_large",
+        "openai",
+        {},
+        {
+            "error": {
+                "message": "Request too large for gpt-4o-mini on tokens per min (TPM)",
+                "type": "tokens",
+                "code": "rate_limit_exceeded",
+            }
+        },
+        None,
+        expected_body_code="rate_limit_exceeded",
+    ),
 )
