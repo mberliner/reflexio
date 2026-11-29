@@ -1040,6 +1040,44 @@ class TestCutInterruptsWaitingThreads:
         assert call(Script("ok")) == "ok"
         assert clock.sleeps == []
 
+    def test_thread_that_already_waited_fails_if_the_cut_comes_during_a_cooldown_wait(
+        self, make_clock: Callable[..., FakeClock], tracker: Any
+    ) -> None:
+        # FR-013 (F5 c): el hilo espero su propio 429; otro hilo extiende el cooldown
+        # y despues activa el corte durante esa espera: falla sin la llamada siguiente.
+        holder: dict[str, Any] = {"sleeps": 0}
+
+        def other_thread(_s: float) -> None:
+            holder["sleeps"] += 1
+            if holder["sleeps"] == 1:
+                tracker.extend_cooldown("task", holder["t0"] + 20.0)
+                holder["clock"].on_sleep = other_thread  # el hook es de un solo uso
+            else:
+                tracker.activate_rate_limit_cut("task")
+
+        clock = make_clock(uniform=_low, on_sleep=other_thread)
+        holder["clock"], holder["t0"] = clock, clock.monotonic()
+        fn = Script(rl_error(headers={"retry-after": "2"}), "ok")
+        with pytest.raises(LLMCallFailure) as info:
+            call(fn, rate_limit_retries=6, rate_limit_max_wait=MAX_WAIT)
+        assert fn.calls == 1  # 0 llamadas HTTP extra
+        assert holder["sleeps"] == 2  # la espera de cooldown se interrumpio en un tramo
+        assert "corte" in str(info.value)
+        assert info.value.failure.es_limite_tasa is True
+        assert info.value.failure.clase == FailureClass.infraestructura
+
+    def test_call_that_never_waited_is_made_if_the_cut_comes_during_a_cooldown_wait(
+        self, make_clock: Callable[..., FakeClock], tracker: Any
+    ) -> None:
+        # FR-013 y decision de 1d: sin espera propia (`attempt == 0`) la llamada se hace
+        # igual, para detectar que la cuota reabrio.
+        clock = make_clock(on_sleep=lambda _s: tracker.activate_rate_limit_cut("task"))
+        tracker.extend_cooldown("task", clock.monotonic() + 30.0)
+        fn = Script("ok")
+        assert call(fn) == "ok"
+        assert fn.calls == 1
+        assert len(clock.sleeps) == 1
+
 
 # ---- 1d: cooldown compartido por rol (FR-007, SC-007) ----
 

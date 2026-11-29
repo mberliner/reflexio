@@ -521,3 +521,55 @@ class TestRateLimitConsoleLine:
 
         _assert_console_waits_match_run_json(outcome, capsys, fake_clock)
         assert fake_clock.total >= 2.0
+
+
+CUT_LINE = re.compile(
+    r"\[INFO\]  Limite de tasa: rol=(?P<rol>\S+) modelo=(?P<modelo>\S+) corte activado "
+)
+# Presupuesto corto para que el 429 persistente agote la llamada y active el corte (FR-013).
+PERSISTENT = {**RELAXED, "rate_limit_retries": 2}
+
+
+def _assert_console_cuts_match_run_json(outcome, capsys):
+    """SC-006 (F5 b): lineas de activacion del corte == `cortes`; esperas == `waits`."""
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if "Limite de tasa" in ln]
+    cuts = [m for m in (CUT_LINE.search(ln) for ln in lines) if m]
+    waits = [m for m in (WAIT_LINE.search(ln) for ln in lines) if m]
+    run_waits = outcome.run_json["failures"]["rate_limit_waits"]
+    assert cuts, lines  # el test no es vacuo: el corte se activo
+    assert run_waits["task"]["cortes"] == len(cuts)
+    assert run_waits["task"]["waits"] == len(waits)
+    assert all(m["rol"] == "task" and m["modelo"] == TASK_MODEL for m in cuts)
+    assert all(not run_waits[rol]["cortes"] for rol in run_waits if rol != "task")
+    # El corte no es una falla aparte: los conteos siguen coincidiendo con el log (SC-005).
+    assert_log_matches_run_json(outcome)
+    assert outcome.run_json["failures"]["counts"]["infraestructura"]["task"] >= 1
+    assert set(outcome.run_json) == TOP_LEVEL_KEYS
+
+
+class TestRateLimitCutConsoleLine:
+    def test_gepa_standalone(self, tmp_path, monkeypatch, capsys, fake_clock, rate_limit_console):
+        def rule(model, system, user):
+            if model == REFLECTION_MODEL:
+                return f"```\n{GEPA_OPT}\n```"
+            if model == TASK_MODEL and user == "v1":
+                return _rate_limit_with_header()  # 429 persistente del caso
+            return "greeting"
+
+        outcome = run_gepa_standalone(tmp_path, monkeypatch, rule, failures=PERSISTENT)
+
+        assert outcome.error is None
+        _assert_console_cuts_match_run_json(outcome, capsys)
+
+    def test_dspy_gepa_poc(self, tmp_path, monkeypatch, capsys, fake_clock, rate_limit_console):
+        def rule(model, system, user):
+            if model == REFLECTION_MODEL:
+                return f"```\n{DSPY_OPT}\n```"
+            if dspy_question(user) == "v1":
+                return _rate_limit_with_header()
+            return dspy_answer("si")
+
+        outcome = run_dspy_gepa_poc(tmp_path, monkeypatch, rule, failures=PERSISTENT)
+
+        assert outcome.error is None
+        _assert_console_cuts_match_run_json(outcome, capsys)

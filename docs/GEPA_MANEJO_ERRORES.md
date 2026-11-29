@@ -228,8 +228,12 @@ Consecuencias practicas:
 
 #### Aborto de la corrida
 
-La corrida pasa a "abortada" cuando ocurre una falla `configuracion`, o cuando la
-tasa de una clase en un rol supera su umbral (con un minimo de intentos). Como
+La corrida pasa a "abortada" cuando ocurre una falla `configuracion`, cuando la
+tasa de una clase en un rol supera su umbral (con un minimo de intentos) o, sin
+esperar umbral ni minimo, ante un 429 con `insufficient_quota` en un campo
+estructurado: el saldo no vuelve dentro de la corrida y sale con 75 (unica
+excepcion a los umbrales, SPEC-115 FR-003 (ii); en Azure ese campo no llega y el
+caso sigue por el corte de la seccion siguiente). Como
 `Evaluate` y GEPA pueden tragarse excepciones, el corte es por estado: los
 envoltorios no llaman al LLM si esta abortado y los orquestadores consultan el
 estado tras cada paso y antes de `save_results()`. El error nombra clase, rol,

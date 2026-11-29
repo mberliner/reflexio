@@ -199,7 +199,7 @@ class TestSinRegresion:
         assert rc == 1
         assert calls == 3
 
-    def test_falla_comun_no_activa_la_pausa_posterior(self, tmp_path, runner_key):
+    def test_falla_comun_con_continue_on_fail_conserva_las_pausas(self, tmp_path, runner_key):
         _rc, _out, calls, sleeps = _run(
             tmp_path, runner_key, "1,0,0", cooldown="3", continue_on_fail="1"
         )

@@ -5,7 +5,9 @@ y mensaje del aborto (FR-010). Sin red y sin dormir (reloj simulado, D15).
 """
 
 import inspect
+import logging
 import sys
+from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
@@ -23,6 +25,25 @@ from shared.llm import (
 )
 
 ROLE = "task"
+RATE_LIMIT_LOGGER = "shared.llm.rate_limit"
+
+
+@pytest.fixture(autouse=True)
+def _restore_rate_limit_logger() -> Iterator[logging.Logger]:
+    """
+    Cada test parte del logger de limite de tasa sin handlers ni nivel propios y lo
+    deja como estaba: los `main()` llaman a `enable_rate_limit_console()` (F2).
+    """
+    rl_logger = logging.getLogger(RATE_LIMIT_LOGGER)
+    handlers, level, propagate = list(rl_logger.handlers), rl_logger.level, rl_logger.propagate
+    rl_logger.handlers = []
+    rl_logger.setLevel(logging.NOTSET)
+    try:
+        yield rl_logger
+    finally:
+        rl_logger.handlers = handlers
+        rl_logger.setLevel(level)
+        rl_logger.propagate = propagate
 
 
 def _rate_limit_failure(rol: str = ROLE) -> LLMFailure:
@@ -211,9 +232,53 @@ class TestOrchestratorAbortMessage:
         assert "codigo 75" in opt.abort_message(exc)
 
 
+def _baseline_main(monkeypatch, tmp_path) -> int:
+    """`main()` de `baseline_only` con una config inexistente: sale con 1 tras el arranque."""
+    from dspy_gepa_poc.scripts import baseline_only
+
+    missing = tmp_path / "no_existe.yaml"
+    monkeypatch.setattr(sys, "argv", ["baseline_only", "--config", str(missing)])
+    with pytest.raises(SystemExit) as exc_info:
+        baseline_only.main()
+    return exc_info.value.code
+
+
+class TestMainsEnableRateLimitConsole:
+    """FR-005 y SC-006 (F2): cada `main()` deja visible en consola la linea `INFO`."""
+
+    @staticmethod
+    def _printed(capsys) -> str:
+        logging.getLogger(RATE_LIMIT_LOGGER).info("Limite de tasa: linea de prueba")
+        return capsys.readouterr().out
+
+    def test_logger_starts_without_console(self, capsys):
+        assert "Limite de tasa: linea de prueba" not in self._printed(capsys)
+
+    def test_gepa_main(self, monkeypatch, capsys):
+        _gepa_main(monkeypatch, _connection_error(False))
+        capsys.readouterr()
+        assert "[INFO]  Limite de tasa: linea de prueba" in self._printed(capsys)
+
+    def test_dspy_main(self, monkeypatch, capsys):
+        _dspy_main(monkeypatch, _connection_error(False))
+        capsys.readouterr()
+        assert "[INFO]  Limite de tasa: linea de prueba" in self._printed(capsys)
+
+    def test_baseline_only_main(self, monkeypatch, tmp_path, capsys):
+        assert _baseline_main(monkeypatch, tmp_path) == 1
+        capsys.readouterr()
+        assert "[INFO]  Limite de tasa: linea de prueba" in self._printed(capsys)
+
+    def test_console_is_scoped_to_its_logger(self, monkeypatch):
+        root, parent = logging.getLogger(), logging.getLogger("shared.llm")
+        before = (list(root.handlers), root.level, list(parent.handlers), parent.level)
+        _gepa_main(monkeypatch, _connection_error(False))
+        assert (list(root.handlers), root.level, list(parent.handlers), parent.level) == before
+
+
 class TestBaselineOnlyExitCode:
     @staticmethod
-    def _run(monkeypatch, tmp_path, exc: RunAborted) -> int:
+    def _run(monkeypatch, tmp_path, exc: BaseException) -> int:
         from dspy_gepa_poc.scripts import baseline_only
 
         class _Fake:
@@ -237,6 +302,14 @@ class TestBaselineOnlyExitCode:
     def test_returns_1_without_rate_limit(self, monkeypatch, tmp_path):
         exc = _abort_after([_plain_failure(), _plain_failure(), _plain_failure()])
         assert self._run(monkeypatch, tmp_path, exc) == 1
+
+    def test_probe_rate_limited_returns_75(self, monkeypatch, tmp_path, capsys):
+        # F1 (FR-010, FR-011): un 429 persistente en la sonda de `setup_models`.
+        assert self._run(monkeypatch, tmp_path, _connection_error(True)) == 75
+        assert "sonda fallida" in capsys.readouterr().err
+
+    def test_probe_not_rate_limited_returns_1(self, monkeypatch, tmp_path):
+        assert self._run(monkeypatch, tmp_path, _connection_error(False)) == 1
 
 
 # ==================== FR-011: orden y configuracion ====================

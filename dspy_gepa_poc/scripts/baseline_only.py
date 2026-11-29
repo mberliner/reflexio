@@ -25,7 +25,13 @@ from shared.display import (
     print_section,
 )
 from shared.display.formatting import format_metric_line
-from shared.llm import RunAborted, enable_rate_limit_console, exit_code_for, get_failure_tracker
+from shared.llm import (
+    LLMConnectionError,
+    RunAborted,
+    enable_rate_limit_console,
+    exit_code_for,
+    get_failure_tracker,
+)
 from shared.scoring import MetricSummary, summarize
 
 
@@ -42,6 +48,10 @@ def run_baseline(config_path: Path) -> int:
     orchestrator = ReflexioDeclarativa(str(config_path))
     try:
         return _run_baseline(orchestrator)
+    except LLMConnectionError as e:
+        # SPEC-115 FR-010/FR-011: sonda fallida; 75 si fue el limite de tasa.
+        print(str(e), file=sys.stderr)
+        return exit_code_for(e)
     except RunAborted as e:
         # SPEC-104 FR-006: corrida abortada por el contador de fallas.
         get_failure_tracker().flush_abort()

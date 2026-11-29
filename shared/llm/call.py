@@ -85,6 +85,10 @@ class _RateLimitBudget:
     max_wait: float
     attempt: int = 0
     consumed: float = 0.0
+    # Ultimo 429 que esta llamada espero: para fallar sin reintento si el corte llega
+    # durante una espera de cooldown posterior (FR-013, F5 c).
+    last_failure: LLMFailure | None = None
+    last_exc: BaseException | None = None
 
 
 def call_with_infra_retry[T](
@@ -213,6 +217,7 @@ def _handle_rate_limit(
     seconds, discount, fuente = planned
     budget.attempt += 1
     budget.consumed += discount
+    budget.last_failure, budget.last_exc = marked, exc
     until = clock.monotonic() + seconds
     tracker.extend_cooldown(role, until)
     if not _rate_limit_wait(role, model, seconds, budget.attempt + 1, budget.retries + 1, fuente):
@@ -231,8 +236,10 @@ def _cooldown_wait(role: str, model: str, budget: _RateLimitBudget, waited_until
     espera, nunca porque el reloj no avanzo (el bucle no re-sondea el reloj). Se omite con el
     rol en corte. Suma su propio jitter `U(0, 0.25)` s al resto y emite la linea
     `fuente=cooldown` con el intento que difiere, sin consumir presupuesto (C4).
-    Si el corte se activa durante la espera, la llamada se hace igual (FR-013: en
-    corte falla en el acto). Devuelve el nuevo `waited_until`.
+    Si el corte se activa durante la espera y la llamada ya habia esperado un 429
+    propio (`budget.attempt > 0`), falla sin la llamada siguiente (FR-013: "fallar
+    sin reintentar"); si no, la llamada se hace igual (en corte falla en el acto y
+    detecta que la cuota reabrio). Devuelve el nuevo `waited_until`.
     """
     tracker = get_failure_tracker()
     clock = get_clock()
@@ -245,8 +252,22 @@ def _cooldown_wait(role: str, model: str, budget: _RateLimitBudget, waited_until
         if left > _EPS:
             seconds = left + clock.uniform(0.0, 0.25)
             intento, total = budget.attempt + 1, budget.retries + 1
-            _rate_limit_wait(role, model, seconds, intento, total, "cooldown")
+            if not _rate_limit_wait(role, model, seconds, intento, total, "cooldown"):
+                _raise_if_already_waited(role, budget)
     return waited_until
+
+
+def _raise_if_already_waited(role: str, budget: _RateLimitBudget) -> None:
+    """Corte activado durante el cooldown de una llamada que ya espero: sin reintento."""
+    failure, exc = budget.last_failure, budget.last_exc
+    if budget.attempt == 0 or failure is None:
+        return
+    prefix = f"Falla de LLM (rol={role}, clase={failure.clase.value}, causa={failure.causa})"
+    raise LLMCallFailure(
+        failure,
+        f"{prefix}: rol {role} en corte por limite de tasa persistente "
+        f"(espera de cooldown interrumpida, sin reintento): {exc}",
+    ) from exc
 
 
 def _non_transient_cause(decision: RateLimitDecision, budget: _RateLimitBudget) -> str:
