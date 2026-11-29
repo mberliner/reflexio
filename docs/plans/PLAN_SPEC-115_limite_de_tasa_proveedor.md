@@ -113,7 +113,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | | 4a-fix Correcciones de la revision de 2b a 4a: `baseline_only.py` con 75 tambien ante la sonda (F1), tests de consola de los `main()` sin fuga del logger (F2), docs de C16, H1 y el 429 de tamano (F3), corte durante la espera de cooldown de un hilo que ya espero (F5) | FR-005, FR-010, FR-011, FR-013, SC-006 | C16, D6, D8, D19 | Opus 5.5 | hecho (0d2b8b1) |
 | | 4b Enmiendas de SPEC-104 (FR-006, FR-007, FR-011, FR-015), SPEC-105 (FR-002, FR-011; C10) y SPEC-106 (FR-005) con traza en `historial/sdd.md` | FR-003, FR-005, FR-011 | C10 | Opus 5.5 | hecho (5a09ca7) |
 | 5 Revision | 5 Revision integral sin red contra la spec (diff `b2fbd54..HEAD`); hallazgos al plan | todos | todas | Opus 5.5 | hecho (157041e) |
-| | 5-fix-1 Limpieza de `tests/test_rate_limit_wait.py` (R2): quitar `red()` y actualizar el docstring del modulo | - | - | Sonnet 5.5 | pendiente |
+| | 5-fix-1 Limpieza de `tests/test_rate_limit_wait.py` (R2): quitar `red()` y actualizar el docstring del modulo | - | - | Sonnet 5.5 | hecho (a4237ec) |
 | 6 Verificacion (sesion interactiva, opcional) | Corrida corta real por subproyecto sin 429 forzado (regresion: `rate_limit_waits` en cero, salida 0); el 429 se verifica simulado | SC-005, SC-006 (regresion) | - | Sonnet 5.5 | pendiente |
 | Cierre (sesion interactiva) | `[SDD-Check]`, spec y registro a `active`, Coverage mapping vigente, deuda | todos | - | Opus 5.5 | pendiente |
 
