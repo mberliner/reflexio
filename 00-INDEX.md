@@ -86,6 +86,7 @@ Cada archivo de `docs/` actua como SSOT (single source of truth) para su dominio
 | Plan: extraccion de requerimientos desde transcripciones | `docs/plans/plan_implementacion_toma_requerimientos.md` |
 | Plan: implementacion de SPEC-103 (fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-103_proveedor_anthropic.md` |
 | Plan: implementacion de SPEC-104 (fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-104_fallas_tecnicas_justas.md` |
+| Plan: revision de conformidad de SPEC-105 (hallazgos, fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-105_revision_conformidad.md` |
 | Plan: implementacion de SPEC-106 (fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-106_roles_intercambiables.md` |
 | Plan: implementacion de SPEC-111 (fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-111_parametros_efectivos.md` |
 | Plan: implementacion de SPEC-115 (fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` |

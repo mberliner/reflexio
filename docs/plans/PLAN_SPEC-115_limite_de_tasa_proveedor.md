@@ -118,8 +118,8 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 
 - 0 -> 1a -> 1b -> 1c -> 1d. Todo lo demas requiere 1b.
 - Con `docs/plans/PLAN_SPEC-105_revision_conformidad.md` (C11): su D4 cambia
-  `_raw_completion` (`drop_params` por llamada) y su D7 enmienda SPEC-105 FR-002
-  con la mencion a SPEC-115. Ninguna subfase de 1c a 2a corre mientras una
+  `_raw_completion` (`drop_params` por llamada, subfase 2c) y su D7 solo agrega
+  "Relacionada con SPEC-115" (el texto de FR-002/FR-011 es de 4b, C10). Ninguna subfase de 1c a 2a corre mientras una
   subfase de ese plan tenga cambios sin commitear en `shared/llm/call.py`.
   Su D6 (`TestSurfaceInventoryIsComplete`, N8): si ya existe cuando corre 1b,
   la superficie `litellm.response_headers` se agrega tambien a
@@ -912,9 +912,8 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
   enlace a SPEC-115 FR-002/FR-004), FR-015 (excepcion textual "request too
   large", justificada por el enrutado de LiteLLM). SPEC-106: FR-005 (la sonda
   espera ante 429). SPEC-105: FR-002 y FR-011 ("los unicos reintentos son los
-  del punto de llamada: SPEC-104 FR-011 y, para el 429, SPEC-115 FR-004"); si
-  la D7 de `PLAN_SPEC-105_revision_conformidad.md` ya lo aplico, solo se
-  verifica (C10). Cada una trazada en `historial/sdd.md` (entrada fechada). Las
+  del punto de llamada: SPEC-104 FR-011 y, para el 429, SPEC-115 FR-004");
+  dueno unico de esta enmienda (C10; la D7 del plan de SPEC-105 no la toca). Cada una trazada en `historial/sdd.md` (entrada fechada). Las
   enmiendas de SPEC-115 ya no van aca: las aplica la subfase 0.
 - Archivos: `specs/SPEC-104-fallas-tecnicas-justas.md`,
   `specs/SPEC-105-punto-llamada-desacoplado.md`,
@@ -1063,10 +1062,11 @@ CONFIRMADAS por el usuario el 2026-11-29 con el valor recomendado de cada una
 (C14: tope acumulado con la misma clave, revoca C3).
 
 - C10 (R2). Enmendar SPEC-105 FR-002 y FR-011 en 4b (texto en el Detalle de
-  4b), coordinado con la D7 del plan de revision de SPEC-105. Recomendado: si.
+  4b), unico dueno (la D7 del plan de SPEC-105 solo agrega la relacion).
+  Recomendado: si.
 - C11. Orden respecto de `PLAN_SPEC-105_revision_conformidad.md`: ejecutar
-  antes su fase 1 (enmiendas a SPEC-105, incluida D7) y su subfase de D4
-  (`drop_params` en `_raw_completion`), y despues 1c de este plan, para que el
+  antes su fase 1 (enmiendas a SPEC-105) y su subfase 2c (D4
+  `drop_params` en `_raw_completion`), y despues 1c de este plan, para que el
   bucle nuevo del 429 se escriba sobre el `_raw_completion` definitivo.
   Recomendado: si. Alternativa: SPEC-115 primero y D4 de SPEC-105 despues (sin
   conflicto de funciones, pero dos cambios seguidos del mismo archivo).
