@@ -442,9 +442,12 @@ FR-002 espera y tope acumulado, FR-003 sin espera, FR-004, FR-005 emision y
 del corte; SC-001, SC-003, SC-004, SC-012 con `num_threads=1`) en
 `tests/test_rate_limit_wait.py`, y los conteos de 429 de
 `tests/test_litellm_failure_mapping.py` y `tests/test_single_call_point.py`.
-Pendientes: correcciones de la revision de 1c (1c-fix: consola, aborto inmediato
-en el punto de llamada, tope con jitter); el cooldown entre hilos, la interrupcion
-de la espera por el corte de otro hilo y la propagacion de `es_limite_tasa` y
+Vigentes tras 1c-fix (`f3d543d`): FR-005 consola con stdout cerrado, FR-003 (ii)
+aborto fijado en el punto de llamada, FR-002 tope con jitter, FR-013 corte
+consultado al terminar cada tramo (tambien la interrupcion de la espera por el
+corte de otro hilo) y FR-006 `check_abort` antes de contar la espera
+(`tests/test_rate_limit_wait.py`). Pendientes: el cooldown entre hilos y la
+propagacion de `es_limite_tasa` y
 `aborto_inmediato` por la atribucion contra el baseline (1d); la sonda y los entry
 points (fase 2); runners y `run_seeds` (fase 3); docs y enmiendas de SPEC-104,
 SPEC-105 y SPEC-106 (fase 4).

@@ -103,7 +103,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | 1 Nucleo (`shared/llm`) | 1a Tests RED: funciones puras de limite de tasa, contador, validador y punto de llamada (xfail strict por subfase); payloads 429 nuevos | FR-001 a FR-004, FR-006 a FR-010 (contador), FR-013, SC-001 a SC-005, SC-007, SC-008 (contador), SC-011, SC-012 | D1 a D8, D11, D15, D16, D18 | Sonnet 5.5 | hecho (a821458) |
 | | 1b `shared/llm/rate_limit.py` (decision, cabeceras, backoff, reloj), `LLMFailure.es_limite_tasa`, `FailureTracker` (presupuesto, conteo, esperas, cooldown, corte, `snapshot`, `is_rate_limit_abort`, `EXIT_RATE_LIMIT`), validador y reloj simulado autouse (GREEN de lo marcado "1b") | FR-001 (campo), FR-002, FR-003 (decision), FR-004, FR-009, FR-010 (contador), FR-013 (estado), SC-002, SC-008 (contador), SC-011 | D1, D2, D5 (estado), D7, D8, D11, D15, D18 (estado) | Sonnet 5.5 | hecho (cfd8840) |
 | | 1c Punto de llamada: presupuesto propio del 429, espera por cabecera o backoff, 429 no transitorio sin espera, espera interrumpible, aviso `INFO` con modelo, corte por limite persistente; ajuste de los conteos de tests existentes (GREEN de "1c") | FR-001, FR-002, FR-003, FR-004, FR-005 (emision), FR-006, FR-008, FR-013, SC-001, SC-003, SC-004, SC-005, SC-012 | D2, D3, D4, D6, D18 | Opus 5.5 | hecho (73f3830) |
-| | 1c-fix Correcciones de la revision de 1c: consola con stdout cerrado (A1), aborto inmediato en el punto de llamada (A2), test del tope con jitter (M1), corte consultado al terminar cada tramo (M2), `check_abort` antes de contar la espera (B1), lock de `FakeClock` (B2) | FR-002, FR-003 (ii), FR-005, FR-013, SC-004 | C14 (precision), C16, D4, D6, D19 | Opus 5.5 | pendiente |
+| | 1c-fix Correcciones de la revision de 1c: consola con stdout cerrado (A1), aborto inmediato en el punto de llamada (A2), test del tope con jitter (M1), corte consultado al terminar cada tramo (M2), `check_abort` antes de contar la espera (B1), lock de `FakeClock` (B2) | FR-002, FR-003 (ii), FR-005, FR-013, SC-004 | C14 (precision), C16, D4, D6, D19 | Opus 5.5 | hecho (f3d543d) |
 | | 1d Cooldown compartido por rol entre hilos y propagacion de `es_limite_tasa` y `aborto_inmediato` por la atribucion contra el baseline (GREEN de "1d") | FR-007, FR-001 (propagacion), SC-007 | D2, D5 | Opus 5.5 | pendiente |
 | 2 Sonda y entry points | 2a Sonda con espera solo ante 429; `LLMConnectionError.rate_limited`; mensaje por causa | FR-011 (sonda), SC-009 (sonda) | D9 | Opus 5.5 | pendiente |
 | | 2b Entry points: codigo 75, orden `configure_failure_tracker` antes de la sonda en GEPA, handler `INFO` acotado, claves nuevas del YAML; SC-006 visible en consola | FR-005 (consola), FR-010, FR-011 (orden), SC-006, SC-008, SC-009 | D6, D8, D10, D11, D17 | Sonnet 5.5 | pendiente |
@@ -928,6 +928,31 @@ exportada (sin llamarla desde entry points). Sin bloqueos.
   `tests/test_rate_limit_wait.py`, `tests/conftest.py`.
 - Commit `fix(spec-115): 1c-fix correcciones de la revision de 1c`.
 
+Nota 1c-fix (hecho, `f3d543d`): A1 `_CurrentStdoutHandler.emit` asigna
+`self.stream = sys.stdout` (sin `setStream`). A2 `_handle_rate_limit` llama
+`tracker.abort(marked, MOTIVO_ABORTO_INMEDIATO)` ante `insufficient_quota` (aborto
+pendiente; `record` lo liquida con un solo ERROR); `probe_completion` no se toco.
+M2 `_rate_limit_wait` devuelve `False` si el rol entro en corte al terminar un
+tramo y `_handle_rate_limit` lanza la falla "en corte ... espera interrumpida, sin
+reintento". B1 `check_abort` al inicio de `_rate_limit_wait`. B2 (a) `FakeClock`
+toma `on_sleep` bajo su lock. Sin bloqueos.
+- Tests nuevos (`tests/test_rate_limit_wait.py`): A1
+  `TestRateLimitConsole::test_a_closed_previous_stdout_does_not_break_the_next_line`;
+  A2 `TestAbortDuringWait::test_insufficient_quota_sets_the_abort_at_the_call_point_and_one_error`;
+  B1 `::test_abort_set_while_the_call_is_in_flight_counts_no_wait`; M1
+  `TestCumulativeCapPerCall::test_header_waits_never_exceed_the_cap_in_total`
+  reescrito (`_high`, `retry-after: 10`, tope 30 s: 3 esperas, lo pedido <= tope,
+  lo dormido <= tope + 0.25 s por espera) y
+  `::test_repeated_retry_after_60_with_high_jitter_still_waits_twice`. Los de M1
+  pasan antes del cambio: 1c ya implementaba la precision C14 (a); fijan la letra
+  de la iteracion 5. A1, A2, M2 y B1 fallaron antes del cambio por la razon
+  esperada.
+- M2: `test_thread_waiting_when_the_cut_is_activated_fails_without_waiting_again`
+  pasa a `fn.calls == 1` (y nombra el corte);
+  `TestCutInterruptsWaitingThreads::test_wait_is_interrupted_within_one_chunk_when_another_thread_cuts`
+  quedo XPASS y perdio su marca "1d". Quedan 3 xfail "1d".
+- Ningun test existente de otro archivo se ajusto.
+
 ### 1d Cooldown y atribucion (GREEN "1d") — Opus 5.5
 
 - Implementa D5 (espera previa a cada llamada) con D19 y D20, y la parte de D2 de
@@ -1221,5 +1246,4 @@ CONFIRMADAS por el usuario el 2026-11-29 con el valor recomendado de cada una
 Plan creado y aprobado el 2026-11-27 (C1 a C9 confirmadas); revisado el
 2026-11-29 (conformidad y revision funcional, C10 a C16 confirmadas).
 Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`), 1b
-(`cfd8840`) y 1c (`73f3830`). Parada obligatoria: el usuario revisa el bucle del
-punto de llamada de 1c antes de lanzar 1d (Opus 5.5).
+(`cfd8840`), 1c (`73f3830`) y 1c-fix (`f3d543d`). Sigue 1d (Opus 5.5).
