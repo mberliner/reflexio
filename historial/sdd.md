@@ -28,7 +28,7 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 | D-027 | Alcance de la traduccion `Request` -> Chat Completions del engine propio (`shared/llm/dspy_lm.py::request_to_chat`, SPEC-105 FR-002): solo cubre texto (mensajes `user`/`assistant`, `system` de texto y los campos de `Config` de `_CONFIG_PARAMS`). Herramientas (`Request.tools`, `ToolCallPart`/`ToolResultPart`, function calling nativo de `JSONAdapter`/`XMLAdapter`/`ReAct`), partes no textuales (`dspy.Image`, audio, documentos), `continuation` (firmas de thinking), `Config.reasoning`, `tool_choice`, `logprobs`, `top_k`, cache de prompt y todo campo nuevo de `Config` lanzan `dspy.lm15.UnsupportedFeatureError` antes de llamar. Ademas la `Response` que ve dspy lleva siempre `finish_reason="stop"` y solo texto (sin `reasoning_content`; el `finish_reason` crudo queda en el punto de llamada). Hoy el repo no usa nada de eso (verificado: sin `ReAct`, `dspy.Tool`, `dspy.Image` ni `reasoning_effort` en `dspy_gepa_poc`/`shared`), asi que no hay perdida silenciosa: falla fuerte. Si un caso nuevo los necesita, ampliar la traduccion con su test y revisar el `allow_tool_calls` de `checked_response` (hoy sin uso desde DSPy) | D-018 (b3), 2026-11-25 | Abierta. No bloquea SPEC-106. Revision 2026-11-25 (D-018 c2): `Config.reasoning` si llegaba desde dspy (CoT por defecto de 3.5.0 con gpt-5.x) y fallo fuerte como estaba previsto; ya no llega (`chain_of_thought`). `response_format` ahora se traduce a la forma de Chat Completions (`chat_response_format`) |
 | D-031 | `gepa_standalone/adapters/base_adapter.py::BaseAdapter.__init__` reconstruye la config de tarea desde el entorno (`get_task_config()`) en lugar de recibir la que se valido en el Step 2: el mismo patron que SPEC-106 FR-004 prohibio para el juez. Hoy la conexion resultante es la misma (mismo `from_env`), asi que no incumple FR-005; un cambio del entorno entre el Step 2 y el Step 4 (o un override futuro) haria que la tarea corra con una config no validada. Correccion natural: inyectar la config de tarea como se inyecta el juez | SPEC-106 revision (R6, 2026-11-27) | Abierta. Observacion fuera de alcance de SPEC-106 |
 | D-032 | `save_aborted_run` (ambos orquestadores) y `shared/logging/metadata.py::collect_model_info` no toleran `reflection_config is None`. Hoy no es alcanzable: `baseline_only.py` (unico entry point sin profesor) no los llama y el optimizador siempre usa los dos roles. Se vuelve alcanzable si un entry point que solo usa `task` (SPEC-106 FR-005) registra una corrida o un aborto | SPEC-106 supervision (R7, 2026-11-27) | Abierta. Severidad baja |
-| D-033 | En la sonda de conexion (`shared/llm/config.py::validate_connection`, SPEC-106 FR-005), el campo `variable` de `LLMConnectionError` es siempre la de la credencial del rol, tambien cuando la clase es `infraestructura` (429, timeout), donde la credencial no es la causa y nombrarla orienta mal el diagnostico. Aceptado para SPEC-106 en la revision de la sonda (2a) | SPEC-106 revision de la sonda (2a, 2026-11-27) | Abierta. Mejora posterior, sin impacto en la clasificacion |
+| D-033 | En la sonda de conexion (`shared/llm/config.py::validate_connection`, SPEC-106 FR-005), el campo `variable` de `LLMConnectionError` es siempre la de la credencial del rol, tambien cuando la clase es `infraestructura` (429, timeout), donde la credencial no es la causa y nombrarla orienta mal el diagnostico. Aceptado para SPEC-106 en la revision de la sonda (2a) | SPEC-106 revision de la sonda (2a, 2026-11-27) | Abierta. Mejora posterior, sin impacto en la clasificacion. SPEC-115 FR-011 (iteracion 4) la cierra para el 429 al implementarse (subfase 2a de su plan); timeout y 5xx siguen abiertos |
 
 ## Deuda resuelta
 
@@ -61,6 +61,48 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 ---
 
 ## Log de fases
+
+### 2026-11-29 (cont. 2) — SPEC-115 iteracion 4: revision de conformidad y funcional (draft)
+
+- Origen: antes de ejecutar el plan de SPEC-115 (aprobado el 2026-11-27, sin
+  subfases hechas) se reviso la spec y el plan contra `docs/SDD_PROTOCOLO.md`,
+  `docs/ARCHITECTURE.md`, las specs de las que depende y el codigo al `2149318`;
+  despues, una revision externa con el criterio rector de la spec (minima espera
+  y continuidad), verificada contra el codigo. Detalle: R1 a R10, N1 a N9 y F1 a
+  F6 en `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`.
+- Historia de iteraciones previas (sacada de la cabecera de la spec, R3): la
+  iteracion 2 (2026-11-27) contrasto la spec con el entorno instalado (litellm
+  1.108.5, openai 3.57.0, httpx 0.28.1, dspy 3.5.0, gepa 0.1.4), cerro las cuatro
+  clarificaciones de la iteracion 1 y agrego cinco huecos; la iteracion 3
+  (revision del plan, 2026-11-27) agrego FR-013 y SC-012: la matriz era
+  proporcional por llamada pero no por corrida (un 429 que no se recupera
+  costaba un presupuesto por caso, de 55 a 65 min en secuencial antes del aborto).
+- Iteracion 4 (subfase 0 del plan): aplica las enmiendas ya aprobadas H1 a H6,
+  C2, C4, C5 y C6, que el plan dejaba para 4b, despues de implementar (R1: las
+  sesiones `-p` escribirian tests contra el texto viejo). Decisiones nuevas del
+  usuario (2026-11-29): C14 `rate_limit_max_wait` es tambien el tope de espera
+  acumulada por llamada y por sonda (revoca C3; sin cabecera, 120 s como maximo
+  en lugar de 195 a 234 s; con `Retry-After: 120` repetido, 2 min en lugar de 12);
+  C15 "request too large" antes de `Retry-After` > tope en FR-003; C16
+  `insufficient_quota` estructurado aborta la corrida de inmediato con 75 (unica
+  excepcion a los umbrales de SPEC-104 FR-006); D19 el corte limpia el cooldown
+  e interrumpe las esperas en curso en a lo sumo 5 s; C10 a C13 (enmienda de
+  SPEC-105 FR-002/FR-011 en 4b, orden respecto del plan de revision de SPEC-105,
+  entry points con diff minimo, `RateLimitState` en `rate_limit.py`).
+- Conformidad: `MUST`/`MUST NOT` al inicio de cada sentencia obligatoria (N5),
+  enlace al plan y Coverage sin filas "por decidir" (R4, N6), SPEC-105 en
+  `Depende de` y en las enmiendas (R2). La spec sigue `draft`.
+
+```
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-115-limite-de-tasa-proveedor.md (it. 3), docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md, docs/plans/PLAN_SPEC-105_revision_conformidad.md, docs/SDD_PROTOCOLO.md (plantilla, Tramo 2), docs/ARCHITECTURE.md, specs/SPEC-104 (FR-006, FR-007, FR-011, FR-015), specs/SPEC-105 (FR-002, FR-011), specs/SPEC-106 (FR-005), specs/SPECS_REGISTRY.md, codigo de shared/llm (failures.py, call.py, config.py), entry points, seed_protocol.py
+- Incluye/Excluye verificado: incluye enmiendas de SPEC-115 (draft) y plan actualizado; excluye enmiendas de specs active (SPEC-104, SPEC-105, SPEC-106: subfase 4b) y todo codigo
+- Validaciones aplicadas: hechos del Contexto contrastados con el codigo al 2149318, decisiones C10 a C16 confirmadas por el usuario, ./shared/utils/ci_local.sh verde, sin emoticones
+- SSOT afectado: specs/SPEC-115-limite-de-tasa-proveedor.md (draft, it. 4), specs/SPECS_REGISTRY.md, docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md, 00-INDEX.md (fila del plan de SPEC-105, pendiente del usuario), historial/sdd.md
+- Derivados a revisar: SPEC-104 FR-006 (excepcion por insufficient_quota) y SPEC-105 FR-002/FR-011 en 4b; coordinacion con PLAN_SPEC-105 (D4, D6, D7)
+- Deuda arrastrada: D-033 parcialmente cubierta por SPEC-115 FR-011 al implementarse; deuda prevista al Cierre: corte y cooldown por rol y no por deployment, presupuesto configurado no registrado en run.json, extraccion de reflexio_declarativa.py (>800 lineas)
+- Riesgos/reservas: Azure insufficient_quota sigue sin deteccion estructurada (H1), acotado por FR-013 a un tope por rol; winpty sin verificacion en Linux
+```
 
 ### 2026-11-29 (cont. 1) — Implementacion y cierre de SPEC-111 (active)
 

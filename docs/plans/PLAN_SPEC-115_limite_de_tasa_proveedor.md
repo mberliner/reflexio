@@ -12,6 +12,12 @@ cumplidas: SPEC-104, SPEC-105 y SPEC-106 `active`. Estado del plan: aprobado el
 2026-11-27 (C1 a C8 confirmadas, ver "Decisiones a confirmar"); sin subfases
 ejecutadas.
 
+Revisado: 2026-11-29, base `2149318` (21 commits despues, SPEC-111 cerrada):
+revision de conformidad de la spec y del plan con la arquitectura y las normas
+(seccion "Revision de conformidad"). Agrega la subfase 0 (enmiendas de la spec
+`draft` antes de los tests), C10 a C16, D19 a D23 ("Revision funcional") y el
+entorno Linux.
+
 ## Criterio de modelo
 
 "Modelo" es el modelo del agente de codigo que ejecuta cada subfase.
@@ -21,7 +27,7 @@ ejecutadas.
   (SPEC-104/105), concurrencia, sonda de conexion, enmiendas normativas a specs
   `active`, revision integral y cierre.
 - Sonnet 5.5 (`claude-e -p ... --model claude-sonnet-5-5`, perfil de empresa):
-  implementacion guiada por la spec, por las decisiones D1 a D17 de este plan y
+  implementacion guiada por la spec, por las decisiones D1 a D23 de este plan y
   por tests ya escritos.
 
 Leccion registrada (SPEC-104, subfase 2a): una subfase del punto de llamada
@@ -93,6 +99,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 
 | Fase | Subfase | Requisitos | Decisiones | Modelo | Estado |
 |---|---|---|---|---|---|
+| 0 Spec | 0 Enmiendas de SPEC-115 (`draft`) antes de los tests: H1 a H6, C2, C4 a C6, R2 a R4, N5, N6, D19 (FR-013) y C14 a C16; fila en `specs/SPECS_REGISTRY.md` (iteracion 4) | FR-002 a FR-005, FR-009, FR-011 a FR-013, SC-003, SC-012 | C1 a C16, D19, D21 | Opus 5.5 (interactiva) | pendiente |
 | 1 Nucleo (`shared/llm`) | 1a Tests RED: funciones puras de limite de tasa, contador, validador y punto de llamada (xfail strict por subfase); payloads 429 nuevos | FR-001 a FR-004, FR-006 a FR-010 (contador), FR-013, SC-001 a SC-005, SC-007, SC-008 (contador), SC-011, SC-012 | D1 a D8, D11, D15, D16, D18 | Sonnet 5.5 | pendiente |
 | | 1b `shared/llm/rate_limit.py` (decision, cabeceras, backoff, reloj), `LLMFailure.es_limite_tasa`, `FailureTracker` (presupuesto, conteo, esperas, cooldown, corte, `snapshot`, `is_rate_limit_abort`, `EXIT_RATE_LIMIT`), validador y reloj simulado autouse (GREEN de lo marcado "1b") | FR-001 (campo), FR-002, FR-003 (decision), FR-004, FR-009, FR-010 (contador), FR-013 (estado), SC-002, SC-008 (contador), SC-011 | D1, D2, D5 (estado), D7, D8, D11, D15, D18 (estado) | Sonnet 5.5 | pendiente |
 | | 1c Punto de llamada: presupuesto propio del 429, espera por cabecera o backoff, 429 no transitorio sin espera, espera interrumpible, aviso `INFO` con modelo, corte por limite persistente; ajuste de los conteos de tests existentes (GREEN de "1c") | FR-001, FR-002, FR-003, FR-004, FR-005 (emision), FR-006, FR-008, FR-013, SC-001, SC-003, SC-004, SC-005, SC-012 | D2, D3, D4, D6, D18 | Opus 5.5 | pendiente |
@@ -102,21 +109,29 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | 3 Runners | 3a `BATCH_COOLDOWN` y corte ante 75 en `run_dspy_total.sh` y `run_demos_gepa.sh` (helper comun), tests con python simulado | FR-012 (runners), SC-010 (runners) | D12, D13 | Sonnet 5.5 | pendiente |
 | | 3b `run_seeds`: corte ante 75 y `BATCH_COOLDOWN` con `--jobs 1` | FR-012 (`run_seeds`), SC-010 (`run_seeds`) | D14 | Sonnet 5.5 | pendiente |
 | 4 Docs y enmiendas | 4a Docs: `GEPA_MANEJO_ERRORES.md`, `LLM_CONFIG.md`, `YAML_CONFIG_REFERENCE.md`, `METADATA_REPRODUCIBILIDAD.md`, `DEVELOPMENT.md`, `PROTOCOLO_N_SEEDS.md` | FR-004, FR-005, FR-009, FR-010, FR-011, FR-012 (docs) | todas | Sonnet 5.5 | pendiente |
-| | 4b Enmiendas de SPEC-104 (FR-007, FR-011, FR-015) y SPEC-106 (FR-005) con traza en `historial/sdd.md`; enmiendas aprobadas de SPEC-115 (H1 a H6 y las decisiones C2, C4, C5, C6) | FR-003, FR-005, FR-011 | - | Opus 5.5 | pendiente |
-| 5 Revision | 5 Revision integral sin red contra la spec (diff `e1a97e8..HEAD`); hallazgos al plan | todos | todas | Opus 5.5 | pendiente |
+| | 4b Enmiendas de SPEC-104 (FR-007, FR-011, FR-015), SPEC-105 (FR-002, FR-011; C10) y SPEC-106 (FR-005) con traza en `historial/sdd.md` | FR-003, FR-005, FR-011 | C10 | Opus 5.5 | pendiente |
+| 5 Revision | 5 Revision integral sin red contra la spec (diff `<commit de 0>..HEAD`); hallazgos al plan | todos | todas | Opus 5.5 | pendiente |
 | 6 Verificacion (sesion interactiva, opcional) | Corrida corta real por subproyecto sin 429 forzado (regresion: `rate_limit_waits` en cero, salida 0); el 429 se verifica simulado | SC-005, SC-006 (regresion) | - | Sonnet 5.5 | pendiente |
 | Cierre (sesion interactiva) | `[SDD-Check]`, spec y registro a `active`, Coverage mapping vigente, deuda | todos | - | Opus 5.5 | pendiente |
 
 ## Dependencias
 
-- 1a -> 1b -> 1c -> 1d. Todo lo demas requiere 1b.
+- 0 -> 1a -> 1b -> 1c -> 1d. Todo lo demas requiere 1b.
+- Con `docs/plans/PLAN_SPEC-105_revision_conformidad.md` (C11): su D4 cambia
+  `_raw_completion` (`drop_params` por llamada) y su D7 enmienda SPEC-105 FR-002
+  con la mencion a SPEC-115. Ninguna subfase de 1c a 2a corre mientras una
+  subfase de ese plan tenga cambios sin commitear en `shared/llm/call.py`.
+  Su D6 (`TestSurfaceInventoryIsComplete`, N8): si ya existe cuando corre 1b,
+  la superficie `litellm.response_headers` se agrega tambien a
+  `USED_NAME_TO_SURFACE` si el test la detecta (`rate_limit.py` lee la
+  cabecera con `getattr` sobre la excepcion, sin importar `litellm`).
 - 2a requiere 1c. 2b requiere 2a y 1d.
 - 3a y 3b requieren 1b (usan `EXIT_RATE_LIMIT`); son independientes de la fase 2.
 - 4a requiere 2b, 3a y 3b. 4b requiere 4a y las "Decisiones a confirmar".
 - 5 requiere 4b. 6 requiere 5 y sus correcciones. Cierre requiere 6 (o su
   omision decidida por el usuario).
 
-Orden lineal recomendado: 1a, 1b, 1c, 1d, 2a, 2b, 3a, 3b, 4a, 4b, 5, 6, Cierre.
+Orden lineal recomendado: 0, 1a, 1b, 1c, 1d, 2a, 2b, 3a, 3b, 4a, 4b, 5, 6, Cierre.
 
 ## Verificacion empirica (2026-11-27, al escribir el plan)
 
@@ -167,7 +182,7 @@ Conclusiones:
 
 ## Hallazgos (spec vs codigo o entorno) y enmiendas propuestas
 
-No se edito la spec. Cada enmienda la aplica 4b si el usuario la aprueba.
+Aprobadas el 2026-11-27; las aplica la subfase 0 (revision del 2026-11-29, R1).
 
 - H1 (media, FR-003 (ii) y Contexto). En Azure, `insufficient_quota` llega como
   `RateLimitError(429)` con `exc.body = None`; el cuerpo con `type`/`code` =
@@ -203,26 +218,121 @@ No se edito la spec. Cada enmienda la aplica 4b si el usuario la aprueba.
 - H5 (baja, FR-004). Resuelta (C3, 2026-11-27): `failures.rate_limit_max_wait`
   acota solo el `Retry-After` (FR-003 (i)), no el backoff sin cabecera. Con los
   defaults no importa (60 < 120); con `rate_limit_max_wait: 10` el backoff
-  llegaria igual a 60 s. La enmienda de FR-004 lo deja escrito en 4b.
+  llegaria igual a 60 s. Reabierta por F2 (C14): ver "Revision funcional".
 - H6 (baja, matriz de proporcionalidad, redaccion). "195 s como maximo por
   caso" vale por llamada: un caso con varias llamadas (tarea y juez en RAG, o
   sonda de atribucion contra el baseline) puede sumar mas de una espera
   completa. Enmienda: "por llamada" en la matriz y en SC-003 donde aplique.
 
-Decisiones del plan que interpretan o extienden la letra de la spec y que 4b
-MUST llevar al texto de SPEC-115 (para que al Cierre la spec describa la
+Decisiones del plan que interpretan o extienden la letra de la spec y que la
+subfase 0 MUST llevar al texto de SPEC-115 (para que al Cierre la spec describa la
 conducta implementada): C2 (FR-012: `seed_protocol` salta tambien los
 `--config` restantes y devuelve 75), C4 (FR-005 y FR-009: las esperas por
 cooldown emiten linea `INFO` y cuentan en `waits`/`seconds`), C5 (FR-009 y
 FR-011: las esperas de la sonda cuentan en `rate_limit_waits`) y C6 (FR-012:
 los runners salen con 75 al detenerse por limite del proveedor).
 
+## Revision de conformidad (2026-11-29, al `2149318`)
+
+Contra `docs/SDD_PROTOCOLO.md` (plantilla, Tramo 2), `docs/ARCHITECTURE.md`,
+`docs/CONTRIBUTING.md`, las specs de las que depende y el codigo actual.
+Severidad: ALTA = contradice una norma MUST o una spec `active`, o deja a una
+subfase con dos fuentes en conflicto; MEDIA = deriva entre SSOTs o redaccion
+fuera de norma; BAJA = estilo o precision.
+
+| Id | Sev. | Donde | Hallazgo | Norma | Resuelve |
+|---|---|---|---|---|---|
+| R1 | ALTA | spec (Contexto, FR-003, FR-005, FR-009, FR-011, FR-012) vs este plan | Las enmiendas ya aprobadas (H1 a H6, C2, C4, C5, C6) quedaron para 4b, despues de la implementacion. Las subfases `-p` leen la spec y "los tests verifican la spec": 1a escribiria tests contra el texto viejo (p. ej. Contexto dice que `insufficient_quota` de Azure trae `exc.body`, el escenario 9 y H1 dicen lo contrario; FR-005 dice handler en `shared.llm`, D6 en `shared.llm.rate_limit`). Una spec `draft` se corrige antes de derivar | SDD Tramo 2 (la spec manda, el plan no repite requisitos); CONTRIBUTING (tests verifican la spec) | Subfase 0 |
+| R2 | ALTA | spec, "Docs y specs con enmienda" | SPEC-105 (`active`) FR-002 dice "el unico reintento es el de infraestructura de SPEC-104" y FR-011 "el unico reintento es el de `infraestructura`". FR-001/FR-004 de SPEC-115 agregan un presupuesto propio del 429 y la spec no lista la enmienda de SPEC-105 | Coherencia entre specs vigentes | 0 (lista) y 4b (texto), C10 |
+| R3 | MEDIA | spec, cabecera (`Origen`, iteraciones 2 y 3) | La cabecera narra la historia de las iteraciones (revision contrastada, huecos agregados, matriz por corrida). La plantilla tiene `Iteracion` y nada mas; la historia vive en `historial/sdd.md` | SDD Tramo 1/2; un doc, un proposito | 0: dejar en la spec solo el motivo (dos lineas: el 429 de Azure y la espera insuficiente) y llevar el resto a una entrada de `historial/sdd.md` |
+| R4 | MEDIA | spec, Coverage mapping | "el plan de fases se crea al aprobar la spec": el plan existe y no esta enlazado | SDD Tramo 2: "La spec enlaza a su plan" | 0 |
+| R5 | MEDIA | spec, Contexto | "estado al 2026-11-27" describe el codigo previo en presente (reintento unico, sonda sin reintento, `run_seeds` sin corte). Hoy es cierto; al implementar sera falso (mismo defecto que R2 de la revision de SPEC-105) | SSOT | Cierre: reemplazar por "Hechos de las librerias en que se apoyan los FR" (cabeceras, `body`, enrutado de "Request too large") y llevar el estado previo del codigo a `historial/sdd.md` |
+| R6 | ALTA | este plan, "Lanzamiento por CLI", "Verificacion empirica", D13 | Escrito para Windows (Git Bash, `.venv/Scripts/python.exe`, `PYTHONUTF8`, CRLF). El equipo actual es Linux: el `--allowedTools` con `.venv/Scripts/python.exe` deja a la sesion `-p` sin permiso para correr pytest | Operativo | Corregido en esta revision ("Lanzamiento por CLI"); la tecnica de D13 es la misma en Linux sin el detalle de CRLF, y winpty queda sin verificacion local (riesgo ya listado) |
+| R7 | MEDIA | `dspy_gepa_poc/reflexio_declarativa.py` (965 lineas), `gepa_standalone/universal_optimizer.py` (790) | 2b agrega codigo a dos archivos en o sobre el tope de 800 lineas (regla de estilo del agente, `~/.claude/rules-lib/common/coding-style.md`; no es SSOT del repo). El primero ya lo supera (previo) | Coding style | C12: en los entry points solo la llamada a `exit_code_for(e)`, `enable_rate_limit_console()` y las dos claves de `configure_failure_tracker`; la logica queda en `shared/llm`. Diff de 2b por entry point <= 15 lineas netas; la extraccion queda como deuda |
+| R8 | BAJA | `shared/llm/failures.py` (513 lineas) | D2, D5, D7, D8, D11 y D18 suman estado al `FailureTracker` (estimado +150). Cabe bajo 800, pero mezcla conteo y espera | Cohesion | C13: el estado de espera (esperas, cooldown, corte) vive en una clase `RateLimitState` de `rate_limit.py`, propiedad del tracker (lo crea `_init_state`, comparte el lock); el tracker solo expone los metodos de D5, D7 y D18 |
+| R9 | BAJA | spec FR-009 | `run.json` registra cuanto se espero pero no con que presupuesto (`rate_limit_retries`, `rate_limit_max_wait`); tampoco hoy `infra_retries`. Dos corridas con distinto presupuesto pueden diferir en casos NE | Espiritu de SPEC-111 (parametros efectivos) | Sin cambio en SPEC-115 (fuera de alcance); deuda en el Cierre |
+| R10 | BAJA | este plan, "Puntos de entrada" | Rangos al `e1a97e8`; hoy `main` DSPy ~L940, `configure_failure_tracker` DSPy ~L154, GEPA ~L119, `run` GEPA ~L206, `call_with_infra_retry` ~L58, `checked_response` ~L176, `probe_completion` ~L225 | Precision | Orientativos (Grep); sin cambio |
+
+Verificado sin hallazgo (al `2149318`): `ROLES`, `DEFAULT_THRESHOLDS` (sin
+`infraestructura` en `reflection`), `DEFAULT_MIN_ATTEMPTS` (`task` 20) y
+`DEFAULT_INFRA_RETRIES = 3` coinciden con el Contexto; `probe_completion` sigue
+sin reintento; en GEPA `validate_llm_connections` (~L237) sigue antes de
+`configure_failure_tracker` (~L258) y en DSPy despues; ambos `main` salen con 1
+ante `RunAborted` y 130 ante Ctrl+C; `run_seeds` no cambio desde la base (SPEC-111
+toco solo el informe) y ningun test lo llama; `litellm.exceptions` ya cubre
+`status_code` y `body` en `SURFACES`, falta solo `litellm_response_headers`;
+`call.py` (267 lineas) tiene margen; las referencias a SPEC-104 FR-006, FR-007,
+FR-011, FR-015 y SPEC-106 FR-005 apuntan al texto correcto; las secciones
+Contexto, Fuera de alcance y Alternativas descartadas son uso comun de las specs
+del repo (SPEC-103 a SPEC-120), no desvio de la plantilla.
+
+## Revision funcional (2026-11-29, segunda revision)
+
+Criterio rector de la spec: la minima espera posible ante cada error y
+continuidad de la corrida y del batch cuando el error se recupera; detencion
+inmediata y con causa clara cuando no. Una revision externa contrastada con el
+codigo (verificada en esta sesion) encontro, ademas de N1 a N9 (referencias del
+plan, ya corregidas en el texto), estos defectos de diseno:
+
+| Id | Sev. | Defecto | Resuelve |
+|---|---|---|---|
+| F1 | ALTA | Cooldown (D5) y corte (D18) con `num_threads > 1`: el corte no limpia el cooldown, la espera previa no mira el corte y un hilo dormido solo mira `check_abort` entre tramos. Tras el corte, llamadas del rol pueden dormir 60 a 120 s: incumple "0 s tras el corte" (FR-013). Todos los hilos despiertan del cooldown en el mismo instante (rafaga de 429) | D19 |
+| F2 | ALTA | Sin tope acumulado por llamada: `Retry-After: 120` repetido 6 veces = 12 min por llamada antes del corte (y otros 12 en la sonda); `rate_limit_max_wait: 0` igual espera 195 a 234 s sin cabecera (C3) | C14 |
+| F3 | ALTA | D5 re-sondea `monotonic()` en un `while`: con `time.sleep` parcheado o un despertar anticipado gira en vacio emitiendo lineas `INFO` y sumando `waits`. Mismo antipatron que D4 evito | D20 |
+| F4 | MEDIA | (1) Azure `insufficient_quota` (H1) cuesta 195 a 234 s en la sonda, donde no hay corte. (2) `insufficient_quota` a mitad de corrida no aborta si no supera el umbral de SPEC-104 (p. ej. 20 de 200 = 0.10): la corrida termina `completed` con test NE y sale 0, el batch sigue sin saldo | (1) C14 la acota a 120 s; (2) C16 |
+| F5 | MEDIA | (1) En `decide`, (i) gana sobre (iii): un "Request too large" con `Retry-After` alto marca `es_limite_tasa=True` y puede frenar el batch por un prompt grande. (2) `response_headers` toma la primera fuente no vacia aunque no tenga la cabecera. (3) `body` anidado en `body["error"]`. (4) La sonda reusa la espera con `check_abort` del tracker; `validate_connection` descarta el mensaje de la falla cuando hay `cause` | D21, D22, C15 |
+| F6 | BAJA | `rate_limit_retries: 0` activaria el corte en el primer 429 sin haber esperado; `(( ))` en bash lee `08` como octal; `BATCH_COOLDOWN` no pausa entre `--config` de `seed_protocol`; el corte, como el cooldown, es por rol aunque los roles compartan cuota | D23; deuda en el Cierre |
+
+D19. Corte y cooldown coherentes (F1; cambia la letra de FR-013, va en la
+subfase 0):
+- `activate_rate_limit_cut(rol)` limpia el cooldown del rol;
+  `extend_cooldown` no hace nada con el rol en corte; la espera previa de D5 se
+  omite con el rol en corte.
+- `_rate_limit_wait` consulta entre tramos `check_abort()` y
+  `rate_limit_cut(rol)`: si otro hilo activo el corte, la espera se interrumpe
+  en el tramo siguiente (5 s como maximo) y la llamada falla sin reintento, como
+  un 429 en corte. FR-013 pasa de "termina esa espera" a "la interrumpe en a lo
+  sumo un tramo de FR-006". `seconds` cuenta lo dormido.
+- Al despertar de un cooldown cada hilo suma su propio jitter `U(0, 0.25)` s
+  (SC-007 se cumple: nunca antes de T).
+
+D20. Espera previa sin bucle (F3): cada llamada lleva `waited_until` local
+(inicial `-inf`). Espera solo si `cooldown_until(rol) > waited_until`, y tras
+esperar fija `waited_until = until` esperado. Re-espera solo si otro hilo
+extendio el cooldown mas alla, nunca porque `monotonic()` no avanzo. El
+`FakeClock` de D15 es thread-safe (lock propio).
+
+D21. Decision y cabeceras (F5.1 a F5.3):
+- Orden de `decide` (C15): (ii) `insufficient_quota`, (iii) "request too
+  large", (i) `Retry-After` > tope. Los tres siguen con 0 s de espera; solo
+  cambia que un prompt grande nunca marca `es_limite_tasa=True`.
+- `response_headers` deja de elegir una fuente: `retry_after_seconds` recorre
+  las tres fuentes en el orden de FR-002 y, en cada una, las cabeceras por
+  prioridad; gana la primera cabecera valida encontrada.
+- `insufficient_quota` se busca en `body` y en `body["error"]` cuando es dict
+  (campos estructurados, sin texto: SPEC-104 FR-015).
+
+D22. Sonda (F5.4, D-033): `probe_completion` usa la misma espera sin consultar
+el aborto del tracker (`check_abort=False`; no hay corrida) y con
+`model=kwargs.get("model")`. `validate_connection`, con `rate_limited`, arma el
+mensaje desde la `LLMCallFailure` (causa y espera) y no informa `variable` (la
+credencial no es la causa): cierra D-033 para el 429; timeout y 5xx siguen como
+D-033 abierta.
+
+D23. Bordes (F6): el corte se activa solo si la llamada espero al menos una vez
+(con `rate_limit_retries: 0` o `rate_limit_max_wait: 0` no hubo espera que
+ahorrar; FR-013 iteracion 4); `batch_control.sh` compara con `[ "$BATCH_COOLDOWN" -gt 0 ]`;
+`run_seeds` con `--jobs 1` pausa tambien entre el ultimo seed de un `--config`
+y el primero del siguiente. Corte y cooldown por deployment y no por rol: deuda.
+
 ## Decisiones de diseno
 
-D1. Modulo nuevo `shared/llm/rate_limit.py` (sin `dspy`; importa solo
-`failures.py` para `root_exception`). Funciones puras y reloj:
+D1. Modulo nuevo `shared/llm/rate_limit.py` (sin `dspy` y sin importar nada de
+`shared.llm`: la direccion es `failures.py -> rate_limit.py`, N3/C13; quien
+llama pasa la excepcion raiz ya resuelta con `root_exception`). Funciones puras
+y reloj:
 - `RATE_LIMIT_LOGGER = "shared.llm.rate_limit"` (D6).
-- `is_rate_limit(exc) -> bool`: sobre `root_exception(exc)`, clase
+- `is_rate_limit(root) -> bool`: sobre la excepcion raiz, clase
   `RateLimitError` en el MRO o `status_code == 429`. Solo se consulta cuando
   `classify_exception` dio `infraestructura` (FR-001).
 - `response_headers(root) -> Mapping[str, str]`: primer no vacio de
@@ -259,6 +369,9 @@ D1. Modulo nuevo `shared/llm/rate_limit.py` (sin `dspy`; importa solo
   fallas sigue con `time.sleep` (SC-005: 0 diferencias).
 
 D2. `es_limite_tasa` hasta el contador (FR-001, FR-010):
+- C16: `LLMFailure` gana tambien `aborto_inmediato: bool = False` (lo fija la
+  capa de llamada con `insufficient_quota`); `record` fija el aborto con motivo
+  `insufficient_quota` sin mirar umbral ni `min_attempts`.
 - `LLMFailure.es_limite_tasa: bool = False` (ultimo campo, con default: las
   construcciones posicionales vigentes no cambian). Lo fija la capa de llamada
   (`call_with_infra_retry`, `probe_completion`) con `decision.es_limite_tasa`
@@ -346,7 +459,8 @@ D6. Aviso visible (FR-005, H3):
   captura; la raiz no tiene handlers, no hay duplicado). MUST NOT tocar el
   logger raiz ni `shared.llm`.
 - La llaman los `main()` de ambos entry points tras `configure_stdio()` (2b) y
-  `dspy_gepa_poc/scripts/baseline_only.py` (SHOULD, mismo commit).
+  `dspy_gepa_poc/scripts/baseline_only.py` al inicio de su `main` (SHOULD,
+  mismo commit; ese script hoy no llama a `configure_stdio()`).
 - No es una falla: no pasa por `record`, no suma a `counts` ni a `usage`.
 
 D7. `run.json` (FR-009, SC-006): `FailureTracker.snapshot()` agrega
@@ -362,7 +476,9 @@ D8. Codigo de salida (FR-010, SC-008):
 - `EXIT_RATE_LIMIT = 75` en `failures.py`, reexportado en
   `shared/llm/__init__.py`.
 - `FailureTracker.is_rate_limit_abort() -> bool`, bajo el lock, sobre el aborto
-  fijado (`clave` K y rol R): sin aborto -> `False`; K = `infraestructura` ->
+  fijado (`clave` K y rol R): sin aborto -> `False`; `motivo ==
+  "insufficient_quota"` (C16, aborto inmediato fijado por `record` cuando la
+  falla trae ese motivo) -> `True`; K = `infraestructura` ->
   `_rate_limit_failures[R] / counts["infraestructura"][R] > 0.5`; K = `total` ->
   `_rate_limit_failures[R] / sum(counts[*][R]) > 0.5`; denominador 0 u otra K ->
   `False`. Lee el estado del contador, no la excepcion: vale aunque GEPA se haya
@@ -484,7 +600,9 @@ gana el parametro `rate_limited: bool = False` y, con `True`, agrega "Causa:
 limite de tasa del proveedor; el batch se detiene (codigo 75)". Quien decide es
 el `abort_message` de cada orquestador, que llama a
 `get_failure_tracker().is_rate_limit_abort()` y pasa el flag: `shared/display`
-MUST NOT leer el estado del contador (hoy solo importa `shared.scoring`). Sin
+MUST NOT leer el estado del contador (a nivel de modulo importa solo
+`shared.scoring`; `shared.llm.config` entra por un import tardio en
+`format_abort_error`, que no lee el contador). Sin
 cambiar el resto del texto (lo parsea SC-005 de SPEC-104 solo en la linea ERROR
 del contador, que no cambia).
 
@@ -534,8 +652,10 @@ los nombra en su nota.
 - `tests/test_lib_contracts.py`: superficie `litellm.response_headers` en
   `SURFACES` y su `Mutation` (cabeceras movidas fuera de
   `litellm_response_headers` -> contrato rojo) (FR-002) (1b).
-- `tests/test_role_probe.py::test_infraestructura_is_not_retried`: usa 429; pasa
-  a 5xx/timeout y se agrega el 429 con espera (FR-011) (2a).
+- `tests/test_role_probe.py::test_infraestructura_is_not_retried` y
+  `::test_rate_limit_or_timeout_is_infraestructura` (~L106, `calls == 1` sobre
+  `azure_retry_429_rate_limit`): el 429 sale de `INFRA_CASES` y pasa al test
+  nuevo de la sonda con espera; quedan 5xx/timeout con 1 llamada (FR-011) (2a).
 - `tests/test_sc006_no_failure_regression.py`: asercion de
   `rate_limit_waits` en cero (FR-009) (2b).
 - Probables, a confirmar al correr la suite en 1c: `tests/test_failure_call.py`,
@@ -577,6 +697,36 @@ los nombra en su nota.
 Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
 "Consumo de tokens". "Archivos" es la lista cerrada del control de salida.
 
+### 0 Enmiendas de la spec `draft` — Opus 5.5, sesion interactiva
+
+- Aplica a SPEC-115 lo ya aprobado, sin cambiar el diseno: H1 (FR-003 (ii) y
+  Contexto: `insufficient_quota` estructurado solo en OpenAI; en Azure,
+  transitorio sin cabecera), H2 (rama OpenAI del mapeo), H3 (FR-005: logger
+  `shared.llm.rate_limit`), H4 (FR-011: 75 si y solo si `es_limite_tasa`), H5
+  (FR-004: `rate_limit_max_wait` acota solo `Retry-After`), H6 ("por llamada"
+  en la matriz y SC-003), C2 y C6 (FR-012), C4 y C5 (FR-005, FR-009).
+- Conformidad: R2 (agregar SPEC-105 FR-002 y FR-011 a "Docs y specs con
+  enmienda" y a `Depende de`), R3 (cabecera sin historia; entrada en
+  `historial/sdd.md`), R4 (Coverage mapping enlaza a este plan).
+- Revision funcional: D19 (FR-013: la espera en curso se interrumpe al
+  activarse el corte; el corte limpia el cooldown), C14 (tope acumulado por
+  llamada: FR-002, FR-003 (i), FR-004, matriz, SC-003, SC-012 y el escenario de
+  5, 10, 20, 40, 60 y 60 s), C15 (orden de FR-003), C16 (FR-003 (ii) y FR-010;
+  enmienda de SPEC-104 FR-006 que aplica 4b).
+- N5: cada sentencia obligatoria de FR-001 a FR-013 con `MUST`/`MUST NOT` al
+  inicio (FR-001 "La clase sigue siendo", FR-002 "Sin cabecera", FR-003 (i) a
+  (iii), FR-009 campos, FR-010 reglas, FR-013 bullets). N6: Coverage de SC-010
+  (`tests/test_batch_runners.py`, `tests/test_seed_protocol.py`) y SC-011
+  (`tests/test_shared_validation.py`).
+- Sube la iteracion a 4 (rev. 2026-11-29) y la fila de
+  `specs/SPECS_REGISTRY.md`. La spec sigue `draft`.
+- Sin `[NEEDS CLARIFICATION]` nuevo: si aparece uno, se resuelve con el usuario
+  en la misma sesion antes del commit.
+- Archivos: `specs/SPEC-115-limite-de-tasa-proveedor.md`,
+  `specs/SPECS_REGISTRY.md`, `historial/sdd.md`, este plan.
+- Commit `docs(spec-115): 0 enmiendas aprobadas y conformidad (iteracion 4)`;
+  `ci_local.sh` verde (tambien en commits de docs).
+
 ### 1a Tests RED del nucleo — Sonnet 5.5
 
 - `tests/test_rate_limit_wait.py` (nuevo). Imports de simbolos nuevos dentro de
@@ -604,6 +754,15 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
     esperar en su 429 siguiente.
   - "SPEC-115 1d": SC-007 (dos hilos, `Retry-After: 10` en uno: ninguna llamada
     del rol antes de 10 s simulados; otro rol no espera; `reset()` limpia).
+  - Revision funcional, con la marca de la subfase que los cierra: C14 (suma de
+    esperas por llamada <= `rate_limit_max_wait`; `rate_limit_max_wait: 0` -> 0
+    esperas; `Retry-After` mayor que el resto -> falla sin esperar), C15
+    ("Request too large" con `Retry-After: 3600` -> `es_limite_tasa=False`),
+    D21 (cabecera en la segunda fuente; `body["error"]`), D23
+    (`rate_limit_retries: 0` -> `cortes == 0`) en "1b"/"1c"; D19 (corte limpia
+    cooldown, espera interrumpida en <= 5 s por el corte de otro hilo, jitter por
+    hilo al despertar) y D20 (`time.sleep` no-op: una sola linea de cooldown)
+    en "1d"; C16 (aborto inmediato con 75) en "1c".
   - Sin marca (verde hoy): SC-005, 1 + `infra_retries` llamadas con 1, 2 y 4 s
     para todos los payloads de `RETRY_CASES` que no son 429.
 - `tests/test_failures.py` (existente, se agrega): `es_limite_tasa` default;
@@ -619,11 +778,17 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
 - `tests/litellm_failure_payloads.py`: `RATE_LIMIT_CASES` (D16).
 - `FakeClock` provisorio dentro de `tests/test_rate_limit_wait.py` (pasa a
   `tests/conftest.py` en 1b).
+- Contrato de H1/C1 (N4): en `tests/test_lib_contracts.py` (o junto a
+  `RATE_LIMIT_CASES`), Azure `insufficient_quota` llega con `body is None`; si
+  un upgrade de LiteLLM lo preserva, el test se pone rojo y se revisa FR-003
+  (ii). Sin marca: verde hoy.
 - Archivos: `tests/test_rate_limit_wait.py`, `tests/test_failures.py`, el test
-  del validador, `tests/litellm_failure_payloads.py`.
+  del validador, `tests/litellm_failure_payloads.py`, `tests/test_lib_contracts.py`.
 
 ### 1b Modulo, contador y validador (GREEN "1b") — Sonnet 5.5
 
+- Con C13: el estado de D5, D7 y D18 vive en `RateLimitState` (`rate_limit.py`,
+  recibe roles y lock por constructor, sin importar `failures.py`: N3).
 - Implementa D1, D2 (campo y conteo en `record`), D5 (solo estado), D7, D8
   (constante, metodo; `exit_code_for` va en 2b), D11 y D15 (mover `FakeClock` a
   `tests/conftest.py` con el fixture autouse). Exporta `EXIT_RATE_LIMIT` en
@@ -641,7 +806,7 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
 ### 1c Punto de llamada (GREEN "1c") — Opus 5.5
 
 - Implementa D3, D4, D6 (emision y `enable_rate_limit_console`, sin llamarla
-  desde entry points) y D18 (bucle). Quita las marcas "SPEC-115 1c". Corre la suite completa
+  desde entry points), D18 (bucle), C14, C16, D21 (orden) y D23 (corte). Quita las marcas "SPEC-115 1c". Corre la suite completa
   y ajusta los conteos de 429 de los tests de la lista "Tests existentes"
   (FR-004, FR-003 (iii)), listandolos.
 - Test extra (riesgo H3): con `enable_rate_limit_console()` instalado, una falla
@@ -655,7 +820,7 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
 
 ### 1d Cooldown y atribucion (GREEN "1d") — Opus 5.5
 
-- Implementa D5 (espera previa a cada llamada) y la parte de D2 de
+- Implementa D5 (espera previa a cada llamada) con D19 y D20, y la parte de D2 de
   `BaselineOutcome`/`attribute_failure`. Quita las marcas "SPEC-115 1d".
 - Tests nuevos: atribucion con baseline rate-limited conserva `es_limite_tasa`
   en la falla sustituida (`tests/test_attribution.py`); cooldown con
@@ -673,7 +838,7 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
   llamada, 0 esperas, `rate_limited`; 401/404/5xx/timeout -> 1 llamada (el test
   vigente de 429 sin reintento pasa a 5xx/timeout, FR-011); la sonda sigue sin
   uso y sin aborto.
-- Implementa D9.
+- Implementa D9 con D22.
 - Archivos: `shared/llm/call.py`, `shared/llm/config.py`,
   `shared/llm/errors.py`, `tests/test_role_probe.py`, `tests/test_shared_llm.py`
   (tests de mensaje de la sonda ante 429).
@@ -707,10 +872,11 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
 
 - Tests primero (`tests/test_batch_runners.py`, D13): fallan hoy por la razon
   correcta (no hay pausas, 75 no detiene con `CONTINUE_ON_FAIL=1`).
-- Implementa D12 en ambos runners via `shared/utils/batch_control.sh`.
+- Implementa D12 (con D23) en ambos runners via `shared/utils/batch_control.sh`.
 - Archivos: `shared/utils/batch_control.sh` (nuevo),
   `dspy_gepa_poc/run_dspy_total.sh`, `gepa_standalone/run_demos_gepa.sh`,
-  `tests/test_batch_runners.py` (nuevo).
+  `tests/test_batch_runners.py` (nuevo), `00-INDEX.md` (fila de `shared/utils/`,
+  N7).
 
 ### 3b `run_seeds` — Sonnet 5.5
 
@@ -720,7 +886,7 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
   pausas y 0 tras el corte; invalido -> error antes de la primera seed;
   `--jobs 2` no lanza mas tras un 75; `main` devuelve 75 y salta los `--config`
   restantes (si C2 se aprueba).
-- Implementa D14.
+- Implementa D14 con D23 (pausa entre `--config`).
 - Archivos: `shared/utils/seed_protocol.py`, `tests/test_seed_protocol.py`.
 
 ### 4a Documentacion — Sonnet 5.5
@@ -733,27 +899,31 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
   `docs/METADATA_REPRODUCIBILIDAD.md` (`failures.rate_limit_waits`);
   `docs/DEVELOPMENT.md` (codigo 75, `BATCH_COOLDOWN`, corte de los runners);
   `docs/PROTOCOLO_N_SEEDS.md` (corte de `run_seeds`, `BATCH_COOLDOWN` con
-  `--jobs 1`). Enlazar a la spec, no copiar la matriz (SSOT).
+  `--jobs 1` y entre `--config`; `seed_triage.py` y `run_nseeds_triage.sh`
+  propagan el 75 sin cambio de codigo, F6). Enlazar a la spec, no copiar la
+  matriz (SSOT).
 - Archivos: esos seis y las filas del Coverage mapping de la spec.
 
 ### 4b Enmiendas — Opus 5.5
 
-- SPEC-104: FR-007 (el aviso `INFO` de espera es la unica excepcion a "intentos
+- SPEC-104: FR-006 (con C16, `insufficient_quota` estructurado aborta la
+  corrida sin esperar umbral), FR-007 (el aviso `INFO` de espera es la unica excepcion a "intentos
   intermedios a DEBUG"), FR-011 (el 429 tiene presupuesto y espera propios,
   enlace a SPEC-115 FR-002/FR-004), FR-015 (excepcion textual "request too
   large", justificada por el enrutado de LiteLLM). SPEC-106: FR-005 (la sonda
-  espera ante 429). SPEC-115: las enmiendas H1 a H5 que el usuario apruebe.
-  Cada una trazada en `historial/sdd.md` (entrada fechada).
+  espera ante 429). SPEC-105: FR-002 y FR-011 ("los unicos reintentos son los
+  del punto de llamada: SPEC-104 FR-011 y, para el 429, SPEC-115 FR-004"); si
+  la D7 de `PLAN_SPEC-105_revision_conformidad.md` ya lo aplico, solo se
+  verifica (C10). Cada una trazada en `historial/sdd.md` (entrada fechada). Las
+  enmiendas de SPEC-115 ya no van aca: las aplica la subfase 0.
 - Archivos: `specs/SPEC-104-fallas-tecnicas-justas.md`,
-  `specs/SPEC-106-roles-intercambiables.md`,
-  `specs/SPEC-115-limite-de-tasa-proveedor.md` (solo texto de FR/Contexto
-  aprobado, sigue `draft`), `historial/sdd.md`. Las enmiendas de SPEC-115
-  incluyen H1 a H6 y las decisiones C2, C4, C5 y C6 (ver "Hallazgos").
+  `specs/SPEC-105-punto-llamada-desacoplado.md`,
+  `specs/SPEC-106-roles-intercambiables.md`, `historial/sdd.md`.
 
 ### 5 Revision integral — Opus 5.5
 
-- Diff `e1a97e8..HEAD` contra el texto de cada FR y SC (no contra los
-  resumenes de las sesiones). Verifica sin red SC-001 a SC-011 y las reglas de
+- Diff `<commit de 0>..HEAD` contra el texto de cada FR y SC (no contra los
+  resumenes de las sesiones). Verifica sin red SC-001 a SC-012 y las reglas de
   arquitectura; corre una vez los runners con python simulado.
 - Salida: seccion "Hallazgos de la revision" en este plan, cada uno con
   severidad, archivo y FR. No corrige: cada hallazgo aprobado va a `5-fix-N`
@@ -763,7 +933,7 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
 ### 6 Verificacion — sesion interactiva, opcional
 
 - Forzar un 429 real exige agotar el TPM del deployment (costo y espera): no se
-  hace. El 429 queda verificado simulado (SC-001 a SC-011 por `httpx`
+  hace. El 429 queda verificado simulado (SC-001 a SC-012 por `httpx`
   interceptado, runners con python simulado).
 - Corrida corta real por subproyecto (presupuesto minimo, como la fase 7 de
   SPEC-106): salida 0, `failures.rate_limit_waits` en cero, sin lineas `INFO` de
@@ -781,9 +951,9 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
 
 ## Lanzamiento por CLI (modo no interactivo)
 
-Cada subfase de las fases 1 a 5 corre como una sesion `-p` aparte, desde Git
-Bash en la raiz del repo, con el modelo de la tabla. La fase 6 y el Cierre van
-en sesion interactiva.
+Cada subfase de las fases 1 a 5 corre como una sesion `-p` aparte, desde bash
+en la raiz del repo, con el modelo de la tabla. La subfase 0, la fase 6 y el
+Cierre van en sesion interactiva.
 
 - Subfases Opus 5.5: `claude -p ... --model claude-opus-5-5`.
 - Subfases Sonnet 5.5: `claude-e -p ... --model claude-sonnet-5-5` (perfil de
@@ -792,7 +962,7 @@ en sesion interactiva.
 ```bash
 SUB=1a                                   # subfase a ejecutar
 CLI=claude-e; MODEL=claude-sonnet-5-5    # Opus: CLI=claude; MODEL=claude-opus-5-5
-export PYTHONUTF8=1                      # salida redirigida en Windows (cp1252)
+PY=.venv/bin/python                      # Windows: PY=.venv/Scripts/python.exe y export PYTHONUTF8=1
 mkdir -p "$HOME/spec107_logs"            # logs fuera del repo
 "$CLI" -p "Implementar SPEC-115 subfase $SUB segun docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md. \
 Leer solo lo indicado en 'Consumo de tokens' del plan. \
@@ -803,15 +973,16 @@ Sesion no interactiva: si algo exige decision del usuario o un archivo fuera de 
 anotarlo en 'Bloqueos' del plan, no commitear y terminar." \
   --model "$MODEL" \
   --permission-mode acceptEdits \
-  --allowedTools "Bash(./shared/utils/ci_local.sh:*) Bash(.venv/Scripts/python.exe -m pytest:*) Bash(.venv/Scripts/python.exe -m ruff:*) Bash(git status) Bash(git diff:*) Bash(git log:*) Bash(git add:*) Bash(git commit:*)" \
+  --allowedTools "Bash(./shared/utils/ci_local.sh:*) Bash($PY -m pytest:*) Bash($PY -m ruff:*) Bash(git status) Bash(git diff:*) Bash(git log:*) Bash(git add:*) Bash(git commit:*)" \
   | tee "$HOME/spec107_logs/$SUB.log"
 ```
 
 Reglas:
 
 - Una subfase por invocacion, en el orden de Dependencias.
-- En este equipo el interprete es `.venv/Scripts/python.exe` (Windows); en
-  Unix, `.venv/bin/python`, y se ajusta `--allowedTools`.
+- En este equipo (Linux, desde 2026-11-29) el interprete es `.venv/bin/python`
+  (symlink a un venv fuera del repo: no explorar su codigo, ver "Consumo de
+  tokens"). En Windows se usa `.venv/Scripts/python.exe` con `PYTHONUTF8=1`.
 - 3a necesita ademas ejecutar `bash` desde pytest (lo hace el propio test, no la
   sesion): no requiere permisos extra.
 - Un relanzamiento tras bloqueo continua sobre el arbol sin commitear; la
@@ -848,7 +1019,7 @@ Control de salida (todos deben cumplirse):
 
 Paradas obligatorias (la sesion se detiene y espera al usuario):
 
-- Antes de 1a: el usuario aprueba el plan y responde "Decisiones a confirmar".
+- Antes de 1a: subfase 0 hecha.
 - Despues de 1c (punto de llamada) y despues de 2a (sonda).
 - Antes de 4b: enmiendas a specs `active`.
 - Despues de 5: el usuario aprueba los hallazgos que se corrigen.
@@ -862,7 +1033,7 @@ Estado: C1 a C8 CONFIRMADAS por el usuario el 2026-11-27 con el valor
 "Recomendado: si" de cada una (C6 consultada aparte: salida 75 de los runners,
 codigo definido en `shared/llm/failures.py`, traducido por
 `exit_code_for` en `shared/llm/errors.py` y propagado por
-`shared/utils/batch_control.sh`). Las enmiendas H1 a H5 pasan a la subfase 4b.
+`shared/utils/batch_control.sh`). Las enmiendas H1 a H6 pasan a la subfase 0 (revision 2026-11-29).
 
 - C1 (H1). Azure `insufficient_quota`: aceptar el limite (transitorio sin
   cabecera en Azure, test de contrato que fija `body is None`, enmienda de
@@ -887,12 +1058,50 @@ codigo definido en `shared/llm/failures.py`, traducido por
   presupuesto, un tope de espera acumulada o aceptar el costo. CONFIRMADA por el
   usuario; llevada a la spec como FR-013 y SC-012 (iteracion 3).
 
+Revision de conformidad y funcional (2026-11-29): C10 a C16, D19 y D21
+CONFIRMADAS por el usuario el 2026-11-29 con el valor recomendado de cada una
+(C14: tope acumulado con la misma clave, revoca C3).
+
+- C10 (R2). Enmendar SPEC-105 FR-002 y FR-011 en 4b (texto en el Detalle de
+  4b), coordinado con la D7 del plan de revision de SPEC-105. Recomendado: si.
+- C11. Orden respecto de `PLAN_SPEC-105_revision_conformidad.md`: ejecutar
+  antes su fase 1 (enmiendas a SPEC-105, incluida D7) y su subfase de D4
+  (`drop_params` en `_raw_completion`), y despues 1c de este plan, para que el
+  bucle nuevo del 429 se escriba sobre el `_raw_completion` definitivo.
+  Recomendado: si. Alternativa: SPEC-115 primero y D4 de SPEC-105 despues (sin
+  conflicto de funciones, pero dos cambios seguidos del mismo archivo).
+- C12 (R7). Entry points con diff minimo y logica en `shared/llm`; la
+  extraccion de `reflexio_declarativa.py` (965 lineas) queda como deuda, fuera
+  de SPEC-115. Recomendado: si.
+- C13 (R8). Estado de espera en `RateLimitState` (`rate_limit.py`), propiedad
+  del `FailureTracker`. Cambia el "donde" de D5, D7 y D18, no la conducta ni
+  los tests. Recomendado: si.
+- C14 (F2, revoca C3). `failures.rate_limit_max_wait` (default 120 s) pasa a
+  ser el tope de espera acumulada por llamada (y por sonda): cada espera de
+  backoff se trunca al resto; una cabecera que pide mas que el resto falla en
+  el acto (esperar menos que lo pedido no sirve, FR-002); un solo `Retry-After`
+  mayor que el tope sigue siendo no transitorio (FR-003 (i)). Sin cabecera:
+  5, 10, 20, 40 y 45 s = 120 s como maximo (antes 195 a 234 s); con
+  `Retry-After: 60` repetido, 2 esperas (antes 6 = 6 min); `0` = nunca esperar.
+  Cubre dos ventanas de un limite por minuto. Recomendado: si. Alternativas:
+  clave nueva para el tope (mas configuracion), o dejar C3 (sin tope).
+- C15 (F5.1). Orden (ii), (iii), (i) en FR-003. Recomendado: si.
+- C16 (F4.2). `insufficient_quota` detectado por campo estructurado aborta la
+  corrida de inmediato con 75 (el saldo no vuelve dentro de la corrida y seguir
+  produce una corrida `completed` con test NE). Enmienda SPEC-104 FR-006 como
+  unica excepcion a los umbrales. Azure (H1) no lo detecta y sigue por el corte
+  de FR-013. Recomendado: si. Alternativa: mantener los umbrales y documentar
+  el limite.
+
 ## Bloqueos
 
 (ninguno)
 
 ## Proxima sesion
 
-Plan creado y aprobado el 2026-11-27 (C1 a C8 confirmadas). Siguiente:
-arranque de 1a (Sonnet 5.5, `claude-e -p`) con el comando de "Lanzamiento por
-CLI" o por la sesion de Seguimiento (Opus 5.5, `claude`).
+Plan creado y aprobado el 2026-11-27 (C1 a C9 confirmadas); revisado el
+2026-11-29 (conformidad y revision funcional, C10 a C16 confirmadas).
+Siguiente: subfase 0 en sesion interactiva (Opus 5.5); con C11, las subfases de
+`PLAN_SPEC-105_revision_conformidad.md` que tocan SPEC-105 y `call.py`; despues
+1a (Sonnet 5.5, `claude-e -p`) con el comando de "Lanzamiento por CLI" o por la
+sesion de Seguimiento (Opus 5.5, `claude`).
