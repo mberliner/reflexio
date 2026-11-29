@@ -469,7 +469,11 @@ Vigentes tras 3a (`2949fda`): FR-012 y SC-010 en los runners
 (`0ae679a`): FR-012 y SC-010 en `run_seeds` y `main` de
 `shared/utils/seed_protocol.py` (`SeedRunResult`, corte ante 75, `BATCH_COOLDOWN`
 con `--jobs 1`, `--config` restantes saltados, salida 75) en
-`tests/test_seed_protocol.py`. Pendientes: docs y enmiendas de SPEC-104, SPEC-105 y SPEC-106 (fase 4).
+`tests/test_seed_protocol.py`. Vigentes tras 4a (`e0fc52b`): docs de FR-004, FR-005,
+FR-009, FR-010, FR-011 y FR-012 (`docs/GEPA_MANEJO_ERRORES.md`, `docs/LLM_CONFIG.md`,
+`docs/YAML_CONFIG_REFERENCE.md`, `docs/METADATA_REPRODUCIBILIDAD.md`,
+`docs/DEVELOPMENT.md`, `docs/PROTOCOLO_N_SEEDS.md`). Pendientes: enmiendas de
+SPEC-104, SPEC-105 y SPEC-106 (4b).
 
 | Requisito | Derivado previsto (codigo/test/config) |
 |---|---|
