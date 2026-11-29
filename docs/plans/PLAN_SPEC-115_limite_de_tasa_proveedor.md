@@ -107,7 +107,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | | 1d Cooldown compartido por rol entre hilos y propagacion de `es_limite_tasa` y `aborto_inmediato` por la atribucion contra el baseline (GREEN de "1d") | FR-007, FR-001 (propagacion), SC-007 | D2, D5 | Opus 5.5 | hecho (cc48a1f) |
 | 2 Sonda y entry points | 2a Sonda con espera solo ante 429; `LLMConnectionError.rate_limited`; mensaje por causa | FR-011 (sonda), SC-009 (sonda) | D9 | Opus 5.5 | hecho (9e11929) |
 | | 2b Entry points: codigo 75, orden `configure_failure_tracker` antes de la sonda en GEPA, handler `INFO` acotado, claves nuevas del YAML; SC-006 visible en consola | FR-005 (consola), FR-010, FR-011 (orden), SC-006, SC-008, SC-009 | D6, D8, D10, D11, D17 | Sonnet 5.5 | hecho (3b93be5) |
-| 3 Runners | 3a `BATCH_COOLDOWN` y corte ante 75 en `run_dspy_total.sh` y `run_demos_gepa.sh` (helper comun), tests con python simulado | FR-012 (runners), SC-010 (runners) | D12, D13 | Sonnet 5.5 | pendiente |
+| 3 Runners | 3a `BATCH_COOLDOWN` y corte ante 75 en `run_dspy_total.sh` y `run_demos_gepa.sh` (helper comun), tests con python simulado | FR-012 (runners), SC-010 (runners) | D12, D13 | Sonnet 5.5 | hecho (2949fda) |
 | | 3b `run_seeds`: corte ante 75 y `BATCH_COOLDOWN` con `--jobs 1` | FR-012 (`run_seeds`), SC-010 (`run_seeds`) | D14 | Sonnet 5.5 | pendiente |
 | 4 Docs y enmiendas | 4a Docs: `GEPA_MANEJO_ERRORES.md`, `LLM_CONFIG.md`, `YAML_CONFIG_REFERENCE.md`, `METADATA_REPRODUCIBILIDAD.md`, `DEVELOPMENT.md`, `PROTOCOLO_N_SEEDS.md` | FR-004, FR-005, FR-009, FR-010, FR-011, FR-012 (docs) | todas | Sonnet 5.5 | pendiente |
 | | 4b Enmiendas de SPEC-104 (FR-007, FR-011, FR-015), SPEC-105 (FR-002, FR-011; C10) y SPEC-106 (FR-005) con traza en `historial/sdd.md` | FR-003, FR-005, FR-011 | C10 | Opus 5.5 | pendiente |
@@ -1085,6 +1085,22 @@ lineas netas (C12).
   `tests/test_batch_runners.py` (nuevo), `00-INDEX.md` (fila de `shared/utils/`,
   N7).
 
+Nota 3a (hecho, `2949fda`): `shared/utils/batch_control.sh` (`EXIT_RATE_LIMIT=75`,
+`batch_cooldown_require`, `batch_cooldown_pause`; validacion por regex, '08' es
+decimal) y ambos runners: `source` del helper, `batch_cooldown_require` tras
+`python_env_require`, pausa al inicio de cada prueba, captura `rc=0; ... || rc=$?`,
+75 -> `aborted`/`rate_limited`, `>>> BATCH DETENIDO: limite del proveedor (codigo
+75)`, `break 2` aun con `CONTINUE_ON_FAIL=1`, linea `Causa:` con las pruebas sin
+ejecutar y `exit 75` (1 ante otras fallas). `tests/test_batch_runners.py` (29
+casos, ambos runners): K-1 pausas, sin pausa con 0 o sin definir, '08', valor
+invalido (`abc`, `-1`, `1.5`) -> `[ERROR]` y 0 llamadas, 75 en la primera, segunda
+y ultima, con y sin `CONTINUE_ON_FAIL`, falla comun sin regresion, y la
+igualdad de `EXIT_RATE_LIMIT` con la constante de Python. Desvio de D13: ademas de
+`sleep`, el harness sustituye `clear` en el `PATH` (el real sale con 1 sin `TERM` o
+con `TERM=dumb` y los runners usan `set -e`; sin tocar los runners). El helper
+queda sin bit de ejecucion, como `python_env.sh` (se hace `source`). Tests
+existentes ajustados: ninguno. Sin bloqueos.
+
 ### 3b `run_seeds` — Sonnet 5.5
 
 - Tests primero en `tests/test_seed_protocol.py` (sin procesos: `runner`/`popen`
@@ -1316,4 +1332,4 @@ Plan creado y aprobado el 2026-11-27 (C1 a C9 confirmadas); revisado el
 2026-11-29 (conformidad y revision funcional, C10 a C16 confirmadas).
 Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`), 1b
 (`cfd8840`), 1c (`73f3830`), 1c-fix (`f3d543d`), 1d (`cc48a1f`) y 2a
-(`9e11929`); 2b (`3b93be5`). Siguiente: 3a (Sonnet 5.5).
+(`9e11929`); 2b (`3b93be5`); 3a (`2949fda`). Siguiente: 3b (Sonnet 5.5).

@@ -462,8 +462,11 @@ GEPA; claves `rate_limit_*` leidas en ambos entry points), FR-005 consola y SC-0
 (`enable_rate_limit_console` en los `main()`; linea `INFO` en consola igual a las
 esperas de `run.json`) en `tests/test_rate_limit_exit.py`,
 `tests/test_sc005_logs_vs_run_json.py` y `tests/test_sc006_no_failure_regression.py`.
-Pendientes: runners y `run_seeds` (fase 3); docs y enmiendas de SPEC-104, SPEC-105 y
-SPEC-106 (fase 4).
+Vigentes tras 3a (`2949fda`): FR-012 y SC-010 en los runners
+(`shared/utils/batch_control.sh`, `dspy_gepa_poc/run_dspy_total.sh`,
+`gepa_standalone/run_demos_gepa.sh`; `BATCH_COOLDOWN`, corte y salida 75 aun con
+`CONTINUE_ON_FAIL=1`) en `tests/test_batch_runners.py`. Pendientes: `run_seeds`
+(3b); docs y enmiendas de SPEC-104, SPEC-105 y SPEC-106 (fase 4).
 
 | Requisito | Derivado previsto (codigo/test/config) |
 |---|---|
