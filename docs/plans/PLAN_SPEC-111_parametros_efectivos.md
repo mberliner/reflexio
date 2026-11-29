@@ -67,15 +67,16 @@ Si una choca con el codigo, la sesion lo anota como bloqueo y no improvisa.
 | 1 Comparabilidad | 1a Helpers de `run.json` en `metadata`, `migrate_metrics_csv` sobre ellos, `effective_reasoning` | FR-001, FR-005 (funcion), SC-003 | D1, D4 | Sonnet 5.5 | hecho (0bfa475) |
 | | 1b Clave de parametros, filtro y `[WARN]` en `seed_protocol`; objetivo, `diagnose` y `print_targets` en `seed_triage` | FR-002 a FR-008, SC-001, SC-002 | D2, D3, D5, D6 | Sonnet 5.5 | hecho (7e80f36) |
 | 2 Inferencia | 2 `models_overrides`, `compare_role_params`, verificacion y `--strict` en los tres entry points | FR-009 a FR-012, SC-004, SC-005 | D7, D8, D9, D10 | Sonnet 5.5 | hecho (144efd3) |
+| 2 (correcciones) | 4-fix-1 Hallazgos R1 a R7 y R9 de la revision tras 2 (codigo y tests) | FR-005, FR-006, FR-010, FR-011, SC-002, SC-003 | D11 | Sonnet 5.5 | pendiente |
 | 3 Docs | 3 Docs operativos | FR-013 (docs) | todas | Sonnet 5.5 | pendiente |
 | 4 Revision y cierre (interactiva) | Diff `3c55a86..HEAD` contra la spec, enmiendas a SPEC-100/101/103, `[SDD-Check]`, D-028/D-029/D-030 cerradas, spec a `active` | todos, SC-006 | todas | Opus 5.5 | pendiente |
 
 ## Dependencias
 
 - 1a -> 1b. 1a -> 2 (usa `load_run_json`, `resolve_run_dir` no). 2 no requiere 1b.
-- 3 requiere 1b y 2. 4 requiere 3.
+- 4-fix-1 requiere 2. 3 requiere 4-fix-1. 4 requiere 3.
 
-Orden lineal: 1a, 1b, 2, 3, 4.
+Orden lineal: 1a, 1b, 2, 4-fix-1, 3, 4.
 
 ## Decisiones de diseno
 
@@ -311,6 +312,61 @@ D10. Entry points:
   D7 con el `cfg` que carga; D9 solo si `run_dir`. En `main`, `--strict` sin
   `--run-dir` -> `parser.error(...)`.
 
+## Hallazgos de la revision (tras la subfase 2, 2026-11-29)
+
+Revision del diff `70bf004..dfe9474` (supervisor Opus 5.5 y revision externa
+aportada por el usuario), verificados contra el codigo. La spec paso a iteracion
+2 con las enmiendas de R1 a R4 y R8. Se corrigen en 4-fix-1, salvo R8 (ya
+corregido en la spec).
+
+- R1 (FR-010) `run.json` anterior a SPEC-103 guarda temperatura y `max_tokens`
+  pedidos: con `azure/gpt-5-mini` y `.env` sin cambios, `compare_role_params` da
+  `temperature: run=0.1 vigente=1.0` y `max_tokens: run=4000 vigente=16000`
+  (verificado con `Fast_Gate_v1_20260523_181519/run.json`).
+- R2 (FR-005, SPEC-106 FR-004) Juez RAG heredado con valor invalido: el warning
+  nombra `LLM_EFFORT_JUDGE` porque `target_params` llama a
+  `effective_reasoning(..., role="judge")` y `_param_names` usa el rol.
+- R3 (FR-011) `verify_task_config` lanza `AttributeError` si `run.json` tiene
+  `models` o `models.task` que no es un objeto (`{"models": "x"}`).
+- R4 (FR-006) Con clave objetivo vacia (ningun rol `anthropic/`, p. ej. profesor
+  comodin) y una fila Claude sin `run.json`, `diagnose` emite "fila(s) Claude
+  sin effort/thinking verificable" sin filtrar nada.
+- R5 (tests) Huecos: SC-003 cubre 7 de 14 alias, sin snapshot `-YYYYMMDD` ni
+  `thinking="off"`; SC-002 sin test de paridad en `seed_triage`; sin test de
+  FR-003 que lleve a `SIN REFERENCIA`; `diagnose_fast_gate_rule` sin test de
+  `run_dir=None`; `run_inference` sin test del caso limpio (0 `[WARN]`, LM con
+  `models:` del snapshot); el test de valor invalido no aserta el nombre de la
+  variable.
+- R6 (FR-001, menor) `resolve_run_dir` no aplica `strip()` al valor que
+  concatena; `migrate_metrics_csv._is_rag_run` arma a mano la ruta a
+  `config_snapshot.yaml`.
+- R7 (menor) `make_param_resolver` lee `run.json` aunque la fila no tenga roles
+  `anthropic/`; `collect_diagnoses` crea un resolvedor por YAML.
+- R8 (spec) Alcance citaba "helper de FR-007" en lugar de FR-009. Corregido.
+- R9 (menor) `print_legend` describe la columna N solo por la terna.
+
+D11. Correcciones de 4-fix-1:
+- R1: en `compare_role_params`, si `"temperature_requested" not in recorded`,
+  comparar `recorded["temperature"]` contra `current["temperature_requested"]` y
+  `recorded["max_tokens"]` contra `current["max_tokens_requested"]` (el resto
+  igual). El valor vigente que muestra el `[WARN]` es el pedido.
+- R2: en `target_params`, pasar `suffix.lower()` como `role` a
+  `effective_reasoning` (el juez heredado usa `"reflection"`); la clave del
+  objetivo sigue siendo `"judge"`.
+- R3: en `verify_task_config`, `models = run_json.get("models") if run_json else
+  None`; `recorded = models.get("task") if isinstance(models, dict) else None`.
+  `compare_role_params` ya trata un `recorded` que no es dict como `missing`.
+- R4: en `diagnose`, `use_params = target_params is not None and row_key is not
+  None and bool(target_params.key)`.
+- R6: `resolve_run_dir` usa `run_dir_value.strip()` antes de normalizar;
+  `_is_rag_run` toma el directorio de `resolve_run_dir` (si es None, devuelve
+  None como hoy).
+- R7: `make_param_resolver` devuelve `()` sin leer disco si la fila no tiene
+  ningun rol `anthropic/` (misma salida que `param_key`); `collect_diagnoses`
+  reusa un resolvedor por `results_dir` (dict local).
+- R9: `print_legend` agrega que N cuenta filas con la misma terna y, en roles
+  Claude, el mismo effort/thinking.
+
 ## Riesgos del plan
 
 - `effective_params()` en `effective_reasoning` emite avisos de `_warn_once`
@@ -375,6 +431,33 @@ D10. Entry points:
   `dspy_gepa_poc/scripts/diagnose_rule_baseline.py`, `shared/logging/metadata.py`,
   `tests/test_run_inference.py`, `tests/test_shared_metadata.py`,
   `tests/test_inference_run_check.py` (nuevo: `verify_task_config`, scripts).
+
+### 4-fix-1 Hallazgos de la revision — Sonnet 5.5
+
+- Implementa D11 (R1 a R4, R6, R7, R9) y cierra los huecos de R5.
+- Tests: R1 con un `run.json` sintetico igual a
+  `Fast_Gate_v1_20260523_181519/run.json` (`azure/gpt-5-mini`, 0.1, 4000) da
+  solo el `[WARN]` de no verificables; R2 aserta `LLM_EFFORT_REFLECTION` en el
+  warning del juez heredado y `LLM_EFFORT_JUDGE` con `LLM_MODEL_JUDGE` propio; R3
+  con `models` lista y string y `models.task` string; R4 sin warning con clave
+  objetivo vacia; R5: SC-003 parametrizado sobre todos los alias de
+  `ANTHROPIC_FAMILIES` mas un snapshot `-20260101` por familia, con (effort, thinking)
+  en (`None`, `None`), (un effort aceptado, `None`) y (`None`, `"off"`); donde
+  la familia no admite `"off"`, aserta `LLMConfigError` igual que
+  `effective_params()`; paridad SC-002 en `seed_triage` (filas
+  solo Azure, con y sin `run.json`, igual resultado con y sin `target_params` y
+  resolvedor); `report()` con referencia que queda vacia por effort ->
+  `SIN REFERENCIA`; `diagnose_fast_gate_rule.run(run_dir=None)` no llama a
+  `verify_task_config` y aplica `models_overrides`; `run_production_inference`
+  limpio: 0 `[WARN]` y `configure_dspy` recibe un LM con los `models:` del
+  snapshot; R6 con espacios laterales; R7 sin lectura de disco para filas Azure
+  (resolvedor con `results_dir` inexistente y `load_run_json` espiado).
+- Archivos: `shared/logging/metadata.py`, `shared/utils/migrate_metrics_csv.py`,
+  `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py`,
+  `dspy_gepa_poc/config.py`, `tests/test_shared_metadata.py`,
+  `tests/test_migrate_metrics_csv.py`, `tests/test_shared_llm.py`,
+  `tests/test_seed_protocol.py`, `tests/test_seed_triage.py`,
+  `tests/test_inference_run_check.py`.
 
 ### 3 Docs operativos — Sonnet 5.5
 
@@ -452,13 +535,14 @@ Control de salida (todos):
 - `git diff --stat` toca solo los "Archivos" de la subfase (mas este plan y la
   spec en el commit de estado).
 - El diff cumple los FR de la fila contra el texto de la spec (diff completo en
-  1b y 2).
+  1b, 2 y 4-fix-1).
 - La spec sigue en `draft`.
 
 Paradas obligatorias:
 
 - Despues de la fase 0: el usuario aprueba spec y plan.
-- Despues de 2: el usuario revisa el codigo antes de los docs.
+- Despues de 2: el usuario revisa el codigo antes de los docs (hecho
+  2026-11-29: hallazgos R1 a R9, corregidos en 4-fix-1).
 - Fase 4 (cierre) es interactiva.
 
 Contexto del supervisor: de cada log leer solo `tail -n 40`; el log completo o
@@ -470,7 +554,7 @@ el diff solo cuando un control falla.
 
 ## Proxima sesion
 
-Fases 0, 1a, 1b y 2 hechas. PARADA OBLIGATORIA: el usuario revisa el codigo de 2 antes de lanzar 3.
+Fases 0, 1a, 1b y 2 hechas; revision tras 2 hecha (ver Hallazgos). Siguiente: 4-fix-1, despues 3.
 
 Notas de 2: ningun test existente se ajusto; sin bloqueos. Desvios menores:
 `verify_task_config` imprime la linea `run.json ausente en {run_dir}` (texto de

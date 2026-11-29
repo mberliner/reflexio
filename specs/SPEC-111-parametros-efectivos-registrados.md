@@ -1,7 +1,7 @@
 # SPEC-111-parametros-efectivos-registrados — Parametros efectivos del run.json en la comparabilidad y en la inferencia
 
 Estado: draft
-Iteracion: 1 (rev. 2026-11-29)
+Iteracion: 2 (rev. 2026-11-29: hallazgos de la revision tras la subfase 2)
 Depende de: [[SPEC-103-proveedor-anthropic]] (FR-012: parametros efectivos por rol en `run.json`), [[SPEC-106-roles-intercambiables]] (FR-006: proveedor y host por rol; D13: juez heredado)
 Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (FR-008, FR-009), [[SPEC-101-triaje-casos-nseeds]] (FR-002, FR-005), docs/PROTOCOLO_N_SEEDS.md, docs/METADATA_REPRODUCIBILIDAD.md, docs/GEPA_STANDALONE_EN_DSPY_ANALISIS.md
 Cierra: D-028, D-029 y D-030 de `historial/sdd.md`
@@ -58,7 +58,7 @@ medibles); filtro por `Versiones Librerias` en `seed_triage` (limitacion
 documentada en `docs/PROTOCOLO_N_SEEDS.md`); reconstruir la configuracion desde
 `run.json` (SPEC-106 D14: la conexion solo sale de variables de entorno);
 `witness_eval.py`, `diagnose_rule_baseline.py` y `flujo_intents/orchestrator.py`
-(no cargan un run; `diagnose_rule_baseline` solo adopta el helper de FR-007);
+(no cargan un run; `diagnose_rule_baseline` solo adopta el helper de FR-009);
 inferencia de `gepa_standalone` (no tiene un entry point equivalente); columnas
 nuevas en el CSV (SPEC-100 FR-007).
 
@@ -123,7 +123,9 @@ nuevas en el CSV (SPEC-100 FR-007).
   `LLM_EFFORT_JUDGE` y `LLM_THINKING_JUDGE`. Si `effective_reasoning` lanza
   `LLMConfigError` para un rol, el objetivo de ese rol MUST quedar desconocido
   (comodin) y el diagnostico MUST agregar una advertencia con la variable
-  invalida, sin cortar el tablero.
+  invalida, sin cortar el tablero. Para el juez heredado, la variable nombrada
+  MUST ser la del profesor (`LLM_EFFORT_REFLECTION` / `LLM_THINKING_REFLECTION`),
+  nunca `LLM_*_JUDGE` (SPEC-106 FR-004).
 - FR-006 `seed_triage.diagnose` MUST contar como comparable una fila con la
   terna objetivo (comodines vigentes) y con clave igual al objetivo, o con clave
   desconocida, o con objetivo desconocido. Las filas con la misma terna y otra
@@ -131,7 +133,9 @@ nuevas en el CSV (SPEC-100 FR-007).
   modelo" de "mismo modelo, otro effort/thinking" (en la razon de
   `sin referencia comparable` y en la advertencia de filas ignoradas). Las filas
   con clave desconocida que se conservan MUST generar una advertencia con su
-  cantidad. `DUDOSO` por sin referencia comparable (SPEC-101 FR-003) aplica
+  cantidad. Si el objetivo no tiene ningun rol `anthropic/` (clave objetivo
+  vacia), no hay filtro por effort/thinking: MUST NOT contarse filas
+  desconocidas ni emitirse esa advertencia. `DUDOSO` por sin referencia comparable (SPEC-101 FR-003) aplica
   tambien cuando todas las filas de la terna difieren en effort o thinking.
 - FR-007 Pureza (SPEC-100 FR-005, SPEC-101 FR-005). El filtro de FR-003 y
   `diagnose` MUST seguir sin I/O: reciben la clave de cada fila mediante un
@@ -162,7 +166,12 @@ nuevas en el CSV (SPEC-100 FR-007).
   `ParamDiff` MUST distinguir: `missing` (sin `recorded`), `differences` (campo
   presente en ambos con valor distinto, con ambos valores) y `unverifiable`
   (campo ausente en `recorded`). Misma regla que FR-002: clave ausente no es
-  `null`. MUST NOT importar `dspy`.
+  `null`. Esquema anterior a SPEC-103 (`recorded` sin la clave
+  `temperature_requested`): ese `run.json` guardaba los valores pedidos, no los
+  enviados, asi que `temperature` y `max_tokens` MUST compararse contra
+  `temperature_requested` y `max_tokens_requested` de `current` (si no, un
+  reasoning model daria diferencias falsas: 0.1 contra 1.0 enviado). MUST NOT
+  importar `dspy`.
 - FR-011 `dspy_gepa_poc/run_inference.py`, `dspy_gepa_poc/scripts/per_field_accuracy.py`
   y `dspy_gepa_poc/scripts/diagnose_fast_gate_rule.py` (este ultimo solo con
   `--run-dir`) MUST, antes de cualquier llamada al LLM y en este orden:
@@ -173,7 +182,8 @@ nuevas en el CSV (SPEC-100 FR-007).
   4. comparar con `compare_role_params` contra `models.task` del `run.json` del
      run e imprimir un `[WARN]` por cada diferencia (campo, valor del run,
      valor vigente), uno que liste los campos no verificables y uno si falta el
-     `run.json` o su `models.task`.
+     `run.json` o su `models.task`. Un `run.json` cuyo `models` o `models.task`
+     no sea un objeto MUST tratarse como `models.task` faltante, sin excepcion.
   Sin diferencias, no verificables ni faltantes, MUST NOT imprimir `[WARN]`.
 - FR-012 Los tres entry points de FR-011 MUST aceptar `--strict`. Con
   `--strict`, cualquier diferencia, campo no verificable o `run.json` faltante
