@@ -431,8 +431,15 @@ Vigentes tras 1b (`cfd8840`): `rate_limit.py` (FR-002 lectura de cabeceras, FR-0
 decision, SC-002), `LLMFailure.es_limite_tasa`, `FailureTracker` (FR-004 configure,
 FR-009 `snapshot`, FR-010 `is_rate_limit_abort` y `EXIT_RATE_LIMIT`, FR-013 estado
 del corte, SC-008 sobre el contador, SC-011), validador de `failures` y superficie
-`litellm.response_headers` (`tests/test_lib_contracts.py`). Pendientes: el punto de
-llamada (1c), el cooldown entre hilos (1d), la sonda y los entry points (fase 2).
+`litellm.response_headers` (`tests/test_lib_contracts.py`). Vigentes tras 1c
+(`73f3830`): el punto de llamada `shared/llm/call.py` (FR-001 presupuesto propio,
+FR-002 espera y tope acumulado, FR-003 sin espera, FR-004, FR-005 emision y
+`enable_rate_limit_console`, FR-006 tramos con `check_abort`, FR-008, FR-013 bucle
+del corte; SC-001, SC-003, SC-004, SC-012 con `num_threads=1`) en
+`tests/test_rate_limit_wait.py`, y los conteos de 429 de
+`tests/test_litellm_failure_mapping.py` y `tests/test_single_call_point.py`.
+Pendientes: el cooldown entre hilos y la interrupcion de la espera por el corte de
+otro hilo (1d), la sonda y los entry points (fase 2).
 
 | Requisito | Derivado previsto (codigo/test/config) |
 |---|---|

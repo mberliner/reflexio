@@ -102,7 +102,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | 0 Spec | 0 Enmiendas de SPEC-115 (`draft`) antes de los tests: H1 a H6, C2, C4 a C6, R2 a R4, N5, N6, D19 (FR-013) y C14 a C16; fila en `specs/SPECS_REGISTRY.md` (iteracion 4) | FR-002 a FR-005, FR-009, FR-011 a FR-013, SC-003, SC-012 | C1 a C16, D19, D21 | Opus 5.5 (interactiva) | hecho (b2fbd54) |
 | 1 Nucleo (`shared/llm`) | 1a Tests RED: funciones puras de limite de tasa, contador, validador y punto de llamada (xfail strict por subfase); payloads 429 nuevos | FR-001 a FR-004, FR-006 a FR-010 (contador), FR-013, SC-001 a SC-005, SC-007, SC-008 (contador), SC-011, SC-012 | D1 a D8, D11, D15, D16, D18 | Sonnet 5.5 | hecho (a821458) |
 | | 1b `shared/llm/rate_limit.py` (decision, cabeceras, backoff, reloj), `LLMFailure.es_limite_tasa`, `FailureTracker` (presupuesto, conteo, esperas, cooldown, corte, `snapshot`, `is_rate_limit_abort`, `EXIT_RATE_LIMIT`), validador y reloj simulado autouse (GREEN de lo marcado "1b") | FR-001 (campo), FR-002, FR-003 (decision), FR-004, FR-009, FR-010 (contador), FR-013 (estado), SC-002, SC-008 (contador), SC-011 | D1, D2, D5 (estado), D7, D8, D11, D15, D18 (estado) | Sonnet 5.5 | hecho (cfd8840) |
-| | 1c Punto de llamada: presupuesto propio del 429, espera por cabecera o backoff, 429 no transitorio sin espera, espera interrumpible, aviso `INFO` con modelo, corte por limite persistente; ajuste de los conteos de tests existentes (GREEN de "1c") | FR-001, FR-002, FR-003, FR-004, FR-005 (emision), FR-006, FR-008, FR-013, SC-001, SC-003, SC-004, SC-005, SC-012 | D2, D3, D4, D6, D18 | Opus 5.5 | pendiente |
+| | 1c Punto de llamada: presupuesto propio del 429, espera por cabecera o backoff, 429 no transitorio sin espera, espera interrumpible, aviso `INFO` con modelo, corte por limite persistente; ajuste de los conteos de tests existentes (GREEN de "1c") | FR-001, FR-002, FR-003, FR-004, FR-005 (emision), FR-006, FR-008, FR-013, SC-001, SC-003, SC-004, SC-005, SC-012 | D2, D3, D4, D6, D18 | Opus 5.5 | hecho (73f3830) |
 | | 1d Cooldown compartido por rol entre hilos y propagacion de `es_limite_tasa` por la atribucion contra el baseline (GREEN de "1d") | FR-007, FR-001 (propagacion), SC-007 | D2, D5 | Opus 5.5 | pendiente |
 | 2 Sonda y entry points | 2a Sonda con espera solo ante 429; `LLMConnectionError.rate_limited`; mensaje por causa | FR-011 (sonda), SC-009 (sonda) | D9 | Opus 5.5 | pendiente |
 | | 2b Entry points: codigo 75, orden `configure_failure_tracker` antes de la sonda en GEPA, handler `INFO` acotado, claves nuevas del YAML; SC-006 visible en consola | FR-005 (consola), FR-010, FR-011 (orden), SC-006, SC-008, SC-009 | D6, D8, D10, D11, D17 | Sonnet 5.5 | pendiente |
@@ -859,6 +859,46 @@ existentes ajustados. Desvios para 1c/1d:
 - Parada obligatoria al terminar: el usuario revisa el bucle del punto de
   llamada.
 
+Nota 1c (hecho, `73f3830`): `call_with_infra_retry` con `model`,
+`rate_limit_retries` y `rate_limit_max_wait`; el 429 va a `_handle_rate_limit`
+(decision, corte, presupuesto por intentos y por tope C14 con la precision del
+jitter, cooldown fijado, espera) y `_rate_limit_wait` (linea `INFO`, tramos de 5 s
+con `check_abort`, tramo parcial contado en `finally`). `checked_response` pasa
+`model=kwargs.get("model")`. `enable_rate_limit_console` en `rate_limit.py`,
+exportada (sin llamarla desde entry points). Sin bloqueos.
+- Tests nuevos: `TestRateLimitConsole` (H3: linea con `[INFO]` en stdout,
+  idempotente, solo su logger; el WARNING del contador sigue a WARNING sin
+  `[INFO]`).
+- Ajustes en `tests/test_rate_limit_wait.py`: `_per_wait` mide el tiempo entre
+  llamadas (`Script` con reloj) en lugar de deducirlo de tramos de 5 s (con
+  esperas de 5, 10, 20 y 40 s exactas todos los tramos son de 5 s y las esperas no
+  se distinguian); `TestSc005OtherInfrastructureUnchanged` excluye
+  `openai_retry_413_too_large` (es un 429 de tamano, FR-003 (iii), cubierto por
+  `TestSc004NonTransient`).
+- XPASS con 1c sola (perdieron la marca "1d", las de clase pasaron a metodo):
+  `TestCutInterruptsWaitingThreads::test_activating_the_cut_clears_the_cooldown`,
+  `::test_cooldown_is_not_extended_while_the_role_is_cut`,
+  `TestSc007Cooldown::test_reset_clears_the_cooldown` y
+  `::test_cooldown_wait_does_not_consume_the_rate_limit_budget`: sin espera previa
+  pasan trivialmente; 1d les da contenido. Quedan 4 xfail "1d".
+- Tests existentes ajustados (excepcion de "Reglas", FR-003 (iii) y FR-004): helper
+  `expected_attempts` y constante `DEFAULT_RATE_LIMIT_CALLS = 6` en
+  `tests/test_litellm_failure_mapping.py` (con el tope de 120 s por defecto el 429
+  sin cabecera hace 6 llamadas, 5, 10, 20, 40 y 45 s, no `1 +
+  DEFAULT_RATE_LIMIT_RETRIES` como decia la lista de partida, previa a C14; el 429
+  de tamano hace 1), usado en `test_retry_counts_checked_lm`,
+  `tests/test_failure_call.py::test_persistent_error_call_count_and_class`,
+  `tests/test_reflection_guard.py::_expected_calls`,
+  `tests/test_single_call_point.py::_expected_calls`,
+  `tests/test_dspy_call_failures.py::test_case_is_ne_with_its_class` y
+  `tests/test_universal_optimizer_failures.py`
+  (`test_eval_repeats_counts_case_evaluated_if_any_repeat_was`,
+  `test_eval_repeated_stops_between_repeats_on_threshold_abort`).
+- Para 1d: D19 (interrumpir la espera si otro hilo activa el corte) no esta en 1c:
+  `_rate_limit_wait` consulta solo `check_abort`; el corte se consulta en cada 429.
+  El cooldown ya se fija (`extend_cooldown` antes de dormir) pero no hay espera
+  previa a la llamada.
+
 ### 1d Cooldown y atribucion (GREEN "1d") — Opus 5.5
 
 - Implementa D5 (espera previa a cada llamada) con D19 y D20, y la parte de D2 de
@@ -1147,5 +1187,6 @@ CONFIRMADAS por el usuario el 2026-11-29 con el valor recomendado de cada una
 
 Plan creado y aprobado el 2026-11-27 (C1 a C9 confirmadas); revisado el
 2026-11-29 (conformidad y revision funcional, C10 a C16 confirmadas).
-Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`). Siguiente: 1b (Sonnet 5.5, `claude-e -p`) con el comando de
-"Lanzamiento por CLI" o por la sesion de Seguimiento (Opus 5.5, `claude`).
+Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`), 1b
+(`cfd8840`) y 1c (`73f3830`). Parada obligatoria: el usuario revisa el bucle del
+punto de llamada de 1c antes de lanzar 1d (Opus 5.5).
