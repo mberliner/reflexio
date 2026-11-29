@@ -354,6 +354,70 @@ Seguimiento contra el codigo. Correcciones en 4a-fix salvo donde se indica.
 | F4 | BAJA | `0ae679a` y `5077a54` (3b) llevan `Co-Authored-By`; la fila de 4b omitia SPEC-104 FR-006 | Historia sin reescribir; la fila de 4b ya nombra FR-006 y 4b agrega `specs/SPECS_REGISTRY.md` a sus Archivos |
 | F5 | BAJA/MEDIA | (a) `test_falla_comun_no_activa_la_pausa_posterior` contradice su asercion; (b) sin test e2e de `cortes` en consola (SC-006); (c) un hilo con `budget.attempt > 0` que espera un cooldown extendido por otro hilo y ve activarse el corte hace una llamada mas (FR-013 iteracion 5: "fallar sin reintentar") | 4a-fix: (a) renombrar; (b) test e2e con lineas de corte activado = `cortes` de `run.json`; (c) ese hilo falla sin la llamada siguiente (0 llamadas HTTP extra, `es_limite_tasa=True`, mensaje que nombra el corte); con `budget.attempt == 0` la llamada se sigue haciendo (decision de 1d, FR-013) |
 
+## Hallazgos de la revision (subfase 5, 2026-11-29, al `fde1202`)
+
+Revision integral sin red del diff `b2fbd54..HEAD` contra el texto de FR-001 a
+FR-013 y SC-001 a SC-012 (no contra los resumenes de las sesiones). El rango
+incluye 11 commits de `PLAN_SPEC-105_revision_conformidad.md` (C11: `a17b5fd` a
+`9b418ce`, `drop_params` por llamada y docs de SPEC-105); se revisaron solo en
+lo que toca a SPEC-115 (`_raw_completion` definitivo, sin conflicto).
+
+Verificado:
+
+- Nucleo (`shared/llm/rate_limit.py`, `call.py`, `failures.py`,
+  `attribution.py`, `errors.py`, `config.py`): FR-001 (clase `infraestructura`
+  sin clave nueva, `es_limite_tasa` y `aborto_inmediato` con default y
+  propagados por la atribucion), FR-002 (tres fuentes en orden defensivo,
+  prioridad ms antes que s, fecha HTTP acotada a >= 0, invalidos ignorados, sin
+  `x-ratelimit-reset-*`, jitter positivo fuera del tope, backoff truncado al
+  resto, cabecera mayor que el resto falla sin esperar), FR-003 (orden (ii),
+  (iii), (i); `body` y `body["error"]`; aborto inmediato fijado en el punto de
+  llamada), FR-004 (presupuestos independientes de `infra_retries`; `0` = nunca
+  esperar; validacion en `configure` y `BaseConfigValidator`), FR-005 (logger
+  `shared.llm.rate_limit`, handler solo en ese logger, `model` desde
+  `checked_response`), FR-006 (tramos de 5 s, `check_abort` antes de contar y de
+  cada tramo, `try/finally` para el tramo parcial), FR-007 (cooldown por rol bajo
+  el lock, `waited_until` sin re-sondeo, jitter propio, omitido en corte, limpio
+  con `reset`), FR-008 (mismo `fn`), FR-009 (`rate_limit_waits` en `snapshot`,
+  ceros por rol), FR-010 (`EXIT_RATE_LIMIT`, `is_rate_limit_abort` por motivo,
+  `infraestructura` y `total`; `exit_code_for` unica regla), FR-011 (sonda sin
+  aborto, corte ni cooldown, esperas contadas, mensaje sin la variable de
+  credencial, 75 solo con `es_limite_tasa`), FR-013 (corte solo tras una espera,
+  limpia el cooldown, consultado en cada 429 y al terminar cada tramo, levantado
+  por cualquier respuesta, linea `INFO` sin ` espera `).
+- Entry points: `configure_failure_tracker` una sola vez y antes de la sonda en
+  GEPA (DSPy ya lo hacia), `enable_rate_limit_console` en los tres `main()`,
+  salida `exit_code_for` ante `RunAborted` y `LLMConnectionError`
+  (`baseline_only.py` incluido, decision F1 de 4a-fix).
+- Runners y `seed_protocol` (FR-012): validacion por regex antes de la primera
+  prueba, pausa solo entre pruebas, 75 detiene aun con `CONTINUE_ON_FAIL=1`,
+  resumen con causa y pruebas sin ejecutar, salida 75; `run_seeds` corta, `main`
+  salta los `--config` restantes y devuelve 75, `BATCH_COOLDOWN` solo con
+  `--jobs 1` (entre seeds y entre `--config`).
+- Arquitectura: el 429 pasa solo por `_raw_completion`; `rate_limit.py` sin
+  `dspy` ni imports de `shared.llm`; `shared/` no importa los subproyectos;
+  superficie `litellm.response_headers` en `SURFACES` y `MUTATIONS`; ASCII y
+  sin emoticones en el codigo y los tests nuevos.
+- Tests: SC-001 a SC-012 corridos sin red (`tests/test_rate_limit_wait.py`,
+  `test_rate_limit_exit.py`, `test_batch_runners.py` con python simulado,
+  `test_seed_protocol.py`, `test_failures.py`, `test_role_probe.py`,
+  `test_sc005_logs_vs_run_json.py`, `test_sc006_no_failure_regression.py`,
+  `test_lib_contracts.py`, `test_shared_validation.py`, `test_attribution.py`,
+  `test_litellm_failure_mapping.py`, `test_single_call_point.py`,
+  `test_shared_llm.py`): 1368 passed, 0 skipped (los runners corrieron con bash),
+  sin `xfail` de SPEC-115 pendientes, 26 s (reloj simulado, nadie duerme).
+
+Hallazgos (ninguno ALTA ni MEDIA; ninguno toca el punto de llamada):
+
+| ID | Sev. | Archivo | FR | Hallazgo | Propuesta |
+|---|---|---|---|---|---|
+| R1 | BAJA | `shared/llm/call.py::_cooldown_wait`; spec FR-002, FR-007 y matriz | FR-002, FR-007 | Las esperas de cooldown (`fuente=cooldown`) no descuentan del tope por llamada (`budget.consumed`): con `num_threads > 1` una llamada puede sumar esperas de cooldown mas sus propios 120 s. La letra de FR-002 cuenta solo cabecera y backoff, pero la User Story dice "nunca mas que un tope por llamada" y la matriz "a lo sumo `rate_limit_max_wait` acumulado por llamada". Con 429 persistente lo acota el corte (FR-013 limpia el cooldown); sin corte la cuota se esta recuperando. [NEEDS CLARIFICATION: el tope por llamada excluye las esperas de cooldown?] | Recomendado: enmienda de redaccion de la spec (FR-002 y matriz: "las esperas de cooldown de FR-007 no descuentan del tope; las acota FR-013"), sin cambio de codigo. Alternativa: descontarlas de `budget.consumed` (`5-fix`, Opus: toca el punto de llamada) |
+| R2 | BAJA | `tests/test_rate_limit_wait.py` (docstring L9-L12, `red()` L61-L63) | - | Residuo del RED de 1a: el helper `red()` ya no se usa y el docstring del modulo sigue describiendo marcas `xfail` por subfase que no existen | `5-fix-1` (Sonnet): quitar `red()` y actualizar el docstring; sin test RED (no cambia conducta) |
+| R3 | BAJA | `shared/llm/call.py` (`call_with_infra_retry` ~75 lineas, `_handle_rate_limit` ~57), `tests/test_rate_limit_wait.py` (1292 lineas) | - | Por encima de las guias de estilo (funciones < 50 lineas, archivos < 800). Sin defecto funcional | Deuda en el Cierre (no corregir ahora: extraer del punto de llamada exige Opus y no cambia conducta) |
+
+Parada obligatoria (Seguimiento): el usuario aprueba que hallazgos se corrigen
+antes de 6.
+
 ## Decisiones de diseno
 
 D1. Modulo nuevo `shared/llm/rate_limit.py` (sin `dspy` y sin importar nada de
@@ -1207,6 +1271,9 @@ existentes ajustados: ninguno. Sin bloqueos.
   severidad, archivo y FR. No corrige: cada hallazgo aprobado va a `5-fix-N`
   (Sonnet 5.5, test RED previo; Opus si toca el punto de llamada).
 - Archivos: solo este plan.
+- Nota: hallazgos R1 a R3 en "Hallazgos de la revision" (tres BAJA, ninguno
+  ALTA ni MEDIA). Sin cambios de codigo, tests ni spec; el Coverage mapping de
+  la spec no cambia (la revision no agrega derivados). Sin desvios.
 
 ### 6 Verificacion — sesion interactiva, opcional
 
