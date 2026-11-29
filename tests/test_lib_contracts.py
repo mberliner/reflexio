@@ -204,6 +204,7 @@ SURFACES: dict[str, str] = {
     "dspy.adapter.fallback": "`ChatAdapter` cae a `JSONAdapter` solo ante `AdapterParseError`",
     "dspy.context": "`dspy.context(lm=..., adapter=...)` / `dspy.configure` fijan el adapter",
     "dspy.Evaluate": "`Evaluate(devset, metric, ...)(program, metric=)` -> `.score` y `.results`",
+    "dspy.program": "`Signature`, `InputField`, `OutputField`, `Module`, `Predict`, `Example`",
     "dspy.Module.named_predictors": "`named_predictors()` y `signature.instructions`",
     "dspy.LabeledFewShot": "`LabeledFewShot(k).compile(student, trainset=)`",
     "gepa.optimize": "`gepa.optimize(custom_candidate_proposer, callbacks, ...)`",
@@ -218,6 +219,104 @@ SURFACES: dict[str, str] = {
     "litellm.capabilities": "`supports_*` y `get_supported_openai_params` (pistas del engine)",
     "litellm.drop_params": "global `litellm.drop_params` (`get_lm_function`)",
 }
+
+# D6: cada nombre publico de `LIBS` que usa produccion MUST mapear a una clave de `SURFACES`.
+USED_NAME_TO_SURFACE: dict[str, str] = {
+    "dspy.LM": "dspy.LM(engine)",
+    "dspy.LMError": "dspy.exceptions",
+    "dspy.LMError.default_code": "dspy.exceptions",
+    "dspy.utils.exceptions.AdapterParseError": "dspy.exceptions",
+    "dspy.lm15.Config": "dspy.lm15.Config",
+    "dspy.lm15.UnsupportedFeatureError": "dspy.lm15.types",
+    "dspy.lm15.Message": "dspy.lm15.types",
+    "dspy.lm15.Request": "dspy.lm15.types",
+    "dspy.lm15.Response": "dspy.lm15.types",
+    "dspy.lm15.TextPart": "dspy.lm15.types",
+    "dspy.lm15.Usage": "dspy.lm15.types",
+    "dspy.GEPA": "dspy.GEPA.params",
+    "dspy.ChainOfThought": "dspy.ChainOfThought",
+    "dspy.ChatAdapter": "dspy.ChatAdapter",
+    "dspy.configure": "dspy.context",
+    "dspy.context": "dspy.context",
+    "dspy.evaluate.Evaluate": "dspy.Evaluate",
+    "dspy.teleprompt.LabeledFewShot": "dspy.LabeledFewShot",
+    "dspy.Example": "dspy.program",
+    "dspy.Module": "dspy.program",
+    "dspy.Predict": "dspy.program",
+    "dspy.Prediction": "dspy.program",
+    "dspy.Signature": "dspy.program",
+    "dspy.InputField": "dspy.program",
+    "dspy.OutputField": "dspy.program",
+    "gepa.EvaluationBatch": "gepa.EvaluationBatch",
+    "gepa.optimize": "gepa.optimize",
+    "litellm.completion": "litellm.completion",
+    "litellm.drop_params": "litellm.drop_params",
+    "litellm.get_supported_openai_params": "litellm.capabilities",
+    "litellm.supports_function_calling": "litellm.capabilities",
+    "litellm.supports_reasoning": "litellm.capabilities",
+    "litellm.supports_response_schema": "litellm.capabilities",
+}
+
+
+def _production_sources() -> dict[str, str]:
+    return {str(f.relative_to(REPO)): f.read_text(encoding="utf-8") for f in _production_files()}
+
+
+def _used_lib_names(tree: ast.AST) -> set[str]:
+    """Nombres publicos de `LIBS` usados: imports y accesos `modulo.atributo` (cadena maxima)."""
+    names: set[str] = set()
+    aliases: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] in LIBS:
+                    aliases[alias.asname or alias.name.split(".")[0]] = alias.name.split(".")[0]
+                    if "." in alias.name:
+                        names.add(alias.name)
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            if node.module.split(".")[0] in LIBS:
+                names.update(f"{node.module}.{a.name}" for a in node.names)
+    inner = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and id(node) not in inner:
+            parts: list[str] = []
+            base: ast.expr = node
+            while isinstance(base, ast.Attribute):
+                parts.append(base.attr)
+                base = base.value
+            if isinstance(base, ast.Name) and base.id in aliases:
+                names.add(".".join([aliases[base.id], *reversed(parts)]))
+    return names
+
+
+def _unmapped_names(sources: dict[str, str]) -> dict[str, list[str]]:
+    """Nombre usado sin superficie -> archivos que lo usan."""
+    unmapped: dict[str, list[str]] = {}
+    for path, source in sources.items():
+        for name in sorted(_used_lib_names(ast.parse(source))):
+            if USED_NAME_TO_SURFACE.get(name) not in SURFACES:
+                unmapped.setdefault(name, []).append(path)
+    return unmapped
+
+
+class TestSurfaceInventoryIsComplete:
+    def test_every_used_name_maps_to_a_surface(self) -> None:
+        assert _unmapped_names(_production_sources()) == {}
+
+    def test_mapping_points_only_to_existing_surfaces(self) -> None:
+        assert set(USED_NAME_TO_SURFACE.values()) <= set(SURFACES)
+
+    def test_mapping_has_no_stale_names(self) -> None:
+        used = {n for s in _production_sources().values() for n in _used_lib_names(ast.parse(s))}
+        assert set(USED_NAME_TO_SURFACE) <= used
+
+    def test_detector_flags_new_unmapped_import(self) -> None:
+        source = "import dspy\nfrom litellm import brand_new_helper\ndspy.BrandNew()\n"
+        assert set(_unmapped_names({"shared/x.py": source})) == {
+            "litellm.brand_new_helper",
+            "dspy.BrandNew",
+        }
+
 
 MODEL = "openai/gpt-4o-mini"
 
@@ -325,6 +424,23 @@ class TestDspyContracts:
         predictors = list(program.named_predictors())
         assert [name for name, _ in predictors] == ["predict"]
         assert predictors[0][1].signature.instructions == "Responder."
+
+    def test_program_building_blocks(self) -> None:
+        # `dynamic_factory` (Signature con campos), `metrics`, `optimizer`, `run_inference`.
+        sig = type(
+            "Task",
+            (dspy.Signature,),
+            {
+                "question": dspy.InputField(desc="q"),
+                "answer": dspy.OutputField(desc="a"),
+            },
+        )
+        assert list(sig.input_fields) == ["question"]
+        assert list(sig.output_fields) == ["answer"]
+        assert isinstance(dspy.Predict(sig), dspy.Module)
+        example = dspy.Example(question="q", answer="a").with_inputs("question")
+        assert example.inputs().toDict() == {"question": "q"}
+        assert dspy.Prediction(answer="a").answer == "a"
 
     def test_labeled_few_shot(self) -> None:
         data = [_qa(f"q{i}", f"a{i}") for i in range(3)]
@@ -699,6 +815,15 @@ def _capability_signature_changed(mp: pytest.MonkeyPatch) -> None:
     mp.setattr(litellm, "supports_response_schema", lambda model_name: True)
 
 
+def _example_without_with_inputs(mp: pytest.MonkeyPatch) -> None:
+    mp.delattr(dspy.Example, "with_inputs")
+
+
+def _production_gains_unmapped_import(mp: pytest.MonkeyPatch) -> None:
+    sources = {**_production_sources(), "shared/nuevo.py": "from litellm import brand_new\n"}
+    mp.setitem(globals(), "_production_sources", lambda: sources)
+
+
 def _drop_params_removed(mp: pytest.MonkeyPatch) -> None:
     mp.delattr(litellm, "drop_params")
 
@@ -963,6 +1088,19 @@ MUTATIONS: tuple[Mutation, ...] = (
         TypeError,
     ),
     Mutation(
+        "dspy.program",
+        "dspy.Example pierde with_inputs",
+        _example_without_with_inputs,
+        _own(TestDspyContracts, "test_program_building_blocks"),
+        AttributeError,
+    ),
+    Mutation(
+        "inventory",
+        "produccion importa un nombre de litellm sin superficie",
+        _production_gains_unmapped_import,
+        _own(TestSurfaceInventoryIsComplete, "test_every_used_name_maps_to_a_surface"),
+    ),
+    Mutation(
         "litellm.drop_params",
         "LiteLLM quita el global drop_params",
         _drop_params_removed,
@@ -974,7 +1112,8 @@ MUTATIONS: tuple[Mutation, ...] = (
 
 class TestContractsDetectIncompatibleChanges:
     def test_every_surface_has_a_mutation(self) -> None:
-        assert {m.surface for m in MUTATIONS} == set(SURFACES)
+        # "inventory" muta la regla de completitud (D6), no una superficie.
+        assert {m.surface for m in MUTATIONS} == set(SURFACES) | {"inventory"}
 
     @pytest.mark.parametrize("mutation", MUTATIONS, ids=lambda m: f"{m.surface}: {m.change}")
     def test_contract_turns_red(
