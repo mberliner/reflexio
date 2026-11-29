@@ -26,11 +26,15 @@ class BaselineOutcome:
     """
     Resultado de ejecutar el baseline sobre un caso. `clase` None = la llamada
     respondio sin falla de capa 1 (un `formato` de capa 2 tampoco interviene).
+    `es_limite_tasa` y `aborto_inmediato` son los de la falla del baseline (SPEC-115
+    D2, C16).
     """
 
     clase: FailureClass | None = None
     causa: str | None = None
     finish_reason: str | None = None
+    es_limite_tasa: bool = False
+    aborto_inmediato: bool = False
 
 
 def attribute_failure(failure: LLMFailure, outcome: BaselineOutcome) -> LLMFailure:
@@ -39,26 +43,27 @@ def attribute_failure(failure: LLMFailure, outcome: BaselineOutcome) -> LLMFailu
 
     El baseline sin falla deja `candidato`; con la misma clase, `externa`; con otra
     clase, la falla del caso pasa a ser la del baseline (`clase` y `causa` del
-    outcome; `externa` si es `entrada`/`presupuesto`, sin atribucion si no). En todos
-    los casos `finish_reason` es el de la llamada del candidato y
-    `baseline_finish_reason` el del baseline. Las demas clases y roles no se atribuyen.
+    outcome; `externa` si es `entrada`/`presupuesto`, sin atribucion si no). Al
+    sustituirse toma tambien `es_limite_tasa` y `aborto_inmediato` del baseline
+    (SPEC-115 D2, C16): un 429 del baseline sigue contando como limite de tasa y un
+    `insufficient_quota` sigue abortando en `record`. En todos los casos
+    `finish_reason` es el de la llamada del candidato y `baseline_finish_reason` el
+    del baseline. Las demas clases y roles no se atribuyen.
     """
     if failure.rol != "task" or failure.clase not in _ATTRIBUTABLE:
         return failure
-    if outcome.clase is None:
-        atribucion, clase, causa = "candidato", failure.clase, failure.causa
-    elif outcome.clase == failure.clase:
-        atribucion, clase, causa = "externa", failure.clase, failure.causa
-    else:
-        clase = outcome.clase
-        causa = outcome.causa or failure.causa
-        atribucion = "externa" if clase in _ATTRIBUTABLE else None
+    if outcome.clase is None or outcome.clase == failure.clase:
+        atribucion = "candidato" if outcome.clase is None else "externa"
+        return replace(failure, atribucion=atribucion, baseline_finish_reason=outcome.finish_reason)
+    clase = outcome.clase
     return replace(
         failure,
         clase=clase,
-        causa=causa,
-        atribucion=atribucion,
+        causa=outcome.causa or failure.causa,
+        atribucion="externa" if clase in _ATTRIBUTABLE else None,
         baseline_finish_reason=outcome.finish_reason,
+        es_limite_tasa=outcome.es_limite_tasa,
+        aborto_inmediato=outcome.aborto_inmediato,
     )
 
 
@@ -98,7 +103,13 @@ class BaselineProbe:
                 result = returned if isinstance(returned, BaselineOutcome) else BaselineOutcome()
             except LLMCallFailure as exc:
                 failure = exc.failure
-                result = BaselineOutcome(failure.clase, failure.causa, failure.finish_reason)
+                result = BaselineOutcome(
+                    failure.clase,
+                    failure.causa,
+                    failure.finish_reason,
+                    es_limite_tasa=failure.es_limite_tasa,
+                    aborto_inmediato=failure.aborto_inmediato,
+                )
             if result.clase != FailureClass.infraestructura:
                 with self._guard:
                     self._cache[case_id] = result

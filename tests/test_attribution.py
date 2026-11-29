@@ -320,3 +320,86 @@ def test_attribution_logs_both_finish_reasons_once(caplog):
     assert "finish_reason=length" in message
     assert "baseline_finish_reason=stop" in message
     assert "clave=presupuesto_candidato" in message
+
+
+# ---- SPEC-115 1d: la atribucion conserva el limite de tasa del baseline (FR-001, D2, C16) ----
+
+
+def _rate_limit_payload(case_id):
+    from tests.litellm_failure_payloads import RATE_LIMIT_CASES
+
+    return next(c for c in RATE_LIMIT_CASES if c.id == case_id)
+
+
+def _baseline_call(payload_id):
+    """Baseline real (llamada comun sobre el payload 429); el reloj simulado no duerme."""
+    from tests.litellm_failure_payloads import PROVIDER_KWARGS
+
+    case = _rate_limit_payload(payload_id)
+
+    def call_baseline(_case):
+        with intercept_httpx(case):
+            return checked_completion(dict(PROVIDER_KWARGS[case.provider]), MESSAGES, "task")
+
+    return call_baseline
+
+
+class TestAttributionKeepsRateLimit:
+    def test_substituted_failure_takes_es_limite_tasa_from_the_baseline(self):
+        out = attribute_failure(
+            _task_failure(FailureClass.presupuesto, "length"),
+            BaselineOutcome(FailureClass.infraestructura, "RateLimitError", None, True),
+        )
+        assert out.clase == FailureClass.infraestructura
+        assert out.es_limite_tasa is True
+        assert out.aborto_inmediato is False
+
+    def test_substituted_failure_takes_aborto_inmediato_from_the_baseline(self):
+        out = attribute_failure(
+            _task_failure(FailureClass.entrada, "content_filter"),
+            BaselineOutcome(
+                FailureClass.infraestructura,
+                "RateLimitError",
+                None,
+                es_limite_tasa=True,
+                aborto_inmediato=True,
+            ),
+        )
+        assert out.es_limite_tasa is True
+        assert out.aborto_inmediato is True
+
+    @pytest.mark.parametrize("clase", [FailureClass.entrada, FailureClass.presupuesto])
+    def test_kept_failure_does_not_take_the_rate_limit(self, clase):
+        out = attribute_failure(
+            _task_failure(clase, "length"),
+            BaselineOutcome(clase, "length", "length", es_limite_tasa=True),
+        )
+        assert out.es_limite_tasa is False
+        assert out.aborto_inmediato is False
+
+    def test_rate_limited_baseline_keeps_es_limite_tasa_in_the_substituted_failure(self):
+        tracker = get_failure_tracker()
+        probe = BaselineProbe(_baseline_call("azure_429_tpm"))
+        out = probe.attribute(
+            _task_failure(FailureClass.presupuesto, "length"), "c1", "caso", is_baseline=False
+        )
+        assert out.clase == FailureClass.infraestructura
+        assert out.es_limite_tasa is True
+        tracker.record(out)
+        assert tracker.snapshot()["counts"]["infraestructura"]["task"] == 1
+        assert tracker.is_rate_limit_abort() is False  # sin aborto fijado
+
+    def test_insufficient_quota_baseline_leaves_aborto_inmediato(self, caplog):
+        tracker = get_failure_tracker()
+        probe = BaselineProbe(_baseline_call("openai_429_insufficient_quota"))
+        out = probe.attribute(
+            _task_failure(FailureClass.presupuesto, "length"), "c1", "caso", is_baseline=False
+        )
+        assert out.aborto_inmediato is True
+        assert out.es_limite_tasa is True
+        with caplog.at_level(logging.ERROR):
+            tracker.record(out)
+        assert tracker.aborted is True
+        assert tracker.is_rate_limit_abort() is True
+        with pytest.raises(RunAborted):
+            tracker.check_abort()

@@ -18,6 +18,7 @@ import io
 import logging
 import re
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack
@@ -513,6 +514,7 @@ class TestWaitInChunks:
         self, make_clock: Callable[..., FakeClock]
     ) -> None:
         for uniform, upper in ((_low, 2.0), (_high, 2.25)):
+            get_failure_tracker().reset()  # sin el cooldown de la vuelta anterior (FR-007)
             clock = make_clock(uniform=uniform)
             call(Script(rl_error(headers={"retry-after": "2"}), "ok"), rate_limit_retries=6)
             assert clock.total == pytest.approx(upper)
@@ -1043,7 +1045,6 @@ class TestCutInterruptsWaitingThreads:
 
 
 class TestSc007Cooldown:
-    @red("1d")
     def test_other_calls_of_the_role_wait_for_the_cooldown_and_other_roles_do_not(
         self, make_clock: Callable[..., FakeClock], tracker: Any, caplog: Any
     ) -> None:
@@ -1083,8 +1084,72 @@ class TestSc007Cooldown:
         tracker.extend_cooldown("task", clock.monotonic() + 10.0)
         fn = Script(rl_error(headers={"retry-after": "1"}), "ok")
         assert call(fn, rate_limit_retries=1, rate_limit_max_wait=MAX_WAIT) == "ok"
+        assert clock.total >= 11.0  # B2 (b): la espera previa de cooldown ocurrio
 
-    @red("1d")
+    def test_threads_of_the_role_wait_for_the_cooldown_in_a_pool(
+        self, make_clock: Callable[..., FakeClock], tracker: Any, caplog: Any
+    ) -> None:
+        # SC-007 con hilos reales sobre el reloj simulado compartido (thread-safe, D20).
+        from concurrent.futures import ThreadPoolExecutor
+
+        caplog.set_level(logging.INFO, logger=LOGGER)
+        holder: dict[str, Any] = {}
+        # Los tres hilos leen el resto del cooldown antes de que alguno duerma: el
+        # jitter se sortea entre esa lectura y la espera (con el reloj compartido,
+        # sin esto el primero en dormir adelanta el tiempo de los demas).
+        barrier = threading.Barrier(3, timeout=5)
+
+        def jitter(a: float, _b: float) -> float:
+            if threading.current_thread() is not threading.main_thread():
+                barrier.wait()
+            return a
+
+        def launch_others(_s: float) -> None:
+            scripts = [Script("ok", clock=holder["clock"]) for _ in range(3)]
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                results = list(pool.map(lambda fn: call(fn, "task"), scripts))
+            holder["results"] = results
+            holder["times"] = [fn.times[0] for fn in scripts]
+
+        clock = make_clock(uniform=jitter, on_sleep=launch_others)
+        holder["clock"] = clock
+        t0 = clock.monotonic()
+        fn = Script(rl_error(headers={"retry-after": "10"}), "ok")
+        assert call(fn, "task", rate_limit_retries=6, rate_limit_max_wait=MAX_WAIT) == "ok"
+        assert holder["results"] == ["ok", "ok", "ok"]
+        assert all(t >= t0 + 10.0 for t in holder["times"])
+        assert fn.calls == 2
+        cooldown = [m for m in wait_lines(caplog) if "fuente=cooldown" in m]
+        assert len(cooldown) == 3  # una por hilo que difirio su llamada
+        assert rate_waits(tracker)["waits"] == len(wait_lines(caplog)) == 4
+
+    def test_cooldown_is_skipped_with_the_role_in_cut(self, clock: FakeClock, tracker: Any) -> None:
+        # D19: la espera previa se omite con el rol en corte (el corte limpia el cooldown).
+        tracker.extend_cooldown("task", clock.monotonic() + 30.0)
+        tracker.activate_rate_limit_cut("task")
+        tracker.extend_cooldown("task", clock.monotonic() + 30.0)
+        assert tracker.cooldown_until("task") == float("-inf")
+        assert call(Script("ok")) == "ok"
+        assert clock.sleeps == []
+
+    def test_a_thread_waits_again_only_if_the_cooldown_was_extended(
+        self, make_clock: Callable[..., FakeClock], tracker: Any, caplog: Any
+    ) -> None:
+        # FR-007: re-espera solo si otro hilo extendio el cooldown mas alla de lo esperado.
+        caplog.set_level(logging.INFO, logger=LOGGER)
+        holder: dict[str, Any] = {}
+        clock = make_clock(
+            uniform=_low,
+            on_sleep=lambda _s: tracker.extend_cooldown("task", holder["t0"] + 20.0),
+        )
+        holder["t0"] = clock.monotonic()
+        tracker.extend_cooldown("task", holder["t0"] + 10.0)
+        fn = Script("ok", clock=clock)
+        assert call(fn) == "ok"
+        assert fn.times[0] >= holder["t0"] + 20.0
+        cooldown = [m for m in wait_lines(caplog) if "fuente=cooldown" in m]
+        assert len(cooldown) == 2
+
     def test_each_waking_thread_adds_its_own_jitter(
         self, make_clock: Callable[..., FakeClock], tracker: Any
     ) -> None:
@@ -1106,7 +1171,6 @@ class TestSc007Cooldown:
         assert all(10.0 <= w <= 10.25 + 1e-9 for w in waits)
         assert len(set(waits)) == 3
 
-    @red("1d")
     def test_time_sleep_noop_yields_a_single_cooldown_line(
         self, monkeypatch: pytest.MonkeyPatch, tracker: Any, caplog: Any
     ) -> None:
