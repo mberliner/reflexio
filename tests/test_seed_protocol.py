@@ -6,7 +6,11 @@ en escala 0-100 (scale=1.0) y verifica el primario y los flags resultantes.
 """
 
 import json
+import sys
 
+import pytest
+
+from shared.llm.failures import EXIT_RATE_LIMIT
 from shared.utils import seed_protocol as sp
 
 
@@ -394,3 +398,207 @@ class TestReportParams:
         con = capsys.readouterr().out
         assert sin == con
         assert "effort/thinking" not in con
+
+
+# --- SPEC-115 FR-012 / SC-010: limite del proveedor en run_seeds y main --------
+
+
+class _Info:
+    """ConfigInfo minimo: solo lo que ``run_seeds`` y ``main`` leen."""
+
+    def __init__(self, name="cfg"):
+        self.module = "fake.module"
+        self.path = f"{name}.yaml"
+        self.case_names = {name}
+        self.summary_csv = None
+        self.results_dir = None
+        self.dataset_path = None
+        self._name = name
+
+    def label(self):
+        return self._name
+
+
+class _Runner:
+    """``subprocess.run`` falso: devuelve codigos de salida en orden."""
+
+    def __init__(self, codes):
+        self.codes = list(codes)
+        self.calls = 0
+
+    def __call__(self, cmd, env=None):
+        code = self.codes[self.calls] if self.calls < len(self.codes) else 0
+        self.calls += 1
+        return type("R", (), {"returncode": code})()
+
+
+class _Popen:
+    """``subprocess.Popen`` falso: ``wait`` devuelve el codigo asignado."""
+
+    def __init__(self, codes):
+        self.codes = list(codes)
+        self.launched = 0
+        self.waited = 0
+
+    def __call__(self, cmd, env=None):
+        owner = self
+        code = self.codes[self.launched] if self.launched < len(self.codes) else 0
+        self.launched += 1
+
+        class _P:
+            def wait(self):
+                owner.waited += 1
+                return code
+
+        return _P()
+
+
+def _ok():
+    return sp.SeedRunResult(failures=0, rate_limited=False, not_run=0)
+
+
+class TestRunSeedsLimiteProveedor:
+    def test_resultado_sin_fallas(self):
+        runner = _Runner([0, 0, 0])
+        res = sp.run_seeds(_Info(), 3, 1, runner=runner, sleep=lambda s: None)
+        assert (res.failures, res.rate_limited, res.not_run) == (0, False, 0)
+        assert runner.calls == 3
+
+    def test_jobs1_corta_ante_75_con_restantes(self, capsys):
+        runner = _Runner([0, EXIT_RATE_LIMIT, 0, 0, 0])
+        res = sp.run_seeds(_Info(), 5, 1, runner=runner, sleep=lambda s: None)
+        assert runner.calls == 2
+        assert res.rate_limited is True
+        assert res.not_run == 3
+        assert "limite del proveedor" in capsys.readouterr().out
+
+    def test_jobs1_75_en_la_ultima_no_deja_restantes(self):
+        runner = _Runner([0, 0, EXIT_RATE_LIMIT])
+        res = sp.run_seeds(_Info(), 3, 1, runner=runner, sleep=lambda s: None)
+        assert res.rate_limited is True
+        assert res.not_run == 0
+
+    def test_otra_falla_no_corta(self):
+        runner = _Runner([1, 0, 1])
+        res = sp.run_seeds(_Info(), 3, 1, runner=runner, sleep=lambda s: None)
+        assert runner.calls == 3
+        assert (res.failures, res.rate_limited, res.not_run) == (2, False, 0)
+
+    def test_cooldown_k_menos_1_pausas(self):
+        slept = []
+        sp.run_seeds(_Info(), 4, 1, cooldown=7, runner=_Runner([0] * 4), sleep=slept.append)
+        assert slept == [7, 7, 7]
+
+    def test_cooldown_cero_no_pausa(self):
+        slept = []
+        sp.run_seeds(_Info(), 3, 1, cooldown=0, runner=_Runner([0] * 3), sleep=slept.append)
+        assert slept == []
+
+    def test_sin_pausa_tras_el_corte(self):
+        slept = []
+        runner = _Runner([0, EXIT_RATE_LIMIT, 0, 0])
+        sp.run_seeds(_Info(), 4, 1, cooldown=5, runner=runner, sleep=slept.append)
+        assert slept == [5]  # solo entre la seed 1 y la 2
+
+    def test_jobs2_no_lanza_mas_tras_un_75(self):
+        popen = _Popen([0, EXIT_RATE_LIMIT, 0, 0, 0, 0])
+        res = sp.run_seeds(_Info(), 6, 2, popen=popen, sleep=lambda s: None)
+        assert popen.launched == 2
+        assert popen.waited == 2  # los que ya corrian se esperan
+        assert res.rate_limited is True
+        assert res.not_run == 4
+
+    def test_jobs3_lote_incompleto_con_75(self):
+        popen = _Popen([EXIT_RATE_LIMIT, 0, 0, 0])
+        res = sp.run_seeds(_Info(), 4, 3, popen=popen, sleep=lambda s: None)
+        assert popen.launched == 3
+        assert (res.rate_limited, res.not_run) == (True, 1)
+
+    def test_jobs2_sin_75_corre_todo_y_no_pausa(self):
+        slept = []
+        popen = _Popen([0, 1, 0])
+        res = sp.run_seeds(_Info(), 3, 2, cooldown=9, popen=popen, sleep=slept.append)
+        assert popen.launched == 3
+        assert (res.failures, res.rate_limited, res.not_run) == (1, False, 0)
+        assert slept == []
+
+
+class _MainEnv:
+    """Parchea ``main`` para ejecutarlo sin YAML, CSV ni subprocess."""
+
+    def __init__(self, monkeypatch, argv, results):
+        self.calls = []
+        self.slept = []
+        self.reports = []
+        results = list(results)
+        monkeypatch.setattr(sp, "ConfigInfo", lambda p: _Info(p))
+        monkeypatch.setattr(sp, "read_rows", lambda *a, **k: [])
+        monkeypatch.setattr(sp, "make_param_resolver", lambda *a, **k: None)
+        monkeypatch.setattr(sp, "report", lambda info, *a, **k: self.reports.append(info.label()))
+
+        def fake_run_seeds(info, seeds, jobs, **kw):
+            self.calls.append((info.label(), kw.get("cooldown", 0)))
+            return results.pop(0)
+
+        monkeypatch.setattr(sp, "run_seeds", fake_run_seeds)
+        monkeypatch.setattr(sp.time, "sleep", self.slept.append)
+        flat = ["seed_protocol"]
+        for a in argv:
+            flat += ["--config", a] if a.endswith(".yaml") else [a]
+        monkeypatch.setattr(sys, "argv", flat)
+
+
+class TestMainLimiteProveedor:
+    def test_main_devuelve_75_y_salta_configs_restantes(self, monkeypatch, capsys):
+        env = _MainEnv(
+            monkeypatch,
+            ["a.yaml", "b.yaml", "c.yaml", "-n", "3"],
+            [_ok(), sp.SeedRunResult(0, True, 2)],
+        )
+        rc = sp.main()
+        out = capsys.readouterr()
+        assert rc == EXIT_RATE_LIMIT
+        assert [c[0] for c in env.calls] == ["a.yaml", "b.yaml"]  # c no corre
+        assert "b.yaml" in env.reports  # informa el caso con lo que haya
+        text = out.err + out.out
+        assert "[SKIP]" in text
+        assert "limite del proveedor" in text
+        assert "c.yaml" in text
+
+    def test_main_sin_75_devuelve_0(self, monkeypatch):
+        _MainEnv(monkeypatch, ["a.yaml", "b.yaml"], [_ok(), _ok()])
+        assert sp.main() == 0
+
+    def test_cooldown_entre_configs_con_jobs1(self, monkeypatch):
+        monkeypatch.setenv("BATCH_COOLDOWN", "4")
+        env = _MainEnv(monkeypatch, ["a.yaml", "b.yaml", "c.yaml"], [_ok()] * 3)
+        sp.main()
+        assert env.slept == [4, 4]  # entre configs, no antes del primero
+        assert all(c[1] == 4 for c in env.calls)  # y se pasa a run_seeds
+
+    def test_sin_pausa_entre_configs_tras_corte(self, monkeypatch):
+        monkeypatch.setenv("BATCH_COOLDOWN", "4")
+        env = _MainEnv(
+            monkeypatch,
+            ["a.yaml", "b.yaml", "c.yaml"],
+            [_ok(), sp.SeedRunResult(0, True, 0)],
+        )
+        assert sp.main() == EXIT_RATE_LIMIT
+        assert env.slept == [4]
+
+    @pytest.mark.parametrize("valor", ["abc", "-1", "1.5"])
+    def test_cooldown_invalido_error_antes_de_la_primera_seed(self, monkeypatch, valor):
+        monkeypatch.setenv("BATCH_COOLDOWN", valor)
+        env = _MainEnv(monkeypatch, ["a.yaml"], [_ok()])
+        with pytest.raises(SystemExit) as exc:
+            sp.main()
+        assert exc.value.code == 2
+        assert env.calls == []
+
+    def test_cooldown_con_jobs_mayor_a_1_avisa_una_vez_y_no_pausa(self, monkeypatch, capsys):
+        monkeypatch.setenv("BATCH_COOLDOWN", "4")
+        env = _MainEnv(monkeypatch, ["a.yaml", "b.yaml", "-j", "2"], [_ok(), _ok()])
+        sp.main()
+        assert capsys.readouterr().err.count("BATCH_COOLDOWN") == 1
+        assert env.slept == []
+        assert all(c[1] == 0 for c in env.calls)

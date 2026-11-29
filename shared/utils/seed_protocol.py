@@ -30,9 +30,11 @@ El framework (DSPy vs GEPA) y el CSV de metricas se infieren de la ruta del conf
 
 import argparse
 import os
+import re
 import statistics
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -41,6 +43,7 @@ from typing import Any
 import yaml
 
 from shared.llm.config import provider_of
+from shared.llm.failures import EXIT_RATE_LIMIT
 from shared.logging.metadata import load_run_json, resolve_run_dir
 from shared.paths import get_dspy_paths, get_gepa_paths
 
@@ -445,34 +448,92 @@ def verdict(
     return Verdict(primary=primary, flags=flags, reasons=reasons)
 
 
-def run_seeds(info: ConfigInfo, seeds: int, jobs: int) -> int:
-    """Lanza ``seeds`` invocaciones del entry point. Devuelve cuantas fallaron."""
+@dataclass(frozen=True)
+class SeedRunResult:
+    """Resultado de ``run_seeds`` (SPEC-115 FR-012)."""
+
+    failures: int
+    rate_limited: bool
+    not_run: int
+
+
+def run_seeds(
+    info: ConfigInfo,
+    seeds: int,
+    jobs: int,
+    *,
+    cooldown: int = 0,
+    runner: Callable[..., Any] = subprocess.run,
+    popen: Callable[..., Any] = subprocess.Popen,
+    sleep: Callable[[float], None] = time.sleep,
+) -> SeedRunResult:
+    """Lanza ``seeds`` invocaciones del entry point.
+
+    Ante ``returncode == 75`` (limite del proveedor, SPEC-115 FR-012) no lanza
+    mas seeds: con ``jobs > 1`` los procesos ya en curso se esperan, no se matan.
+    ``cooldown`` (segundos) pausa entre seeds solo con ``jobs == 1``.
+    """
     cmd_base = [sys.executable, "-m", info.module, "--config", str(info.path)]
     # Forzar UTF-8 en el subprocess: en Windows el entry point imprime caracteres
     # Unicode (p. ej. '->') y stdout heredado en cp1252 crashea con UnicodeEncodeError.
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     failures = 0
-    procs: list[subprocess.Popen] = []
+    rate_limited = False
+    launched = 0
+    procs: list[Any] = []
 
-    def drain(pool: list[subprocess.Popen]) -> int:
+    def drain(pool: list[Any]) -> tuple[int, bool]:
         fails = 0
+        limited = False
         for p in pool:
-            if p.wait() != 0:
+            code = p.wait()
+            if code == EXIT_RATE_LIMIT:
+                limited = True
+            if code != 0:
                 fails += 1
-        return fails
+        return fails, limited
 
     for i in range(1, seeds + 1):
+        if jobs <= 1 and i > 1 and cooldown > 0:
+            print(f"  Pausa BATCH_COOLDOWN={cooldown} s", flush=True)
+            sleep(cooldown)
         print(f"  [{info.label()}] seed {i}/{seeds} ...", flush=True)
+        launched = i
         if jobs <= 1:
-            if subprocess.run(cmd_base, env=env).returncode != 0:
+            code = runner(cmd_base, env=env).returncode
+            if code != 0:
                 failures += 1
+            if code == EXIT_RATE_LIMIT:
+                rate_limited = True
+                break
         else:
-            procs.append(subprocess.Popen(cmd_base, env=env))
+            procs.append(popen(cmd_base, env=env))
             if len(procs) >= jobs:
-                failures += drain(procs)
+                fails, limited = drain(procs)
+                failures += fails
                 procs = []
-    failures += drain(procs)
-    return failures
+                if limited:
+                    rate_limited = True
+                    break
+    fails, limited = drain(procs)
+    failures += fails
+    rate_limited = rate_limited or limited
+    not_run = seeds - launched if rate_limited else 0
+    if rate_limited:
+        print(
+            f"  [STOP] limite del proveedor (codigo {EXIT_RATE_LIMIT}): "
+            f"{not_run} seeds sin ejecutar",
+            flush=True,
+        )
+    return SeedRunResult(failures=failures, rate_limited=rate_limited, not_run=not_run)
+
+
+def _read_cooldown(parser: argparse.ArgumentParser) -> int:
+    """Lee ``BATCH_COOLDOWN`` (entero >= 0, default 0); invalido -> error."""
+    raw = os.environ.get("BATCH_COOLDOWN", "0") or "0"
+    if not re.fullmatch(r"[0-9]+", raw):
+        parser.error(f"BATCH_COOLDOWN invalido: '{raw}' (entero >= 0, segundos entre seeds)")
+    return int(raw)
 
 
 def fmt(stats: dict[str, Any], scale: float) -> str:
@@ -644,9 +705,16 @@ def main() -> int:
     if args.seeds < 1:
         parser.error("--seeds debe ser >= 1")
 
-    infos = [ConfigInfo(c) for c in args.configs]
+    cooldown = 0 if args.report_only else _read_cooldown(parser)
+    jobs = max(1, args.jobs)
+    if cooldown > 0 and jobs > 1:
+        print("[WARN] BATCH_COOLDOWN solo aplica con --jobs 1; se ignora.", file=sys.stderr)
+        cooldown = 0
 
-    for info in infos:
+    infos = [ConfigInfo(c) for c in args.configs]
+    ran_any = False
+
+    for idx, info in enumerate(infos):
         before = read_rows(info.summary_csv, info.case_names)
         resolver = make_param_resolver(info.results_dir)
 
@@ -659,10 +727,27 @@ def main() -> int:
                 )
                 report(info, before, before, args.cross_versions, resolver)
                 continue
+            if ran_any and cooldown > 0:
+                print(f"\n  Pausa BATCH_COOLDOWN={cooldown} s entre configs", flush=True)
+                time.sleep(cooldown)
             print(f"\n>>> Corriendo {args.seeds} seeds: {info.label()}")
-            fails = run_seeds(info, args.seeds, max(1, args.jobs))
-            if fails:
-                print(f"  [WARN] {fails}/{args.seeds} corridas fallaron.", file=sys.stderr)
+            result = run_seeds(info, args.seeds, jobs, cooldown=cooldown)
+            ran_any = True
+            if result.failures:
+                print(
+                    f"  [WARN] {result.failures}/{args.seeds} corridas fallaron.",
+                    file=sys.stderr,
+                )
+            if result.rate_limited:
+                after = read_rows(info.summary_csv, info.case_names)
+                report(info, before, after, args.cross_versions, resolver)
+                for rest in infos[idx + 1 :]:
+                    print(
+                        f"\n[SKIP] {rest.label()}: limite del proveedor "
+                        f"(codigo {EXIT_RATE_LIMIT}); no se ejecuta este caso.",
+                        file=sys.stderr,
+                    )
+                return EXIT_RATE_LIMIT
 
         after = read_rows(info.summary_csv, info.case_names)
         report(info, before, after, args.cross_versions, resolver)
