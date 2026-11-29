@@ -179,7 +179,7 @@ D3, D4 y D5 confirmadas por el usuario con el valor recomendado.
 |---|---|---|---|---|---|
 | 0 Revision y plan (interactiva) | Hallazgos, este plan, indice | todos | propuestas | Opus 5.5 | hecho (2026-11-29) |
 | 1 Enmiendas (interactiva) | 1 OK del usuario a D3/D4/D5; medicion de `drop_params` (D4); SPEC-105 iter 6; fila del registro; enlace spec -> plan | R1 a R4, R6 a R8 | D1, D2, D3, D5, D7; D4 (decision) | Opus 5.5 | hecho (e36830a) |
-| 2 Derivados | 2a Docs, docstrings y coverage de SPEC-104 | R9 a R13 | D2 | Sonnet 5.5 | pendiente |
+| 2 Derivados | 2a Docs, docstrings y coverage de SPEC-104 | R9 a R13 | D2 | Sonnet 5.5 | hecho (24c8efc) |
 | | 2b Inventario verificado de superficies | R14 | D6 | Sonnet 5.5 | pendiente |
 | | 2c `drop_params` en el punto de llamada | R5 | D4 | Opus 5.5 | pendiente (condicional a D4) |
 | 3 Revision y cierre (interactiva) | Diff de los commits `spec-105` desde `2149318` (`git log --grep=spec-105`; el rango incluye commits de SPEC-115) contra la spec, coverage final, `[SDD-Check]`, log en `historial/sdd.md` | todos | todas | Opus 5.5 | pendiente |
