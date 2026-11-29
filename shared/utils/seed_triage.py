@@ -21,16 +21,21 @@ import csv as _csv
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from shared.llm.config import effective_reasoning, provider_of
+from shared.llm.errors import LLMConfigError
 from shared.utils.seed_protocol import (
     CEILING_BASELINE_PTS,
     COL_OPT,
     NOISE_EPS_PTS,
     ConfigInfo,
+    ParamKey,
     _models,
     aggregate,
+    make_param_resolver,
     parse_float,
     read_rows,
 )
@@ -61,6 +66,8 @@ class Diagnosis:
     reasons: list[str] = field(default_factory=list)
     blockers: list[str] = field(default_factory=list)  # impiden correr (dataset)
     warnings: list[str] = field(default_factory=list)  # gold, etc. (no bloquean)
+    # rol anthropic/ -> (effort, thinking) objetivo; None = desconocido (SPEC-111)
+    target_params: dict = field(default_factory=dict)
 
     @property
     def selectable(self) -> bool:
@@ -77,11 +84,51 @@ def _matches(row_models: tuple[str, str, str], target: tuple[str, str, str]) -> 
     return all(not t or r == t for r, t in zip(row_models, target, strict=True))
 
 
+def _params_match(
+    row_key: ParamKey, target_key: dict[str, tuple[str | None, str | None] | None]
+) -> bool:
+    """La clave de la fila iguala el objetivo en cada rol con objetivo conocido.
+
+    Un rol objetivo ausente en la clave de la fila (comodin de modelo) no se exige.
+    """
+    row_by_role = {role: (e, t) for role, e, t in row_key}
+    return all(
+        pair is None or role not in row_by_role or row_by_role[role] == pair
+        for role, pair in target_key.items()
+    )
+
+
+def _describe_params(target_key: dict[str, tuple[str | None, str | None] | None]) -> str:
+    """' | rol: effort=e thinking=t' por rol con objetivo ('(desconocido)' si None)."""
+    out = ""
+    for role, pair in target_key.items():
+        out += (
+            f" | {role}: (desconocido)"
+            if pair is None
+            else (f" | {role}: effort={pair[0]} thinking={pair[1]}")
+        )
+    return out
+
+
 def _scale_for(rows: list[dict[str, str]]) -> float:
     """100 si los scores vienen 0-1 (GEPA), 1 si vienen 0-100 (DSPy)."""
     opt = [parse_float(r.get(COL_OPT)) for r in rows]
     opt = [v for v in opt if v is not None]
     return 100.0 if (opt and max(opt) <= 1.0) else 1.0
+
+
+def _env_lookup(framework: str) -> Callable[[str], str]:
+    """Lector de variables: entorno > .env del subproyecto (sin load_dotenv); '' si falta."""
+    from dotenv import dotenv_values
+
+    sub = "gepa_standalone" if framework == "gepa" else "dspy_gepa_poc"
+    env_path = REPO_ROOT / sub / ".env"
+    vals = dotenv_values(env_path) if env_path.exists() else {}
+
+    def lookup(name: str) -> str:
+        return (os.environ.get(name) or vals.get(name) or "").strip()
+
+    return lookup
 
 
 def target_models(framework: str, adapter_type: str = "") -> tuple[str, str, str]:
@@ -93,19 +140,55 @@ def target_models(framework: str, adapter_type: str = "") -> tuple[str, str, str
     Precedencia: variable de entorno gana sobre el .env del subproyecto (igual
     que dotenv con override=False). Componente ausente -> '' (comodin al matchear).
     """
-    from dotenv import dotenv_values
-
-    sub = "gepa_standalone" if framework == "gepa" else "dspy_gepa_poc"
-    env_path = REPO_ROOT / sub / ".env"
-    vals = dotenv_values(env_path) if env_path.exists() else {}
-    task = os.environ.get("LLM_MODEL_TASK") or vals.get("LLM_MODEL_TASK") or ""
-    refl = os.environ.get("LLM_MODEL_REFLECTION") or vals.get("LLM_MODEL_REFLECTION") or ""
-    task, refl = task.strip(), refl.strip()
+    get = _env_lookup(framework)
+    task, refl = get("LLM_MODEL_TASK"), get("LLM_MODEL_REFLECTION")
     judge = ""
     if adapter_type == "rag":
-        judge = (os.environ.get("LLM_MODEL_JUDGE") or vals.get("LLM_MODEL_JUDGE") or "").strip()
-        judge = judge or refl
+        judge = get("LLM_MODEL_JUDGE") or refl
     return (task, refl, judge)
+
+
+@dataclass
+class ParamTarget:
+    """Par (effort, thinking) objetivo por rol anthropic/ (SPEC-111 FR-005)."""
+
+    key: dict[str, tuple[str | None, str | None] | None]  # None = desconocido
+    warnings: list[str]
+
+
+def target_params(framework: str, adapter_type: str = "") -> ParamTarget:
+    """Parametros objetivo de una corrida nueva, por rol con modelo anthropic/.
+
+    Mismos valores crudos y precedencia que ``target_models``. El juez (solo RAG)
+    usa ``LLM_*_JUDGE`` si hay ``LLM_MODEL_JUDGE``; si no, hereda modelo y
+    variables del profesor (SPEC-106 D13). Un valor invalido deja el rol
+    desconocido (comodin) con una advertencia.
+    """
+    get = _env_lookup(framework)
+    roles = [
+        ("task", "TASK", "LLM_MODEL_TASK"),
+        ("reflection", "REFLECTION", "LLM_MODEL_REFLECTION"),
+    ]
+    if adapter_type == "rag":
+        if get("LLM_MODEL_JUDGE"):
+            roles.append(("judge", "JUDGE", "LLM_MODEL_JUDGE"))
+        else:
+            roles.append(("judge", "REFLECTION", "LLM_MODEL_REFLECTION"))
+    key: dict[str, tuple[str | None, str | None] | None] = {}
+    warnings: list[str] = []
+    for role, suffix, model_var in roles:
+        model = get(model_var)
+        if not model or provider_of(model) != "anthropic":
+            continue
+        try:
+            key[role] = effective_reasoning(
+                model, get(f"LLM_EFFORT_{suffix}"), get(f"LLM_THINKING_{suffix}"), role
+            )
+        except LLMConfigError as exc:
+            key[role] = None
+            msg = getattr(exc, "message", None) or str(exc)
+            warnings.append(f"objetivo {role}: {msg}; effort/thinking no se filtra para ese rol")
+    return ParamTarget(key=key, warnings=warnings)
 
 
 def gold_is_unverified(dataset_path: Path | None) -> bool:
@@ -129,6 +212,8 @@ def diagnose(
     target: tuple[str, str, str],
     dataset_exists: bool,
     gold_unverified: bool,
+    target_params: ParamTarget | None = None,
+    row_key: Callable[[dict[str, str]], ParamKey | None] | None = None,
 ) -> Diagnosis:
     """Clasifica un caso (funcion pura). Status y razones segun los criterios.
 
@@ -140,15 +225,33 @@ def diagnose(
     reasons: list[str] = []
     blockers: list[str] = []
     warnings: list[str] = []
+    tp_key = dict(target_params.key) if target_params is not None else {}
 
     if not dataset_exists:
         blockers.append("dataset ausente: la corrida haria [SKIP]")
     if gold_unverified:
         warnings.append("gold_verificado=no (D-001): conclusion no confiable hasta revisar")
 
-    comparable = [r for r in rows if _matches(_models(r), target)]
+    use_params = target_params is not None and row_key is not None
+    comparable: list[dict[str, str]] = []
+    n_other = n_other_params = n_unknown = 0
+    for r in rows:
+        if not _matches(_models(r), target):
+            n_other += 1
+        elif not use_params:
+            comparable.append(r)
+        else:
+            key = row_key(r)
+            if key is None:
+                n_unknown += 1
+                comparable.append(r)
+            elif _params_match(key, target_params.key):
+                comparable.append(r)
+            else:
+                n_other_params += 1
     n_comp = len(comparable)
-    n_other = len(rows) - n_comp
+    if target_params is not None:
+        warnings.extend(target_params.warnings)
 
     if not rows:
         return Diagnosis(
@@ -158,16 +261,25 @@ def diagnose(
             "SIN DATOS",
             0,
             target=target,
+            target_params=tp_key,
             reasons=["nunca corrido (sin filas en el CSV)"],
             blockers=blockers,
             warnings=warnings,
         )
 
     if n_comp == 0:
-        reasons.append(
-            f"sin referencia comparable: {n_other} fila(s) previa(s) usan otro modelo "
-            f"(objetivo {target[0] or '?'}/{target[1] or '?'}/{target[2] or '-'})"
-        )
+        goal = f"{target[0] or '?'}/{target[1] or '?'}/{target[2] or '-'}"
+        if n_other_params:
+            reasons.append(
+                f"sin referencia comparable: {n_other} fila(s) con otro modelo y "
+                f"{n_other_params} con el mismo modelo pero otro effort/thinking "
+                f"(objetivo {goal}{_describe_params(target_params.key)})"
+            )
+        else:
+            reasons.append(
+                f"sin referencia comparable: {n_other} fila(s) previa(s) usan otro modelo "
+                f"(objetivo {goal})"
+            )
         if target[2] and any(not _models(r)[2] for r in rows):
             reasons.append(
                 "hay filas sin Modelo Juez (CSV sin migrar): correr "
@@ -180,6 +292,7 @@ def diagnose(
             "DUDOSO",
             0,
             target=target,
+            target_params=tp_key,
             reasons=reasons,
             blockers=blockers,
             warnings=warnings,
@@ -197,6 +310,13 @@ def diagnose(
     dudoso = False
     if n_other:
         warnings.append(f"{n_other} fila(s) previa(s) de otro modelo se ignoran")
+    if n_other_params:
+        warnings.append(f"{n_other_params} fila(s) previa(s) con otro effort/thinking se ignoran")
+    if n_unknown:
+        warnings.append(
+            f"{n_unknown} fila(s) Claude sin effort/thinking verificable "
+            "se cuentan como comparables"
+        )
     if rob_rng > TRIAGE_VARIANCE_RANGE_PTS:
         reasons.append(
             f"alta varianza: rango Rob {rob_rng:.1f} > {TRIAGE_VARIANCE_RANGE_PTS:.0f} pts"
@@ -218,6 +338,7 @@ def diagnose(
             "RESUELTO",
             n_comp,
             target=target,
+            target_params=tp_key,
             reasons=reasons,
             blockers=blockers,
             warnings=warnings,
@@ -237,6 +358,7 @@ def diagnose(
         status,
         n_comp,
         target=target,
+        target_params=tp_key,
         reasons=reasons,
         blockers=blockers,
         warnings=warnings,
@@ -257,6 +379,7 @@ def collect_diagnoses() -> list[Diagnosis]:
                 continue
             rows = read_rows(info.summary_csv, info.case_names)
             target = target_models(info.framework, info.adapter_type)
+            tparams = target_params(info.framework, info.adapter_type)
             dataset_exists = info.dataset_path is None or info.dataset_path.exists()
             gold_unv = gold_is_unverified(info.dataset_path)
             out.append(
@@ -268,6 +391,8 @@ def collect_diagnoses() -> list[Diagnosis]:
                     target=target,
                     dataset_exists=dataset_exists,
                     gold_unverified=gold_unv,
+                    target_params=tparams,
+                    row_key=make_param_resolver(info.results_dir),
                 )
             )
     return out
@@ -315,15 +440,21 @@ def print_targets(diags: list[Diagnosis]) -> None:
     'sin referencia comparable', es respecto a ESTE par (de .env o env var). Sin
     el par, 'no hay pruebas' no se sabe contra que modelo se afirma.
     """
-    targets: dict[str, tuple[str, str, str]] = {}
+    seen: dict[str, list[tuple[tuple[str, str, str], dict]]] = {}
     for d in diags:
-        targets.setdefault(d.framework, d.target)
+        pair = (d.target, d.target_params)
+        if pair not in seen.setdefault(d.framework, []):
+            seen[d.framework].append(pair)
     print("Modelo objetivo de una corrida nueva (de .env / env var), por engine:")
-    for eng, (task, refl, judge) in sorted(targets.items()):
-        t = task or "(sin definir)"
-        r = refl or "(sin definir)"
-        j = judge or "(no aplica)"
-        print(f"  {eng:<5} Tarea: {t}  |  Profesor: {r}  |  Juez (RAG): {j}")
+    for eng, pairs in sorted(seen.items()):
+        for (task, refl, judge), params in pairs:
+            t = task or "(sin definir)"
+            r = refl or "(sin definir)"
+            j = judge or "(no aplica)"
+            print(
+                f"  {eng:<5} Tarea: {t}  |  Profesor: {r}  |  Juez (RAG): {j}"
+                f"{_describe_params(params)}"
+            )
     print()
 
 

@@ -188,3 +188,215 @@ class TestTargetModelsTerna:
         sub.mkdir()
         (sub / ".env").write_text("LLM_MODEL_TASK=azure/t\nLLM_MODEL_JUDGE=azure/j\n")
         assert st.target_models("gepa", "rag") == ("azure/t", "", "azure/j")
+
+
+# --- SPEC-111 1b: effort/thinking en el objetivo y en el diagnostico -----------
+
+CL_TARGET = ("azure/gpt-4.1-mini", "anthropic/claude-sonnet-5-5", "")
+M_PAIR = ("medium", "adaptive")
+H_PAIR = ("high", "adaptive")
+CL = "anthropic/claude-sonnet-5-5"
+
+
+def _crow(pair, base=88, opt=88, rob=90):
+    row = _row(*CL_TARGET, base, opt, rob)
+    row["k"] = pair
+    return row
+
+
+def _row_key(row):
+    k = row.get("k")
+    if k is None:
+        return None
+    return (("reflection", *k),)
+
+
+def _pdiag(rows, key, warnings=None):
+    pt = st.ParamTarget(key=key, warnings=warnings or [])
+    return st.diagnose(
+        name="caso",
+        framework="dspy",
+        config_path="x.yaml",
+        rows=rows,
+        target=CL_TARGET,
+        dataset_exists=True,
+        gold_unverified=False,
+        target_params=pt,
+        row_key=_row_key,
+    )
+
+
+_LLM_VARS = (
+    "LLM_MODEL_TASK",
+    "LLM_MODEL_REFLECTION",
+    "LLM_MODEL_JUDGE",
+    "LLM_EFFORT_TASK",
+    "LLM_EFFORT_REFLECTION",
+    "LLM_EFFORT_JUDGE",
+    "LLM_THINKING_TASK",
+    "LLM_THINKING_REFLECTION",
+    "LLM_THINKING_JUDGE",
+)
+
+
+class TestTargetParams:
+    @staticmethod
+    def _env(monkeypatch, tmp_path, **env):
+        monkeypatch.setattr(st, "REPO_ROOT", tmp_path)
+        for k in _LLM_VARS:
+            monkeypatch.delenv(k, raising=False)
+        for k, v in env.items():
+            monkeypatch.setenv(k, v)
+
+    def test_sin_variables_usa_el_defecto_de_la_matriz(self, monkeypatch, tmp_path):
+        from shared.llm import effective_reasoning
+
+        self._env(monkeypatch, tmp_path, LLM_MODEL_TASK="azure/t", LLM_MODEL_REFLECTION=CL)
+        pt = st.target_params("dspy")
+        assert pt.key == {"reflection": effective_reasoning(CL, None, None, "reflection")}
+        assert pt.warnings == []
+
+    def test_con_variables_explicitas(self, monkeypatch, tmp_path):
+        from shared.llm import effective_reasoning
+
+        self._env(
+            monkeypatch,
+            tmp_path,
+            LLM_MODEL_REFLECTION=CL,
+            LLM_EFFORT_REFLECTION="low",
+            LLM_THINKING_REFLECTION="off",
+        )
+        pt = st.target_params("dspy")
+        assert pt.key == {"reflection": effective_reasoning(CL, "low", "off", "reflection")}
+        assert pt.key["reflection"][0] == "low"
+
+    def test_sin_roles_anthropic_clave_vacia(self, monkeypatch, tmp_path):
+        self._env(monkeypatch, tmp_path, LLM_MODEL_TASK="azure/t", LLM_MODEL_REFLECTION="azure/p")
+        assert st.target_params("dspy").key == {}
+
+    def test_env_del_subproyecto(self, monkeypatch, tmp_path):
+        self._env(monkeypatch, tmp_path)
+        sub = tmp_path / "dspy_gepa_poc"
+        sub.mkdir()
+        (sub / ".env").write_text(f"LLM_MODEL_REFLECTION={CL}\nLLM_EFFORT_REFLECTION=low\n")
+        assert st.target_params("dspy").key["reflection"][0] == "low"
+
+    def test_juez_rag_heredado_del_profesor(self, monkeypatch, tmp_path):
+        self._env(
+            monkeypatch,
+            tmp_path,
+            LLM_MODEL_REFLECTION=CL,
+            LLM_EFFORT_REFLECTION="low",
+            LLM_EFFORT_JUDGE="high",
+        )
+        pt = st.target_params("dspy", "rag")
+        assert pt.key["judge"] == pt.key["reflection"]
+        assert pt.key["judge"][0] == "low"
+
+    def test_juez_rag_propio_usa_sus_variables(self, monkeypatch, tmp_path):
+        self._env(
+            monkeypatch,
+            tmp_path,
+            LLM_MODEL_REFLECTION=CL,
+            LLM_MODEL_JUDGE=CL,
+            LLM_EFFORT_REFLECTION="low",
+            LLM_EFFORT_JUDGE="high",
+        )
+        pt = st.target_params("dspy", "rag")
+        assert pt.key["reflection"][0] == "low"
+        assert pt.key["judge"][0] == "high"
+
+    def test_juez_no_rag_no_aparece(self, monkeypatch, tmp_path):
+        self._env(monkeypatch, tmp_path, LLM_MODEL_REFLECTION=CL)
+        assert "judge" not in st.target_params("dspy", "classification").key
+
+    def test_valor_invalido_queda_desconocido_con_warning(self, monkeypatch, tmp_path):
+        self._env(monkeypatch, tmp_path, LLM_MODEL_REFLECTION=CL, LLM_EFFORT_REFLECTION="turbo")
+        pt = st.target_params("dspy")
+        assert pt.key == {"reflection": None}
+        assert len(pt.warnings) == 1
+        assert pt.warnings[0].startswith("objetivo reflection: ")
+        assert "effort/thinking no se filtra para ese rol" in pt.warnings[0]
+
+
+class TestDiagnoseParams:
+    def test_misma_terna_otro_par_es_dudoso_con_texto_nuevo(self):
+        rows = [_crow(H_PAIR) for _ in range(3)]
+        d = _pdiag(rows, {"reflection": M_PAIR})
+        assert d.status == "DUDOSO" and d.n_comparable == 0
+        assert any(
+            "sin referencia comparable: 0 fila(s) con otro modelo y 3 con el mismo modelo "
+            "pero otro effort/thinking" in r
+            for r in d.reasons
+        )
+
+    def test_otro_modelo_sin_otro_par_conserva_texto_vigente(self):
+        rows = [_row("azure/otro", "p", "", 50, 80, 80)] * 3
+        d = _pdiag(rows, {"reflection": M_PAIR})
+        assert any("usan otro modelo" in r for r in d.reasons)
+
+    def test_par_igual_es_comparable_y_otro_par_se_ignora(self):
+        rows = [_crow(M_PAIR) for _ in range(3)] + [_crow(H_PAIR)]
+        d = _pdiag(rows, {"reflection": M_PAIR})
+        assert d.n_comparable == 3
+        assert "1 fila(s) previa(s) con otro effort/thinking se ignoran" in d.warnings
+
+    def test_desconocidas_cuentan_como_comparables_con_advertencia(self):
+        rows = [_crow(None) for _ in range(3)]
+        d = _pdiag(rows, {"reflection": M_PAIR})
+        assert d.n_comparable == 3
+        assert (
+            "3 fila(s) Claude sin effort/thinking verificable se cuentan como comparables"
+            in d.warnings
+        )
+
+    def test_objetivo_desconocido_no_filtra(self):
+        rows = [_crow(H_PAIR) for _ in range(3)]
+        d = _pdiag(rows, {"reflection": None}, warnings=["objetivo reflection: x"])
+        assert d.n_comparable == 3
+        assert "objetivo reflection: x" in d.warnings
+
+    def test_otro_modelo_y_otro_par_se_cuentan_aparte(self):
+        rows = [_crow(M_PAIR)] * 3 + [_crow(H_PAIR)] * 2
+        rows += [_row("azure/otro", "p", "", 50, 80, 80)] * 4
+        d = _pdiag(rows, {"reflection": M_PAIR})
+        assert "4 fila(s) previa(s) de otro modelo se ignoran" in d.warnings
+        assert "2 fila(s) previa(s) con otro effort/thinking se ignoran" in d.warnings
+
+    def test_sin_target_params_igual_que_hoy(self):
+        rows = [_crow(H_PAIR) for _ in range(3)]
+        d = _diag(rows, target=CL_TARGET)
+        assert d.n_comparable == 3
+        assert not any("effort" in w for w in d.warnings)
+
+
+class TestPrintTargets:
+    @staticmethod
+    def _d(framework, target, key):
+        return st.Diagnosis("c", framework, "x.yaml", "DUDOSO", 0, target=target, target_params=key)
+
+    def test_una_linea_por_objetivo_distinto_en_el_mismo_engine(self, capsys):
+        diags = [
+            self._d("gepa", ("azure/a", "azure/p", ""), {}),
+            self._d("gepa", ("azure/b", "azure/p", ""), {}),
+            self._d("gepa", ("azure/a", "azure/p", ""), {}),
+        ]
+        st.print_targets(diags)
+        lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("  gepa")]
+        assert len(lines) == 2
+        assert "azure/a" in lines[0] and "azure/b" in lines[1]
+
+    def test_roles_claude_muestran_effort_y_thinking(self, capsys):
+        diags = [
+            self._d("dspy", CL_TARGET, {"reflection": M_PAIR}),
+            self._d("gepa", CL_TARGET, {"reflection": None}),
+        ]
+        st.print_targets(diags)
+        out = capsys.readouterr().out
+        assert " | reflection: effort=medium thinking=adaptive" in out
+        assert " | reflection: (desconocido)" in out
+
+    def test_sin_roles_anthropic_la_linea_no_cambia(self, capsys):
+        st.print_targets([self._d("dspy", ("azure/t", "azure/p", ""), {})])
+        out = capsys.readouterr().out
+        assert "|" in out and "effort" not in out

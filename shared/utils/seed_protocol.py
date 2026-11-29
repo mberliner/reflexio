@@ -33,12 +33,15 @@ import os
 import statistics
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from shared.llm.config import provider_of
+from shared.logging.metadata import load_run_json, resolve_run_dir
 from shared.paths import get_dspy_paths, get_gepa_paths
 
 # Columnas del CSV compartido (ver shared/logging/csv_writer.py).
@@ -51,6 +54,7 @@ COL_BASE = "Baseline Score"
 COL_OPT = "Optimizado Score"
 COL_ROB = "Robustez Score"
 COL_VERSIONS = "Versiones Librerias"
+COL_RUN_DIR = "Run Directory"
 
 # Umbrales del veredicto senal-vs-ruido (escala 0-100). SSOT de su semantica:
 # docs/PROTOCOLO_N_SEEDS.md (seccion "Criterio de exito").
@@ -92,6 +96,7 @@ class ConfigInfo:
 
         self.case_names = {case.get("title"), case.get("name")} - {None}
         self.summary_csv = paths.summary_csv
+        self.results_dir = paths.results
         self.adapter_type = str((raw.get("adapter") or {}).get("type") or "")
         self.eval_repeats = int(opt.get("eval_repeats", 1))
         csv_filename = data.get("csv_filename")
@@ -200,6 +205,105 @@ def filter_reference_by_models(
     new_models = {_models(r) for r in new_rows}
     same = [r for r in before if _models(r) in new_models]
     return same, len(before) - len(same)
+
+
+# Clave de parametros (SPEC-111 FR-002): ((rol, effort, thinking), ...) por rol
+# anthropic/. None = desconocida; () = sin roles anthropic/.
+ParamKey = tuple[tuple[str, str | None, str | None], ...]
+ParamResolver = Callable[[dict[str, str]], ParamKey | None]
+ROLE_COLUMNS = (
+    ("task", COL_MODELO_TASK),
+    ("reflection", COL_MODELO_PROF),
+    ("judge", COL_MODELO_JUEZ),
+)
+
+
+def param_key(row: dict[str, str], run_json: dict | None) -> ParamKey | None:
+    """Clave (effort, thinking) por rol anthropic/ de una fila (funcion pura).
+
+    Solo aportan los roles con modelo ``anthropic/`` (columna no vacia). Falta de
+    ``run.json``, de ``models.<rol>`` o de la clave ``effort``/``thinking`` ->
+    None (desconocida, no se infiere). Un valor ``null`` presente es conocido.
+    """
+    key: list[tuple[str, str | None, str | None]] = []
+    for role, col in ROLE_COLUMNS:
+        model = (row.get(col) or "").strip()
+        if not model or provider_of(model) != "anthropic":
+            continue
+        models = run_json.get("models") if run_json else None
+        data = models.get(role) if isinstance(models, dict) else None
+        if not isinstance(data, dict) or "effort" not in data or "thinking" not in data:
+            return None
+        key.append((role, data["effort"], data["thinking"]))
+    return tuple(key)
+
+
+def make_param_resolver(results_dir: Path) -> ParamResolver:
+    """Resolvedor con I/O: lee el ``run.json`` de ``Run Directory`` (cacheado)."""
+    cache: dict[str, dict | None] = {}
+
+    def resolver(row: dict[str, str]) -> ParamKey | None:
+        value = row.get(COL_RUN_DIR) or ""
+        if value not in cache:
+            cache[value] = load_run_json(resolve_run_dir(results_dir, value))
+        return param_key(row, cache[value])
+
+    return resolver
+
+
+@dataclass
+class ParamFilter:
+    """Resultado de igualar la referencia previa a effort/thinking del lote nuevo."""
+
+    rows: list[dict[str, str]]
+    excluded: int = 0  # misma terna, otra clave conocida: descartadas
+    unknown: int = 0  # conservadas con clave desconocida
+
+
+def _describe_key(key: ParamKey) -> str:
+    """'reflection effort=medium thinking=adaptive'; '' si la clave es vacia."""
+    return ", ".join(f"{role} effort={e} thinking={t}" for role, e, t in key)
+
+
+def filter_reference_by_params(
+    before: list[dict[str, str]],
+    new_rows: list[dict[str, str]],
+    resolver: ParamResolver | None = None,
+) -> ParamFilter:
+    """Filtra la referencia previa por effort/thinking (SPEC-111 FR-003).
+
+    Se aplica despues de igualar la terna de modelos. Sin resolvedor o sin claves
+    conocidas en el lote nuevo no filtra; clave igual se conserva; desconocida se
+    conserva y se cuenta; otra clave conocida se excluye. Pura (sin I/O propio).
+    """
+    if resolver is None:
+        return ParamFilter(rows=list(before))
+    new_keys = {resolver(r) for r in new_rows} - {None}
+    if not new_keys:
+        return ParamFilter(rows=list(before))
+    out = ParamFilter(rows=[])
+    for row in before:
+        key = resolver(row)
+        if key is None:
+            out.rows.append(row)
+            out.unknown += 1
+        elif key in new_keys:
+            out.rows.append(row)
+        else:
+            out.excluded += 1
+    return out
+
+
+def mixed_param_keys(before: list[dict[str, str]], resolver: ParamResolver | None) -> bool:
+    """True si alguna terna de la referencia tiene 2+ claves conocidas no vacias (FR-004)."""
+    if resolver is None:
+        return False
+    seen: dict[tuple[str, str, str], set[ParamKey]] = {}
+    for row in before:
+        key = resolver(row)
+        if key:
+            seen.setdefault(_models(row), set()).add(key)
+    return any(len(keys) > 1 for keys in seen.values())
 
 
 def _versions(row: dict[str, str]) -> str:
@@ -385,6 +489,7 @@ def report(
     before: list[dict],
     after: list[dict],
     cross_versions: bool = False,
+    resolver: ParamResolver | None = None,
 ) -> None:
     """Imprime resumen del caso: referencia previa, lote nuevo y veredicto."""
     before_ids = {r[COL_RUN_ID] for r in before}
@@ -393,6 +498,9 @@ def report(
     # Comparabilidad por modelo: solo es valido comparar contra filas previas que
     # usan los mismos modelos que el lote nuevo (baseline confound, leccion 10).
     before, excluded_ref = filter_reference_by_models(before, new_rows)
+    # Comparabilidad por effort/thinking de los roles anthropic/ (SPEC-111 FR-003).
+    pf = filter_reference_by_params(before, new_rows, resolver)
+    before = pf.rows
     # Comparabilidad por versiones de librerias (SPEC-100 FR-009).
     vf = filter_reference_by_versions(before, new_rows, cross_versions)
     before = vf.rows
@@ -424,6 +532,25 @@ def report(
         print(
             "  [WARN] la referencia previa mezcla modelos distintos; sin lote nuevo "
             "no se filtra. Corre seeds para comparar dentro del mismo modelo."
+        )
+
+    if pf.excluded:
+        desc = "; ".join(
+            sorted({_describe_key(k) for k in {resolver(r) for r in new_rows} - {None} if k})
+        )
+        print(
+            f"  [WARN] referencia previa: {pf.excluded} fila(s) excluidas: misma terna de "
+            f"modelos pero otro effort/thinking (lote nuevo: {desc}); no son comparables."
+        )
+    elif not new_rows and mixed_param_keys(before, resolver):
+        print(
+            "  [WARN] la referencia previa mezcla effort/thinking distintos con la misma "
+            "terna; sin lote nuevo no se filtra."
+        )
+    if pf.unknown:
+        print(
+            f"  [WARN] referencia previa: {pf.unknown} fila(s) Claude sin effort/thinking "
+            "verificable (sin run.json o anterior a SPEC-103); se conservan."
         )
 
     new_versions = sorted({_versions(r) for r in new_rows} - {""})
@@ -519,6 +646,7 @@ def main() -> int:
 
     for info in infos:
         before = read_rows(info.summary_csv, info.case_names)
+        resolver = make_param_resolver(info.results_dir)
 
         if not args.report_only:
             if info.dataset_path is not None and not info.dataset_path.exists():
@@ -527,7 +655,7 @@ def main() -> int:
                     "Es un PREREQUISITO (curar datos reales). No se ejecuta este caso.",
                     file=sys.stderr,
                 )
-                report(info, before, before, args.cross_versions)
+                report(info, before, before, args.cross_versions, resolver)
                 continue
             print(f"\n>>> Corriendo {args.seeds} seeds: {info.label()}")
             fails = run_seeds(info, args.seeds, max(1, args.jobs))
@@ -535,7 +663,7 @@ def main() -> int:
                 print(f"  [WARN] {fails}/{args.seeds} corridas fallaron.", file=sys.stderr)
 
         after = read_rows(info.summary_csv, info.case_names)
-        report(info, before, after, args.cross_versions)
+        report(info, before, after, args.cross_versions, resolver)
 
     print(
         "\nReconocer exito: el rango del lote nuevo NO debe solaparse con la "
