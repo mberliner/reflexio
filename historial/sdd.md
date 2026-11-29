@@ -23,7 +23,7 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 | D-006 | Reducir duplicacion restante: ~70 lineas de data loading (60% similitud) y ~200 de orquestacion (50%) entre subproyectos. Riesgo bajo. Esfuerzo medio | `docs/MEJORAS_PENDIENTES_DSPY_GEPA_POC.md` (T3-4, eliminado) | Abierta |
 | D-014 | Etapas nuevas diferidas de flujo-intents (decision del usuario, 2026-06-16): (a) **admisibilidad** que absorba §9.2 (atributos protegidos en decisiones de acceso) y §7.4 (duplicado), hoy sin etapa tras sacarlas de factibilidad — reasignar TC-REJ-09/TC-REJ-10; (b) etapa para **valor real** ("resuelve un dolor de negocio") hoy no cubierta por solidez; (c) reubicar **`devolucion_no_ia`** ("no requiere IA") fuera de solidez a esa etapa nueva. Hasta entonces `no_ia` se deja en solidez para no romper el holdout (TC-REJ-06) | Alineacion al Marco de Gobierno (Solidez/Factibilidad), 2026-06-16 | Abierta |
 | D-015 | Residuales del fast_gate determinista (post D-013): (a) **alto_impacto es el cuello** (~80% sobre el test, varianza alta 56-80% entre corridas; sobre-escala a Negro en casos acotados/reversibles) -> medir con N seeds y/o curar demos few-shot de casos limite; (b) **`run_inference.py` usa `create_module` generico**, no `rule_derived` -> en produccion no derivaria el color; (c) el **gold de `alto_impacto` del test es aproximado** (=Negro) para casos P5=No (no afecta el color, si la metrica del campo); (d) GEPA con VAL chico no aporta -> evaluar VAL mayor si se busca exprimir GEPA (**actualizado 2026-06-18**: val ampliado a 22 sigue en techo 86-91%; GEPA+gpt-5 N=3 elige baseline 3/3 con budget completo -> el cuello es senal en val, no budget; pendiente val ~40-50 con casos borde donde el baseline falle) | Cierre de D-013 (2026-06-16) | **Abierta solo por (c).** **(a) cerrada 2026-06-20** (descomposicion `rule_derived_alto`: el LLM responde 8 sub-hechos objetivos y `derive_alto_impacto` aplica la precedencia; baseline color TEST 83,3% = no-inferior al ~81-82% y AUDITABLE; el techo ~80% es estructural de la tarea, no atacable por esta via); **(b) cerrada 2026-06-20** (`run_inference.py` ramifica por `module.type`: `rule_derived`/`rule_derived_alto` derivan en produccion); **(c) avanza 2026-06-20** (alto_impacto medido sobre P5=Si con gold fiable; train+val anotados al 100% en `_FG_SUBHECHOS` -- invariante 0 mismatches; el few-shot libre que esto habilita se midio y quedo REFUTADO como mejora (= techo en color, peor en alto_impacto, GEPA delta negativo en 3+3 runs); resta solo curar el gold aproximado P5=No del TEST + hallazgo de gold inconsistente R02 vs R15/R19); **(d) cerrada 2026-06-18** — VAL ampliado a 46 casos borde, refutado a N=3 con gpt-5-mini Y gpt-4.1-mini (ambos RUIDO[SOBREAJUSTE]): el VAL sigue en techo 89-93% con los dos modelos y GEPA no generaliza (gap val-test +10/+14). El cuello es la REPRESENTATIVIDAD val-vs-test (los casos borde sinteticos no capturan la dificultad del TEST), no el tamaño/budget/modelo. Dataset ampliado conservado como banco de medicion |
-| D-023 | Limites de deteccion de LiteLLM 1.108.5 + openai 3.57.0 que SPEC-104 no puede cubrir sin parchear LiteLLM: (a) Anthropic `stop_reason="model_context_window_exceeded"` llega como `finish_reason="stop"` sin rastro (texto parcial evaluado como completo); (b) 400 de politica de Anthropic con texto no reconocido llega como `BadRequestError` sin `body` y aborta como `configuracion`; (c) bug de 422 con `openai/` + `drop_params=True` (global, lo activa `validate()`) que devuelve `None`; (d) HTTP 413 generico mapeado distinto por proveedor (`RateLimitError` en OpenAI, `APIError(413)` en Azure, `BadRequestError(400)` en Anthropic). Evidencia y regresion: `tests/test_litellm_failure_mapping.py` (320 tests, fallan si una actualizacion cambia el mapeo). Re-verificar con SC-009 de SPEC-104 en cada actualizacion de LiteLLM o del SDK de openai (relacionada con D-018) y reportar upstream si sigue | Verificacion de LiteLLM para SPEC-104 (2026-11-23) | Abierta |
+| D-023 | Limites de deteccion de LiteLLM 1.108.5 + openai 3.57.0 que SPEC-104 no puede cubrir sin parchear LiteLLM: (a) Anthropic `stop_reason="model_context_window_exceeded"` llega como `finish_reason="stop"` sin rastro (texto parcial evaluado como completo); (b) 400 de politica de Anthropic con texto no reconocido llega como `BadRequestError` sin `body` y aborta como `configuracion`; (c) bug de 422 con `openai/` + el global `litellm.drop_params=True` que repite la llamada y devuelve `None` (desde SPEC-105 FR-014, 2026-11-29, el repo no fija el global y pasa `drop_params=True` por llamada, que no lo dispara: el 422 sale como `BadRequestError` en 1 llamada; sigue verificado en `tests/test_litellm_failure_mapping.py` por si vuelve); (d) HTTP 413 generico mapeado distinto por proveedor (`RateLimitError` en OpenAI, `APIError(413)` en Azure, `BadRequestError(400)` en Anthropic). Evidencia y regresion: `tests/test_litellm_failure_mapping.py` (320 tests, fallan si una actualizacion cambia el mapeo). Re-verificar con SC-009 de SPEC-104 en cada actualizacion de LiteLLM o del SDK de openai (relacionada con D-018) y reportar upstream si sigue | Verificacion de LiteLLM para SPEC-104 (2026-11-23) | Abierta |
 | D-026 | Prompt de reflexion como variable de experimento (SPEC-105 FR-010): hoy hay una sola plantilla (`gepa-0.0.27-default`). Antes de introducir otra (p. ej. adaptar el `ProposeInstruction` de dspy 3.4.1, o sus `skills` / `max_chars`) MUST registrarse `REFLECTION_PROMPT_ID` en `run.json` y en el CSV y entrar en la comparabilidad de SPEC-100 (como las versiones de librerias, FR-009), y la plantilla nueva se mide con N seeds contra la vigente | D-018 (b2), 2026-11-25 | Abierta. No bloquea (c1): con un unico prompt, el id es constante en todas las corridas |
 | D-027 | Alcance de la traduccion `Request` -> Chat Completions del engine propio (`shared/llm/dspy_lm.py::request_to_chat`, SPEC-105 FR-002): solo cubre texto (mensajes `user`/`assistant`, `system` de texto y los campos de `Config` de `_CONFIG_PARAMS`). Herramientas (`Request.tools`, `ToolCallPart`/`ToolResultPart`, function calling nativo de `JSONAdapter`/`XMLAdapter`/`ReAct`), partes no textuales (`dspy.Image`, audio, documentos), `continuation` (firmas de thinking), `Config.reasoning`, `tool_choice`, `logprobs`, `top_k`, cache de prompt y todo campo nuevo de `Config` lanzan `dspy.lm15.UnsupportedFeatureError` antes de llamar. Ademas la `Response` que ve dspy lleva siempre `finish_reason="stop"` y solo texto (sin `reasoning_content`; el `finish_reason` crudo queda en el punto de llamada). Hoy el repo no usa nada de eso (verificado: sin `ReAct`, `dspy.Tool`, `dspy.Image` ni `reasoning_effort` en `dspy_gepa_poc`/`shared`), asi que no hay perdida silenciosa: falla fuerte. Si un caso nuevo los necesita, ampliar la traduccion con su test y revisar el `allow_tool_calls` de `checked_response` (hoy sin uso desde DSPy) | D-018 (b3), 2026-11-25 | Abierta. No bloquea SPEC-106. Revision 2026-11-25 (D-018 c2): `Config.reasoning` si llegaba desde dspy (CoT por defecto de 3.5.0 con gpt-5.x) y fallo fuerte como estaba previsto; ya no llega (`chain_of_thought`). `response_format` ahora se traduce a la forma de Chat Completions (`chat_response_format`) |
 | D-031 | `gepa_standalone/adapters/base_adapter.py::BaseAdapter.__init__` reconstruye la config de tarea desde el entorno (`get_task_config()`) en lugar de recibir la que se valido en el Step 2: el mismo patron que SPEC-106 FR-004 prohibio para el juez. Hoy la conexion resultante es la misma (mismo `from_env`), asi que no incumple FR-005; un cambio del entorno entre el Step 2 y el Step 4 (o un override futuro) haria que la tarea corra con una config no validada. Correccion natural: inyectar la config de tarea como se inyecta el juez | SPEC-106 revision (R6, 2026-11-27) | Abierta. Observacion fuera de alcance de SPEC-106 |
@@ -61,6 +61,53 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 ---
 
 ## Log de fases
+
+### 2026-11-29 (cont. 3) — SPEC-105 iteracion 6: revision de conformidad (active)
+
+- Origen: SPEC-105 estaba `active` (iter 5) con su implementacion hecha dentro de
+  D-018 sin plan propio. Revision contra `docs/SDD_PROTOCOLO.md`,
+  `docs/ARCHITECTURE.md` y `docs/CONTRIBUTING.md` al `2149318`: hallazgos R1 a R14
+  y decisiones D1 a D7 en `docs/plans/PLAN_SPEC-105_revision_conformidad.md`
+  (fase 0, `a17b5fd`).
+- Fase 1 (`e36830a`, Opus, interactiva): D3, D4 y D5 confirmadas por el usuario
+  con el valor recomendado. La spec reemplaza el Contexto por "Hechos de las
+  librerias" (la historia queda en D-018), saca la historia de los FR, declara la
+  excepcion `check_deployments.py` en FR-001 (D3), parte FR-012 en FR-012
+  (adapter) y FR-013 (`reasoning` de CoT), agrega FR-014 y reescribe SC-001 a
+  SC-003 sin version fija (D5). El texto de reintentos de FR-002/FR-011 no se toco
+  (lo enmienda la 4b de SPEC-115, C10).
+- Medicion de D4 (sin red): `litellm.drop_params` era global y lo fijaban
+  `get_lm_function`, `validate_connection`, `call_llm` y el adapter de RAG. El
+  orquestador de `dspy_gepa_poc` corria con `True` solo porque la sonda va antes;
+  `run_inference`, `flujo_intents` y los scripts (sin sonda) con `False`.
+  Decision del usuario: `True` por llamada en todos los caminos (FR-014).
+- 2a (`24c8efc`, Sonnet `-p`): derivados al dia (golden de SC-008 en
+  ARCHITECTURE, `CheckedLM` en docstrings, fila FR-004 de SPEC-104, `cache: true`
+  en LECCIONES, cita FR-013 en `chain_of_thought`). 2b (`ca53af1`, Sonnet `-p`,
+  TDD): `TestSurfaceInventoryIsComplete` recorre por AST el codigo de produccion
+  y exige que cada nombre usado de `dspy`/`gepa`/`litellm` mapee a una superficie
+  de `SURFACES` (nueva: `dspy.program`), con mutacion de la propia regla.
+- 2c (`a96f9f5`, Opus, TDD): `_raw_completion` pasa `drop_params=True` y se
+  eliminan las cuatro asignaciones globales; contrato `litellm.drop_params` de
+  global a kwarg con su mutacion. Hallazgo: la rareza del 422 de OpenAI (D-023 c)
+  es solo del global; con el kwarg el 422 sale como `BadRequestError` en 1
+  llamada en los dos subproyectos (antes 2 en `gepa_standalone`), misma clase,
+  conteo y aborto. Ajustados dos tests de conteo HTTP citando FR-014 y el limite
+  conocido del 422 en SPEC-104 (texto descriptivo, sin FR).
+- Fase 3 (Opus): cada FR y SC de la spec tiene fila en el coverage y sus
+  referencias a archivos y tests existen; R1 a R14 cubiertos. Con C11 cumplido,
+  SPEC-115 puede seguir con 1a.
+
+```
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-105-punto-llamada-desacoplado.md (it. 5 y 6), docs/plans/PLAN_SPEC-105_revision_conformidad.md, docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md (C10, C11, 4b), docs/SDD_PROTOCOLO.md, specs/SPEC-104 (coverage FR-004, limites conocidos), codigo de shared/llm (call.py, config.py, dspy_lm.py) y entry points
+- Incluye/Excluye verificado: incluye enmiendas de SPEC-105, derivados R9 a R13, inventario de superficies y drop_params por llamada; excluye el texto de reintentos de SPEC-105 FR-002/FR-011 (4b de SPEC-115) y los FR de SPEC-104
+- Validaciones aplicadas: TDD en 2b y 2c (RED por la razon correcta), medicion sin red de drop_params, chequeo de referencias del coverage, ./shared/utils/ci_local.sh verde en cada subfase (2932 tests), sin emoticones
+- SSOT afectado: specs/SPEC-105 (active, it. 6), specs/SPECS_REGISTRY.md, specs/SPEC-104 (coverage FR-004 y limite del 422), docs/ARCHITECTURE.md, docs/LECCIONES_APRENDIDAS.md, historial/sdd.md (D-023 c)
+- Derivados a revisar: ninguno pendiente de este plan; SPEC-115 1b agrega `litellm.response_headers` al inventario si el test la detecta
+- Deuda arrastrada: ninguna nueva
+- Riesgos/reservas: FR-014 cambia el camino DSPy sin sonda de False a True (un parametro no soportado se descarta en vez de fallar; apply_constraints ya filtra los conocidos); el inventario no detecta accesos por getattr y atribuye mal los alias de submodulos (`import dspy.x as y`)
+```
 
 ### 2026-11-29 (cont. 2) — SPEC-115 iteracion 4: revision de conformidad y funcional (draft)
 
