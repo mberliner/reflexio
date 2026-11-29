@@ -6,7 +6,14 @@ Provides structured error handling for LLM connection issues.
 
 from typing import Any
 
-from .failures import FailureClass, LLMCallFailure, LLMFailure
+from .failures import (
+    EXIT_RATE_LIMIT,
+    FailureClass,
+    LLMCallFailure,
+    LLMFailure,
+    RunAborted,
+    get_failure_tracker,
+)
 
 
 class LLMConnectionError(Exception):
@@ -183,3 +190,18 @@ class EmptyResponseError(LLMCallFailure):
             failure,
             f"Respuesta sin texto del LLM (rol={role}, finish_reason={finish_reason})",
         )
+
+
+def exit_code_for(exc: BaseException) -> int:
+    """
+    Codigo de salida de un entry point ante `exc` (SPEC-115 FR-010, D8).
+
+    75 (`EXIT_RATE_LIMIT`) si el limite del proveedor causo el aborto
+    (`RunAborted`, segun el contador) o la falla de la sonda (`LLMConnectionError`
+    con `rate_limited`); 1 en cualquier otro caso.
+    """
+    if isinstance(exc, RunAborted):
+        return EXIT_RATE_LIMIT if get_failure_tracker().is_rate_limit_abort() else 1
+    if isinstance(exc, LLMConnectionError) and exc.rate_limited:
+        return EXIT_RATE_LIMIT
+    return 1

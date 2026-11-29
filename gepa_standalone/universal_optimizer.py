@@ -58,7 +58,13 @@ from shared.display import (
     print_summary,
 )
 from shared.display.formatting import format_abort_error, format_metric_line
-from shared.llm import LLMConnectionError, RunAborted, get_failure_tracker
+from shared.llm import (
+    LLMConnectionError,
+    RunAborted,
+    enable_rate_limit_console,
+    exit_code_for,
+    get_failure_tracker,
+)
 from shared.llm.config import resolve_judge_config
 from shared.llm.usage import get_tracker, reflection_tokens_for_csv
 from shared.logging.metadata import (
@@ -114,7 +120,11 @@ class UniversalOptimizer:
             "judge": getattr(self.adapter, "judge_config", None),
         }
         config = configs.get(exc.failure.rol)
-        return format_abort_error(exc, config.model if config is not None else None)
+        return format_abort_error(
+            exc,
+            config.model if config is not None else None,
+            rate_limited=get_failure_tracker().is_rate_limit_abort(),
+        )
 
     def configure_failure_tracker(self) -> None:
         """Reinicia el contador de fallas y aplica la seccion `failures` del YAML (D7)."""
@@ -125,6 +135,8 @@ class UniversalOptimizer:
             thresholds=section.get("thresholds"),
             min_attempts=section.get("min_attempts"),
             infra_retries=section.get("infra_retries"),
+            rate_limit_retries=section.get("rate_limit_retries"),
+            rate_limit_max_wait=section.get("rate_limit_max_wait"),
         )
 
     def _run_models(self) -> dict[str, Any]:
@@ -231,6 +243,9 @@ class UniversalOptimizer:
         Config.apply_yaml_config(self.config)
         self.validate_config()
         self.build_llm_configs()
+        # SPEC-115 D10: contador limpio y configurado antes de la sonda, para que
+        # sus esperas por limite de tasa cuenten en `rate_limit_waits`.
+        self.configure_failure_tracker()
 
         # STEP 2: LLM check
         print_step(2, TOTAL_STEPS, "LLM CONNECTION CHECK")
@@ -253,9 +268,6 @@ class UniversalOptimizer:
         # Reset real token tracking just before any task/reflection LLM call so
         # the snapshot in save_results reflects only this run's optimization.
         get_tracker().reset()
-        # SPEC-104: contador de fallas limpio por corrida y configurado desde la
-        # seccion opcional `failures` del YAML (FR-006).
-        self.configure_failure_tracker()
 
         # STEPS 5-7 (Baseline, Optimization, Test+Summary) ocurren dentro de
         # execute_gepa_pipeline para preservar el flujo actual.
@@ -737,6 +749,7 @@ class UniversalOptimizer:
 def main():
     """Main entry point."""
     configure_stdio()
+    enable_rate_limit_console()
     parser = argparse.ArgumentParser(
         description="Universal GEPA Optimizer - Interfaz unica para todos los casos",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -773,10 +786,10 @@ For more info, see: gepa_standalone/experiments/configs/
     except LLMConnectionError as e:
         # Connection failure: print formatted diagnostic and terminate
         print(str(e), file=sys.stderr)
-        sys.exit(1)
+        sys.exit(exit_code_for(e))
     except RunAborted as e:
         log_error(optimizer.abort_message(e))
-        sys.exit(1)
+        sys.exit(exit_code_for(e))
     except KeyboardInterrupt:
         print("\n\nOptimizacion cancelada por el usuario.")
         sys.exit(130)

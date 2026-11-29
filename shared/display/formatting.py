@@ -258,14 +258,15 @@ def format_metric_line(summary: MetricSummary, range_pp: float) -> str:
     )
 
 
-def format_abort_error(exc: Any, model: str | None = None) -> str:
+def format_abort_error(exc: Any, model: str | None = None, rate_limited: bool = False) -> str:
     """
     Mensaje de una corrida abortada por el contador de fallas (SPEC-104 FR-006).
 
     `exc` es un `RunAborted`: su mensaje ya nombra clase, rol, conteo y causa, y
     para `presupuesto` sugiere subir `max_tokens`. Aca se agrega, solo si el
     `model` del rol lo acepta (`docs/LLM_CONFIG.md`), la sugerencia de bajar el
-    effort.
+    effort. Con `rate_limited` (lo decide el orquestador, SPEC-115 D17) agrega la
+    causa del limite del proveedor y el codigo de salida 75.
     """
     from shared.llm.config import _is_anthropic, resolve_anthropic_family
 
@@ -274,6 +275,8 @@ def format_abort_error(exc: Any, model: str | None = None) -> str:
         family = resolve_anthropic_family(model)
         if family is not None and family.efforts is not None:
             message += " Bajar el effort del rol (`LLM_EFFORT_<ROL>`)."
+    if rate_limited:
+        message += " Causa: limite de tasa del proveedor; el batch se detiene (codigo 75)."
     return message
 
 

@@ -20,7 +20,7 @@ from .call import (
     raise_for_response,
 )
 from .config import LLMConfig, effective_reasoning, provider_of
-from .errors import EmptyResponseError, LLMConfigError, LLMConnectionError
+from .errors import EmptyResponseError, LLMConfigError, LLMConnectionError, exit_code_for
 from .failures import (
     EXIT_RATE_LIMIT,
     FailureClass,
@@ -38,6 +38,7 @@ from .usage import UsageTracker, get_tracker, record_usage
 __all__ = [
     "EXIT_RATE_LIMIT",
     "enable_rate_limit_console",
+    "exit_code_for",
     "BaselineOutcome",
     "BaselineProbe",
     "attribute_failure",

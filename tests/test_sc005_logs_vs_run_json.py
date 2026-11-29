@@ -24,9 +24,11 @@ import logging
 import re
 from collections import Counter
 
+import httpx
 import litellm
+import pytest
 
-from shared.llm import RunAborted
+from shared.llm import RunAborted, enable_rate_limit_console
 from tests.conftest import make_completion_response
 from tests.orchestrator_e2e import (
     DSPY_OPT,
@@ -423,3 +425,99 @@ class TestDspyGepaPoc:
         assert any(f["clave"] == "configuracion" and f["case_id"] == "val:0" for f in failure_lines)
         assert outcome.run_json["abort"]["conteo"] == 1
         assert outcome.csv_rows == []
+
+
+# ==================== SPEC-115 SC-006: aviso visible en consola ====================
+
+WAIT_LINE = re.compile(
+    r"\[INFO\]  Limite de tasa: rol=(?P<rol>\S+) modelo=(?P<modelo>\S+) "
+    r"intento (?P<n>\d+)/(?P<m>\d+) espera (?P<s>\d+\.\d)s fuente=(?P<fuente>\S+)$"
+)
+TOP_LEVEL_KEYS = {
+    "experiment_name",
+    "seed",
+    "models",
+    "created_at",
+    "usage",
+    "status",
+    "abort",
+    "failures",
+    "metrics",
+    "paired_delta",
+    "frameworks",
+}
+
+
+def _rate_limit_with_header(retry_after: str = "2"):
+    request = httpx.Request("POST", "https://fake.openai.azure.com/chat")
+    exc = litellm.RateLimitError(
+        message="slow down",
+        llm_provider="azure",
+        model=TASK_MODEL,
+        response=httpx.Response(429, request=request),
+    )
+    exc.litellm_response_headers = httpx.Headers({"retry-after": retry_after})
+    return exc
+
+
+@pytest.fixture
+def rate_limit_console():
+    """Instala el handler de consola como lo hace `main()`, y lo retira al terminar."""
+    rl_logger = logging.getLogger("shared.llm.rate_limit")
+    before_handlers, before_level = list(rl_logger.handlers), rl_logger.level
+    enable_rate_limit_console()
+    yield
+    rl_logger.handlers = before_handlers
+    rl_logger.setLevel(before_level)
+
+
+def _assert_console_waits_match_run_json(outcome, capsys, fake_clock):
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if "Limite de tasa" in ln]
+    # La barra de progreso de DSPy puede compartir linea con el aviso: se busca, no se ancla.
+    parsed = [WAIT_LINE.search(ln) for ln in lines]
+    assert parsed and all(parsed), lines
+    waits = outcome.run_json["failures"]["rate_limit_waits"]
+    # Una linea INFO = una espera; `waits` del run.json es el numero de lineas.
+    assert waits["task"]["waits"] == len(parsed)
+    assert all(m["rol"] == "task" and m["modelo"] == TASK_MODEL for m in parsed)
+    assert all(m["fuente"] == "retry-after" for m in parsed)
+    assert waits["task"]["seconds"] == pytest.approx(fake_clock.total, abs=1e-3)
+    # La espera se recupero: no es una falla ni cambia las claves de primer nivel.
+    assert outcome.run_json["failures"]["counts"] == {}
+    assert set(outcome.run_json) == TOP_LEVEL_KEYS
+    assert outcome.error is None
+
+
+class TestRateLimitConsoleLine:
+    def test_gepa_standalone(self, tmp_path, monkeypatch, capsys, fake_clock, rate_limit_console):
+        seen = set()
+
+        def rule(model, system, user):
+            if model == REFLECTION_MODEL:
+                return f"```\n{GEPA_OPT}\n```"
+            if model == TASK_MODEL and user == "v1" and user not in seen:
+                seen.add(user)
+                return _rate_limit_with_header()
+            return "greeting"
+
+        outcome = run_gepa_standalone(tmp_path, monkeypatch, rule, failures=RELAXED)
+
+        _assert_console_waits_match_run_json(outcome, capsys, fake_clock)
+        assert fake_clock.total >= 2.0
+
+    def test_dspy_gepa_poc(self, tmp_path, monkeypatch, capsys, fake_clock, rate_limit_console):
+        seen = set()
+
+        def rule(model, system, user):
+            if model == REFLECTION_MODEL:
+                return f"```\n{DSPY_OPT}\n```"
+            question = dspy_question(user)
+            if question == "v1" and question not in seen:
+                seen.add(question)
+                return _rate_limit_with_header()
+            return dspy_answer("si")
+
+        outcome = run_dspy_gepa_poc(tmp_path, monkeypatch, rule, failures=RELAXED)
+
+        _assert_console_waits_match_run_json(outcome, capsys, fake_clock)
+        assert fake_clock.total >= 2.0

@@ -26,6 +26,7 @@ leido del codigo de ese commit y derivado a mano de las respuestas fijas:
 
 import pytest
 
+from shared.llm.failures import ROLES
 from shared.logging import collect_framework_versions, format_framework_versions
 from tests.orchestrator_e2e import (
     DSPY_OPT,
@@ -111,6 +112,10 @@ def _assert_spec104_fields_without_failures(run_json, attempts_task):
     assert failures["counts"] == {}
     assert failures["entrada_dato"] == []
     assert failures["aborted"] is False and failures["abort"] is None
+    # SPEC-115 FR-009: sin esperas por limite de tasa, ceros para cada rol.
+    waits = failures["rate_limit_waits"]
+    assert set(waits) == set(ROLES)
+    assert all(w == {"waits": 0, "seconds": 0.0, "cortes": 0} for w in waits.values())
     # Un intento de tarea por caso evaluado: el contador no suma llamadas extra.
     assert failures["attempts"]["task"] == attempts_task
     assert run_json["metrics"] == {

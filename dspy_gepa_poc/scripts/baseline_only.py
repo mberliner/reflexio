@@ -25,7 +25,7 @@ from shared.display import (
     print_section,
 )
 from shared.display.formatting import format_metric_line
-from shared.llm import RunAborted, get_failure_tracker
+from shared.llm import RunAborted, enable_rate_limit_console, exit_code_for, get_failure_tracker
 from shared.scoring import MetricSummary, summarize
 
 
@@ -46,7 +46,7 @@ def run_baseline(config_path: Path) -> int:
         # SPEC-104 FR-006: corrida abortada por el contador de fallas.
         get_failure_tracker().flush_abort()
         log_error(orchestrator.abort_message(e))
-        return 1
+        return exit_code_for(e)
 
 
 def _run_baseline(orchestrator: ReflexioDeclarativa) -> int:
@@ -95,6 +95,7 @@ def _run_baseline(orchestrator: ReflexioDeclarativa) -> int:
 
 
 def main():
+    enable_rate_limit_console()
     parser = argparse.ArgumentParser(description="Evaluar baseline sin GEPA.")
     parser.add_argument("--config", required=True, help="Ruta al YAML de configuracion")
     args = parser.parse_args()

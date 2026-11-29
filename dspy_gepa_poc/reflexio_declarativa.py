@@ -32,7 +32,12 @@ from shared.display import (
     print_summary,
 )
 from shared.display.formatting import format_abort_error, format_metric_line
-from shared.llm import RunAborted, get_failure_tracker
+from shared.llm import (
+    RunAborted,
+    enable_rate_limit_console,
+    exit_code_for,
+    get_failure_tracker,
+)
 from shared.llm.dspy_lm import configure_dspy
 from shared.llm.usage import get_tracker, reflection_tokens_for_csv
 from shared.logging.metadata import (
@@ -149,7 +154,11 @@ class ReflexioDeclarativa:
             "reflection": getattr(self, "reflection_config", None),
         }
         config = configs.get(exc.failure.rol)
-        return format_abort_error(exc, config.model if config is not None else None)
+        return format_abort_error(
+            exc,
+            config.model if config is not None else None,
+            rate_limited=get_failure_tracker().is_rate_limit_abort(),
+        )
 
     def configure_failure_tracker(self) -> None:
         """Reinicia el contador de fallas y aplica la seccion `failures` del YAML (D7)."""
@@ -160,6 +169,8 @@ class ReflexioDeclarativa:
             thresholds=section.get("thresholds"),
             min_attempts=section.get("min_attempts"),
             infra_retries=section.get("infra_retries"),
+            rate_limit_retries=section.get("rate_limit_retries"),
+            rate_limit_max_wait=section.get("rate_limit_max_wait"),
         )
 
     def save_aborted_run(self) -> Path:
@@ -932,6 +943,7 @@ class ReflexioDeclarativa:
 
 def main():
     configure_stdio()
+    enable_rate_limit_console()
     parser = argparse.ArgumentParser(
         description="Ejecutar optimización GEPA para DSPy (Reflexio Declarativa)"
     )
@@ -948,11 +960,11 @@ def main():
     except LLMConnectionError as e:
         # Error ya formateado, solo imprimir y salir
         print(str(e), file=sys.stderr)
-        sys.exit(1)
+        sys.exit(exit_code_for(e))
     except RunAborted as e:
         # SPEC-104 FR-006: corrida abortada por el contador de fallas.
         log_error(optimizer.abort_message(e))
-        sys.exit(1)
+        sys.exit(exit_code_for(e))
     except KeyboardInterrupt:
         print("\n\nOptimizacion cancelada por el usuario.")
         sys.exit(130)
