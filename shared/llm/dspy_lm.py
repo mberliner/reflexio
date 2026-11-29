@@ -323,7 +323,7 @@ def configure_dspy(lm: dspy.LM, **settings: Any) -> None:
 def chain_of_thought(signature: Any, **config: Any) -> dspy.ChainOfThought:
     """
     `dspy.ChainOfThought` con el campo `reasoning` de texto (`str`), como en dspy
-    3.4.1 (FR-012).
+    3.4.1 (FR-013).
 
     dspy 3.5.0 cambia sin aviso el tipo por defecto del campo a `dspy.Reasoning`:
     con un LM que declara `supports_reasoning` (gpt-5.x) quita el campo del prompt

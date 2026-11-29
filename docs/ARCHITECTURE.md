@@ -81,7 +81,7 @@ Reglas para cualquier construccion nueva:
   registrada y medicion con N seeds (`docs/PROTOCOLO_N_SEEDS.md`, comparabilidad
   por versiones de SPEC-100 FR-009). Se verifica con golden contra lo historico
   (SC-007 y SC-008 de SPEC-105: `tests/test_reflection_prompt.py`,
-  `tests/test_dspy_call_failures.py`).
+  `tests/test_dspy_engine.py::TestTaskPromptUnchanged`).
 - MUST: versiones exactas (`==`) de `dspy`, `gepa`, `litellm` y `openai` en
   `requirements.txt`.
 

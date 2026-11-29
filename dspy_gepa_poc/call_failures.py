@@ -1,7 +1,7 @@
 """
 Fallas clasificadas de la tarea en DSPy (SPEC-104, D6; reemplaza `empty_response.py`).
 
-`CheckedLM` (`shared/llm/dspy_lm.py`) lanza `LLMCallFailure` (incluida
+El LM de `checked_lm` (`CheckedEngine`, `shared/llm/dspy_lm.py`) lanza `LLMCallFailure` (incluida
 `EmptyResponseError`) ante toda falla de capa 1 y nunca cuenta (D4). Este modulo
 es el unico lugar de `dspy_gepa_poc` que convierte esa falla en un resultado por
 caso, la atribuye contra el baseline (FR-004) y la cuenta una sola vez (FR-007):
@@ -146,7 +146,7 @@ def tolerate_call_failures(program: dspy.Module) -> dspy.Module:
 def baseline_caller(baseline: dspy.Module) -> Callable[[Any], BaselineOutcome]:
     """
     `call_baseline` del probe (D5): corre el programa baseline sobre el caso con el LM
-    configurado (mismo `CheckedLM`, mismo `max_tokens`), sin ensuciar la traza.
+    configurado (mismo LM de `checked_lm`, mismo `max_tokens`), sin ensuciar la traza.
 
     Una falla de capa 1 se propaga como `LLMCallFailure` (la atrapa el probe);
     `AdapterParseError` es "sin falla de capa 1". El `finish_reason` de la respuesta
