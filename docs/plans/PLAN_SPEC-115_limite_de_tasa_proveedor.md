@@ -115,7 +115,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | 5 Revision | 5 Revision integral sin red contra la spec (diff `b2fbd54..HEAD`); hallazgos al plan | todos | todas | Opus 5.5 | hecho (157041e) |
 | | 5-fix-1 Limpieza de `tests/test_rate_limit_wait.py` (R2): quitar `red()` y actualizar el docstring del modulo | - | - | Sonnet 5.5 | hecho (a4237ec) |
 | 6 Verificacion (sesion interactiva, opcional) | Corrida corta real por subproyecto sin 429 forzado (regresion: `rate_limit_waits` en cero, salida 0); el 429 se verifica simulado | SC-005, SC-006 (regresion) | - | Sonnet 5.5 | hecho (2026-11-29, base `117927d`) |
-| Cierre (sesion interactiva) | `[SDD-Check]`, spec y registro a `active`, Coverage mapping vigente, deuda | todos | - | Opus 5.5 | pendiente |
+| Cierre (sesion interactiva) | `[SDD-Check]`, spec y registro a `active`, Coverage mapping vigente, deuda | todos | - | Opus 5.5 | hecho (2026-11-29; ver `historial/sdd.md`) |
 
 ## Dependencias
 
@@ -1510,4 +1510,7 @@ Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`), 1b
 4a-fix (`0d2b8b1`); 4b (`5a09ca7`); 5 (`157041e`, hallazgos R1 a R3, todos
 BAJA). Resueltos por el usuario: R1 enmienda (spec iteracion 6), R2 `5-fix-1`,
 R3 deuda del Cierre. `5-fix-1` hecha (`a4237ec`); 6 hecha (regresion real
-sin 429 en ambos subproyectos). Sigue el Cierre.
+sin 429 en ambos subproyectos); Cierre hecho.
+
+Plan CERRADO el 2026-11-29: SPEC-115 `active` (iteracion 7); D-033 cerrada
+para el 429; deuda nueva D-035 a D-038 en `historial/sdd.md`.

@@ -1,7 +1,7 @@
 # SPEC-115-limite-de-tasa-proveedor — Espera ante limite de tasa del proveedor (429)
 
-Estado: draft
-Iteracion: 6 (rev. 2026-11-29)
+Estado: active
+Iteracion: 7 (rev. 2026-11-29)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (clasificador de la capa 1, FR-011 reintentos, contador y aborto FR-006), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico en `shared/llm/call.py`, reintentos FR-002 y FR-011, contratos de superficies de libreria FR-007), [[SPEC-106-roles-intercambiables]] (sonda de conexion FR-005)
 Relacionada con: [[SPEC-120-costo-real-por-resolucion]] (el tiempo de espera no entra en `usage`), docs/GEPA_MANEJO_ERRORES.md, docs/YAML_CONFIG_REFERENCE.md, docs/METADATA_REPRODUCIBILIDAD.md, docs/PROTOCOLO_N_SEEDS.md
 Plan: `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`
@@ -26,24 +26,13 @@ para no perder corridas ni tiempo y no mezclar fallas de cuota con fallas del
 prompt.
 Prioridad: P1
 
-## Contexto (estado al 2026-11-29)
+## Hechos de las librerias en que se apoyan los FR
 
-- Clasificacion: `RateLimitError` y `status_code` 429 son `infraestructura`
-  (SPEC-104, tabla de reglas).
-- Reintento: un unico presupuesto para toda la `infraestructura`
-  (`failures.infra_retries`, default 3), con espera `1.0 * 2**n` s fija en codigo
-  (`shared/llm/call.py::call_with_infra_retry`). Total acumulado: 7 s.
-- Los intentos intermedios van a `DEBUG` (SPEC-104 FR-007) y ningun entry point
-  configura el logger raiz en `INFO` (la consola usa `shared.display.log_info`,
-  que imprime): durante una espera la corrida no emite nada.
-- Persistido el 429: el caso queda NE y, si se supera el umbral, se aborta con
-  `RunAborted`. Los umbrales por defecto de `infraestructura` existen para `task`
-  y `judge` (0.10); `reflection` no tiene umbral de `infraestructura`: aborta por
-  `presupuesto` (0.25) o `total` (0.50), minimo 4 intentos
-  (`shared/llm/failures.py::DEFAULT_THRESHOLDS`).
-- Los entry points salen con `sys.exit(1)` ante cualquier aborto (130 ante Ctrl+C).
-- Cabeceras (verificado interceptando `httpx` con litellm 1.108.5, openai
-  3.57.0, httpx 0.28.1): `exc.response.headers` llega vacio y `exc.headers` es
+Verificado interceptando `httpx` (litellm 1.108.5, openai 3.57.0, httpx 0.28.1).
+El estado del codigo antes de esta spec esta en `historial/sdd.md` (2026-11-29,
+cierre de SPEC-115).
+
+- Cabeceras: `exc.response.headers` llega vacio y `exc.headers` es
   `None` en Azure, OpenAI y Anthropic. Las cabeceras estan en
   `exc.litellm_response_headers` (`httpx.Headers`): Azure `retry-after` y
   `x-ms-retry-after-ms`, OpenAI `retry-after` y `retry-after-ms`, Anthropic
@@ -60,13 +49,6 @@ Prioridad: P1
   `RateLimitError(429)` sin `Retry-After` y con `exc.body = None`: el cuerpo solo
   queda en la cadena implicita `__context__`, que no es API publica (SPEC-105
   FR-007); el caso no se distingue de un 429 transitorio sin cabecera.
-- La sonda de conexion (`probe_completion`, SPEC-106 FR-005) hace una llamada sin
-  reintento; un 429 en ella termina la corrida con `sys.exit(1)`. En
-  `gepa_standalone/universal_optimizer.py` la sonda corre antes de
-  `configure_failure_tracker()`; en `dspy_gepa_poc/reflexio_declarativa.py` despues.
-- No existe fallback de modelo ni pausa entre pruebas de los runners batch;
-  `shared/utils/seed_protocol.py::run_seeds` trata cualquier `returncode != 0` igual
-  y sigue lanzando las seeds restantes.
 
 ## Matriz de proporcionalidad (resumen normativo de FR-001 a FR-004 y FR-013)
 
@@ -130,7 +112,7 @@ suma los de cada una.
     contador MUST fijar el aborto de la corrida en ese momento, sin esperar el
     umbral ni `min_attempts` (el saldo no se recupera dentro de la corrida); sale
     con 75 (FR-010) y frena el batch. Es la unica excepcion a los umbrales de
-    SPEC-104 FR-006. En Azure el cuerpo no llega a `exc.body` (Contexto): el caso
+    SPEC-104 FR-006. En Azure el cuerpo no llega a `exc.body` (Hechos de las librerias): el caso
     MUST tratarse como 429 transitorio sin cabecera y lo acota FR-013.
   - (iii) el mensaje contiene "request too large" (sin distinguir mayusculas):
     MUST marcarse `es_limite_tasa=False`, porque es un exceso de tamano del caso
@@ -435,68 +417,16 @@ Docs y specs con enmienda trazada en `historial/sdd.md`:
 
 ## Coverage mapping (requisito -> derivado)
 
-Spec en `draft`, implementacion en curso. Orden, decisiones de diseno y estado:
-`docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`.
+Spec `active`. Todos los derivados de la tabla estan vigentes (verdes en
+`./shared/utils/ci_local.sh`), implementados en las subfases 1a a 5-fix-1 de
+`docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` (hash de cada una en su
+tabla de Fases). El 429 se verifica simulado, sin red (`httpx` interceptado y
+reloj simulado de `tests/conftest.py`); la fase 6 del plan corrio un caso real
+por subproyecto sin 429 (regresion: salida 0, `rate_limit_waits` en cero). Las
+enmiendas de SPEC-104 FR-006, FR-007, FR-011 y FR-015, SPEC-105 FR-002 y FR-011
+y SPEC-106 FR-005 estan en esas specs (subfase 4b).
 
-Estado de los derivados: tests RED escritos en la subfase 1a (`a821458`, `xfail`
-estricto; pasan a vigentes con el GREEN de 1b, 1c y 1d). Vigentes hoy (verdes):
-SC-005 (`tests/test_rate_limit_wait.py`) y el contrato Azure `body is None` y
-las cabeceras en `litellm_response_headers` (`tests/test_lib_contracts.py`).
-Vigentes tras 1b (`cfd8840`): `rate_limit.py` (FR-002 lectura de cabeceras, FR-003
-decision, SC-002), `LLMFailure.es_limite_tasa`, `FailureTracker` (FR-004 configure,
-FR-009 `snapshot`, FR-010 `is_rate_limit_abort` y `EXIT_RATE_LIMIT`, FR-013 estado
-del corte, SC-008 sobre el contador, SC-011), validador de `failures` y superficie
-`litellm.response_headers` (`tests/test_lib_contracts.py`). Vigentes tras 1c
-(`73f3830`): el punto de llamada `shared/llm/call.py` (FR-001 presupuesto propio,
-FR-002 espera y tope acumulado, FR-003 sin espera, FR-004, FR-005 emision y
-`enable_rate_limit_console`, FR-006 tramos con `check_abort`, FR-008, FR-013 bucle
-del corte; SC-001, SC-003, SC-004, SC-012 con `num_threads=1`) en
-`tests/test_rate_limit_wait.py`, y los conteos de 429 de
-`tests/test_litellm_failure_mapping.py` y `tests/test_single_call_point.py`.
-Vigentes tras 1c-fix (`f3d543d`): FR-005 consola con stdout cerrado, FR-003 (ii)
-aborto fijado en el punto de llamada, FR-002 tope con jitter, FR-013 corte
-consultado al terminar cada tramo (tambien la interrupcion de la espera por el
-corte de otro hilo) y FR-006 `check_abort` antes de contar la espera
-(`tests/test_rate_limit_wait.py`). Vigentes tras 1d (`cc48a1f`): FR-007 cooldown
-por rol entre hilos (espera previa, re-espera solo por extension, omitido en
-corte, jitter propio) y SC-007 (`tests/test_rate_limit_wait.py`), y FR-001
-propagacion de `es_limite_tasa` y `aborto_inmediato` por la atribucion contra el
-baseline (`shared/llm/attribution.py`, `tests/test_attribution.py`). Vigentes
-tras 2a (`9e11929`): FR-011 y SC-009 en la sonda (`shared/llm/call.py::probe_completion`
-espera solo ante 429 sin consultar aborto ni corte, `LLMConnectionError.rate_limited`
-y mensaje por causa en `shared/llm/config.py`; `tests/test_role_probe.py`,
-`tests/test_shared_llm.py`). Vigentes tras 2b (`3b93be5`): FR-010 y SC-008
-(`exit_code_for` en `shared/llm/errors.py`, salida 75 en ambos `main()` y en
-`baseline_only.py`, mensaje del aborto con `rate_limited`), SC-009 (salida 75 de la
-sonda), FR-011 (`configure_failure_tracker` una sola vez y antes de la sonda en
-GEPA; claves `rate_limit_*` leidas en ambos entry points), FR-005 consola y SC-006
-(`enable_rate_limit_console` en los `main()`; linea `INFO` en consola igual a las
-esperas de `run.json`) en `tests/test_rate_limit_exit.py`,
-`tests/test_sc005_logs_vs_run_json.py` y `tests/test_sc006_no_failure_regression.py`.
-Vigentes tras 3a (`2949fda`): FR-012 y SC-010 en los runners
-(`shared/utils/batch_control.sh`, `dspy_gepa_poc/run_dspy_total.sh`,
-`gepa_standalone/run_demos_gepa.sh`; `BATCH_COOLDOWN`, corte y salida 75 aun con
-`CONTINUE_ON_FAIL=1`) en `tests/test_batch_runners.py`. Vigentes tras 3b
-(`0ae679a`): FR-012 y SC-010 en `run_seeds` y `main` de
-`shared/utils/seed_protocol.py` (`SeedRunResult`, corte ante 75, `BATCH_COOLDOWN`
-con `--jobs 1`, `--config` restantes saltados, salida 75) en
-`tests/test_seed_protocol.py`. Vigentes tras 4a (`e0fc52b`): docs de FR-004, FR-005,
-FR-009, FR-010, FR-011 y FR-012 (`docs/GEPA_MANEJO_ERRORES.md`, `docs/LLM_CONFIG.md`,
-`docs/YAML_CONFIG_REFERENCE.md`, `docs/METADATA_REPRODUCIBILIDAD.md`,
-`docs/DEVELOPMENT.md`, `docs/PROTOCOLO_N_SEEDS.md`). Vigentes tras 4a-fix
-(`0d2b8b1`): FR-010 y FR-011 en `baseline_only.py` (sonda por limite de tasa sale
-con 75, `tests/test_rate_limit_exit.py`), FR-005 consola en los tres `main()`
-(`tests/test_rate_limit_exit.py`, logger restaurado entre tests), SC-006 `cortes`
-en consola igual a `run.json` en ambos orquestadores
-(`tests/test_sc005_logs_vs_run_json.py`), FR-013 corte activado durante la espera
-de cooldown de una llamada que ya espero (`shared/llm/call.py`,
-`tests/test_rate_limit_wait.py`) y docs de FR-003 (ii) y (iii) y FR-011
-(`docs/GEPA_MANEJO_ERRORES.md`, `docs/LLM_CONFIG.md`). Vigentes tras 4b
-(`5a09ca7`): enmiendas de SPEC-104 FR-006 (FR-003 (ii)), FR-007 (FR-005), FR-011
-(FR-001, FR-002, FR-004) y FR-015 (FR-003 (iii)), SPEC-105 FR-002 y FR-011
-(FR-004) y SPEC-106 FR-005 (FR-011), trazadas en `historial/sdd.md`.
-
-| Requisito | Derivado previsto (codigo/test/config) |
+| Requisito | Derivado (codigo/test/config) |
 |---|---|
 | FR-001 | `shared/llm/failures.py` (`LLMFailure.es_limite_tasa`, clasificacion), `shared/llm/call.py`, `shared/llm/attribution.py` (propagacion contra el baseline); `tests/test_rate_limit_wait.py`, `tests/test_attribution.py` |
 | FR-002 | `shared/llm/rate_limit.py` (lectura de cabeceras, espera, tope acumulado, reloj inyectable), `shared/llm/call.py`; `tests/test_rate_limit_wait.py`; `tests/test_lib_contracts.py` (superficie `litellm_response_headers`) |
@@ -507,7 +437,7 @@ de cooldown de una llamada que ya espero (`shared/llm/call.py`,
 | FR-007 | `shared/llm/call.py` (cooldown por rol), `shared/llm/rate_limit.py` (`RateLimitState`), `FailureTracker.reset`; `tests/test_rate_limit_wait.py` |
 | FR-008 | `tests/test_rate_limit_wait.py` (el modelo del rol no cambia entre intentos) |
 | FR-009 | `shared/llm/failures.py::FailureTracker.snapshot`; `docs/METADATA_REPRODUCIBILIDAD.md`; `tests/test_sc006_no_failure_regression.py` |
-| FR-010 | `shared/llm/failures.py` (`EXIT_RATE_LIMIT`, `is_rate_limit_abort`), `shared/llm/errors.py` (`exit_code_for`), `shared/llm/__init__.py`; `dspy_gepa_poc/reflexio_declarativa.py`, `gepa_standalone/universal_optimizer.py`; `tests/test_rate_limit_exit.py`; `docs/DEVELOPMENT.md` |
+| FR-010 | `shared/llm/failures.py` (`EXIT_RATE_LIMIT`, `is_rate_limit_abort`), `shared/llm/errors.py` (`exit_code_for`), `shared/llm/__init__.py`; `dspy_gepa_poc/reflexio_declarativa.py`, `gepa_standalone/universal_optimizer.py`, `dspy_gepa_poc/scripts/baseline_only.py`; `tests/test_rate_limit_exit.py`; `docs/DEVELOPMENT.md` |
 | FR-011 | `shared/llm/call.py::probe_completion`, `shared/llm/config.py`; `gepa_standalone/universal_optimizer.py` (orden); `tests/test_role_probe.py`; `docs/LLM_CONFIG.md` |
 | FR-012 | `shared/utils/batch_control.sh`, `dspy_gepa_poc/run_dspy_total.sh`, `gepa_standalone/run_demos_gepa.sh`, `shared/utils/seed_protocol.py`; `docs/DEVELOPMENT.md`, `docs/PROTOCOLO_N_SEEDS.md` |
 | FR-013 | `shared/llm/rate_limit.py` y `shared/llm/failures.py` (estado del corte, `cortes` en `snapshot`), `shared/llm/call.py` (bucle); `tests/test_rate_limit_wait.py`, `tests/test_failures.py` |
@@ -518,5 +448,7 @@ de cooldown de una llamada que ya espero (`shared/llm/call.py`,
 | SC-008 | `tests/test_failures.py`; `tests/test_rate_limit_exit.py` (ambos entry points) |
 | SC-009 | `tests/test_role_probe.py`, `tests/test_shared_llm.py` (mensaje) |
 | SC-010 | `tests/test_batch_runners.py` (runners con python simulado, sin LLM), `tests/test_seed_protocol.py` (`run_seeds`) |
+| SC-011 | `tests/test_shared_validation.py`, `tests/test_failures.py` (`configure`) |
+| SC-012 | `tests/test_rate_limit_wait.py` |
 | SC-011 | `tests/test_shared_validation.py` (validador de `failures`), `tests/test_failures.py` (`configure`) |
 | SC-012 | `tests/test_rate_limit_wait.py` |

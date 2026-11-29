@@ -8,7 +8,7 @@ Depende de: [[SPEC-104-fallas-tecnicas-justas]] (sus requisitos no cambian; camb
 Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (regresion con N seeds y FR-009 de versiones),
 [[SPEC-106-roles-intercambiables]] (las credenciales por rol se resuelven en `LLMConfig` y llegan a
 este punto de llamada en los kwargs de cada llamada), [[SPEC-115-limite-de-tasa-proveedor]]
-(reintentos de 429 en el punto de llamada, `draft`), [[SPEC-103-proveedor-anthropic]],
+(reintentos de 429 en el punto de llamada), [[SPEC-103-proveedor-anthropic]],
 `docs/ARCHITECTURE.md`, `docs/LLM_CONFIG.md`
 
 ## User Story (prioridad)

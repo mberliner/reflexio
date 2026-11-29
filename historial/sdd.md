@@ -28,7 +28,11 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 | D-027 | Alcance de la traduccion `Request` -> Chat Completions del engine propio (`shared/llm/dspy_lm.py::request_to_chat`, SPEC-105 FR-002): solo cubre texto (mensajes `user`/`assistant`, `system` de texto y los campos de `Config` de `_CONFIG_PARAMS`). Herramientas (`Request.tools`, `ToolCallPart`/`ToolResultPart`, function calling nativo de `JSONAdapter`/`XMLAdapter`/`ReAct`), partes no textuales (`dspy.Image`, audio, documentos), `continuation` (firmas de thinking), `Config.reasoning`, `tool_choice`, `logprobs`, `top_k`, cache de prompt y todo campo nuevo de `Config` lanzan `dspy.lm15.UnsupportedFeatureError` antes de llamar. Ademas la `Response` que ve dspy lleva siempre `finish_reason="stop"` y solo texto (sin `reasoning_content`; el `finish_reason` crudo queda en el punto de llamada). Hoy el repo no usa nada de eso (verificado: sin `ReAct`, `dspy.Tool`, `dspy.Image` ni `reasoning_effort` en `dspy_gepa_poc`/`shared`), asi que no hay perdida silenciosa: falla fuerte. Si un caso nuevo los necesita, ampliar la traduccion con su test y revisar el `allow_tool_calls` de `checked_response` (hoy sin uso desde DSPy) | D-018 (b3), 2026-11-25 | Abierta. No bloquea SPEC-106. Revision 2026-11-25 (D-018 c2): `Config.reasoning` si llegaba desde dspy (CoT por defecto de 3.5.0 con gpt-5.x) y fallo fuerte como estaba previsto; ya no llega (`chain_of_thought`). `response_format` ahora se traduce a la forma de Chat Completions (`chat_response_format`) |
 | D-031 | `gepa_standalone/adapters/base_adapter.py::BaseAdapter.__init__` reconstruye la config de tarea desde el entorno (`get_task_config()`) en lugar de recibir la que se valido en el Step 2: el mismo patron que SPEC-106 FR-004 prohibio para el juez. Hoy la conexion resultante es la misma (mismo `from_env`), asi que no incumple FR-005; un cambio del entorno entre el Step 2 y el Step 4 (o un override futuro) haria que la tarea corra con una config no validada. Correccion natural: inyectar la config de tarea como se inyecta el juez | SPEC-106 revision (R6, 2026-11-27) | Abierta. Observacion fuera de alcance de SPEC-106 |
 | D-032 | `save_aborted_run` (ambos orquestadores) y `shared/logging/metadata.py::collect_model_info` no toleran `reflection_config is None`. Hoy no es alcanzable: `baseline_only.py` (unico entry point sin profesor) no los llama y el optimizador siempre usa los dos roles. Se vuelve alcanzable si un entry point que solo usa `task` (SPEC-106 FR-005) registra una corrida o un aborto | SPEC-106 supervision (R7, 2026-11-27) | Abierta. Severidad baja |
-| D-033 | En la sonda de conexion (`shared/llm/config.py::validate_connection`, SPEC-106 FR-005), el campo `variable` de `LLMConnectionError` es siempre la de la credencial del rol, tambien cuando la clase es `infraestructura` (429, timeout), donde la credencial no es la causa y nombrarla orienta mal el diagnostico. Aceptado para SPEC-106 en la revision de la sonda (2a) | SPEC-106 revision de la sonda (2a, 2026-11-27) | Abierta. Mejora posterior, sin impacto en la clasificacion. SPEC-115 FR-011 (iteracion 4) la cierra para el 429 al implementarse (subfase 2a de su plan); timeout y 5xx siguen abiertos |
+| D-033 | En la sonda de conexion (`shared/llm/config.py::validate_connection`, SPEC-106 FR-005), el campo `variable` de `LLMConnectionError` es siempre la de la credencial del rol, tambien cuando la clase es `infraestructura` (429, timeout), donde la credencial no es la causa y nombrarla orienta mal el diagnostico. Aceptado para SPEC-106 en la revision de la sonda (2a) | SPEC-106 revision de la sonda (2a, 2026-11-27) | Abierta para timeout y 5xx. Cerrada para el 429 por SPEC-115 FR-011 (subfase 2a, `9e11929`): con `rate_limited`, el mensaje sale de la causa y la espera y no nombra la credencial. Mejora posterior, sin impacto en la clasificacion |
+| D-035 | Corte (SPEC-115 FR-013) y cooldown (FR-007) son por rol y no por deployment: si dos roles comparten deployment y cuota (SPEC-106 lo permite, p. ej. tarea y juez sobre el mismo modelo), el 429 de uno no difiere ni corta las llamadas del otro, y cada rol paga su propio tope | SPEC-115 cierre (D5, D23 y F6 del plan) | Abierta. Limitacion aceptada por la letra de FR-007 ("por rol") |
+| D-036 | `run.json` registra cuanto se espero por limite de tasa (`failures.rate_limit_waits`) pero no con que presupuesto (`failures.rate_limit_retries`, `rate_limit_max_wait`; tampoco `infra_retries`): dos corridas con distinto presupuesto pueden diferir en casos NE sin que se vea en la comparabilidad | SPEC-115 cierre (R9 de la revision de conformidad) | Abierta. Espiritu de SPEC-111 (parametros efectivos), fuera de alcance de SPEC-115 |
+| D-037 | Tamano por encima de las guias de estilo, sin defecto funcional: `shared/llm/call.py::call_with_infra_retry` (~75 lineas) y `_handle_rate_limit` (~57), `tests/test_rate_limit_wait.py` (1292 lineas), `dspy_gepa_poc/reflexio_declarativa.py` (977) y `gepa_standalone/universal_optimizer.py` (803). Extraer del punto de llamada exige Opus y la regresion de SPEC-105 | SPEC-115 cierre (R3 de la revision integral, R7 y C12 del plan) | Abierta |
+| D-038 | La salida 75 de los runners bajo Git Bash y winpty (SPEC-115 FR-010) no tiene test: la cubren los tests de runners con python simulado en Linux, y la verificacion de la fase 6 corrio en Linux | SPEC-115 cierre (fase 6 del plan) | Abierta. Verificar en el equipo Windows con una corrida corta de un runner |
 
 ## Deuda resuelta
 
@@ -61,6 +65,60 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 ---
 
 ## Log de fases
+
+### 2026-11-29 (cont. 7) — Cierre de SPEC-115 (active)
+
+- SPEC-115 pasa a `active` (iteracion 7). Implementada en las subfases 1a a
+  5-fix-1 de `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`, cada una
+  con control de salida de la sesion de Seguimiento; dos revisiones externas
+  (de 1c y de 2b a 4a) agregaron 1c-fix y 4a-fix. Fase 6: un caso real por
+  subproyecto sin 429 (GEPA `rag_optimization`, DSPy `dynamic_sentiment_hard`):
+  salida 0, `rate_limit_waits` en cero, sin lineas `INFO` de espera. El 429
+  queda verificado simulado.
+- Spec: el "Contexto" pasa a "Hechos de las librerias en que se apoyan los FR"
+  (R5 de la revision de conformidad); Coverage mapping vigente en todas las
+  filas, con `baseline_only.py` en FR-010 y filas de SC-011 y SC-012, que
+  faltaban. SPEC-105: sale "`draft`" de la referencia a SPEC-115.
+- Estado del codigo antes de SPEC-115 (sacado del Contexto de la spec, que lo
+  describia en presente):
+  - Clasificacion: `RateLimitError` y `status_code` 429 son `infraestructura`
+    (SPEC-104, tabla de reglas).
+  - Reintento: un unico presupuesto para toda la `infraestructura`
+    (`failures.infra_retries`, default 3), con espera `1.0 * 2**n` s fija en codigo
+    (`shared/llm/call.py::call_with_infra_retry`). Total acumulado: 7 s.
+  - Los intentos intermedios van a `DEBUG` (SPEC-104 FR-007) y ningun entry point
+    configura el logger raiz en `INFO` (la consola usa `shared.display.log_info`,
+    que imprime): durante una espera la corrida no emite nada.
+  - Persistido el 429: el caso queda NE y, si se supera el umbral, se aborta con
+    `RunAborted`. Los umbrales por defecto de `infraestructura` existen para `task`
+    y `judge` (0.10); `reflection` no tiene umbral de `infraestructura`: aborta por
+    `presupuesto` (0.25) o `total` (0.50), minimo 4 intentos
+    (`shared/llm/failures.py::DEFAULT_THRESHOLDS`).
+  - Los entry points salen con `sys.exit(1)` ante cualquier aborto (130 ante Ctrl+C).
+  - La sonda de conexion (`probe_completion`, SPEC-106 FR-005) hace una llamada sin
+    reintento; un 429 en ella termina la corrida con `sys.exit(1)`. En
+    `gepa_standalone/universal_optimizer.py` la sonda corre antes de
+    `configure_failure_tracker()`; en `dspy_gepa_poc/reflexio_declarativa.py` despues.
+  - No existe fallback de modelo ni pausa entre pruebas de los runners batch;
+    `shared/utils/seed_protocol.py::run_seeds` trata cualquier `returncode != 0` igual
+    y sigue lanzando las seeds restantes.
+- Deuda: D-033 cerrada para el 429 (sigue abierta para timeout y 5xx); nuevas
+  D-035 (corte y cooldown por rol, no por deployment), D-036 (presupuesto del
+  429 no registrado en `run.json`), D-037 (tamano de funciones y archivos) y
+  D-038 (salida 75 bajo winpty sin test). Limite aceptado, no deuda: en Azure
+  `insufficient_quota` no se distingue de un 429 transitorio (H1, C1; lo acota
+  FR-013).
+
+```
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-115-limite-de-tasa-proveedor.md (it. 6), docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md (Fases, Hallazgos, Cierre, D5, D23), specs/SPECS_REGISTRY.md, specs/SPEC-105-punto-llamada-desacoplado.md (cabecera), historial/sdd.md (D-033), run.json de las dos corridas de la fase 6
+- Incluye/Excluye verificado: incluye estado active, Hechos de las librerias, Coverage mapping vigente, deuda nueva y D-033; excluye todo codigo y tests (sin cambios en el cierre)
+- Validaciones aplicadas: archivos del Coverage mapping existentes, fase 6 con salida 0 y rate_limit_waits en cero, ./shared/utils/ci_local.sh verde, sin emoticones
+- SSOT afectado: specs/SPEC-115-limite-de-tasa-proveedor.md (active, it. 7), specs/SPECS_REGISTRY.md, specs/SPEC-105-punto-llamada-desacoplado.md, docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md (cerrado), historial/sdd.md
+- Derivados a revisar: ninguno
+- Deuda arrastrada: D-033 (timeout y 5xx), D-035, D-036, D-037, D-038
+- Riesgos/reservas: el 429 no se observo en una corrida real; queda cubierto por tests sin red
+```
 
 ### 2026-11-29 (cont. 6) — SPEC-115 iteracion 6: hallazgos de la revision integral (draft)
 
