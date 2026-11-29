@@ -62,6 +62,31 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-11-29 (cont. 4) — SPEC-115 iteracion 5: precision del tope y del corte tras la revision de 1c (draft)
+
+- Origen: revision externa del diff de la subfase 1c (`73f3830`), verificada
+  contra el codigo por la sesion de Seguimiento. Detalle: A1, A2, M1, M2, B1 y
+  B2 en "Revision de 1c" de `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`.
+- Iteracion 5: FR-002 y la matriz admiten que lo dormido exceda
+  `rate_limit_max_wait` en el jitter positivo (a lo sumo 0.25 s por espera con
+  cabecera), porque el tope descuenta lo pedido y no el jitter (precision de C14,
+  opcion a del usuario, M1). FR-013: el corte se consulta tambien al terminar
+  cada tramo, asi un hilo que esperaba al activarse el corte falla sin reintentar
+  aunque su espera sea de 5 s o menos (decision del usuario, M2). Coverage
+  mapping con los pendientes completos (B2). Las correcciones de codigo van en
+  la subfase 1c-fix y en 1d. La spec sigue `draft`.
+
+```
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-115-limite-de-tasa-proveedor.md (it. 4), docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md, shared/llm/call.py, shared/llm/rate_limit.py, shared/llm/attribution.py, dspy_gepa_poc/call_failures.py, tests/test_rate_limit_wait.py, tests/conftest.py
+- Incluye/Excluye verificado: incluye texto de FR-002, FR-013, matriz y Coverage de SPEC-115 y el plan (hallazgos, 1c-fix, alcance de 1d); excluye todo codigo y las specs active
+- Validaciones aplicadas: A1 reproducido sin red, hallazgos contrastados con el codigo al 11b5614, decisiones M1 y M2 confirmadas por el usuario, ./shared/utils/ci_local.sh verde, sin emoticones
+- SSOT afectado: specs/SPEC-115-limite-de-tasa-proveedor.md (draft, it. 5), specs/SPECS_REGISTRY.md, docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md, historial/sdd.md
+- Derivados a revisar: tests de tope y de corte en tests/test_rate_limit_wait.py (1c-fix), tests/test_attribution.py (1d)
+- Deuda arrastrada: ninguna nueva
+- Riesgos/reservas: hasta 1c-fix, una linea INFO de espera con el stdout previo cerrado rompe la llamada (latente: ningun entry point instala la consola antes de 2b)
+```
+
 ### 2026-11-29 (cont. 3) — SPEC-105 iteracion 6: revision de conformidad (active)
 
 - Origen: SPEC-105 estaba `active` (iter 5) con su implementacion hecha dentro de

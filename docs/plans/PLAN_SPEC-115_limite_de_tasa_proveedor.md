@@ -103,7 +103,8 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | 1 Nucleo (`shared/llm`) | 1a Tests RED: funciones puras de limite de tasa, contador, validador y punto de llamada (xfail strict por subfase); payloads 429 nuevos | FR-001 a FR-004, FR-006 a FR-010 (contador), FR-013, SC-001 a SC-005, SC-007, SC-008 (contador), SC-011, SC-012 | D1 a D8, D11, D15, D16, D18 | Sonnet 5.5 | hecho (a821458) |
 | | 1b `shared/llm/rate_limit.py` (decision, cabeceras, backoff, reloj), `LLMFailure.es_limite_tasa`, `FailureTracker` (presupuesto, conteo, esperas, cooldown, corte, `snapshot`, `is_rate_limit_abort`, `EXIT_RATE_LIMIT`), validador y reloj simulado autouse (GREEN de lo marcado "1b") | FR-001 (campo), FR-002, FR-003 (decision), FR-004, FR-009, FR-010 (contador), FR-013 (estado), SC-002, SC-008 (contador), SC-011 | D1, D2, D5 (estado), D7, D8, D11, D15, D18 (estado) | Sonnet 5.5 | hecho (cfd8840) |
 | | 1c Punto de llamada: presupuesto propio del 429, espera por cabecera o backoff, 429 no transitorio sin espera, espera interrumpible, aviso `INFO` con modelo, corte por limite persistente; ajuste de los conteos de tests existentes (GREEN de "1c") | FR-001, FR-002, FR-003, FR-004, FR-005 (emision), FR-006, FR-008, FR-013, SC-001, SC-003, SC-004, SC-005, SC-012 | D2, D3, D4, D6, D18 | Opus 5.5 | hecho (73f3830) |
-| | 1d Cooldown compartido por rol entre hilos y propagacion de `es_limite_tasa` por la atribucion contra el baseline (GREEN de "1d") | FR-007, FR-001 (propagacion), SC-007 | D2, D5 | Opus 5.5 | pendiente |
+| | 1c-fix Correcciones de la revision de 1c: consola con stdout cerrado (A1), aborto inmediato en el punto de llamada (A2), test del tope con jitter (M1), corte consultado al terminar cada tramo (M2), `check_abort` antes de contar la espera (B1), lock de `FakeClock` (B2) | FR-002, FR-003 (ii), FR-005, FR-013, SC-004 | C14 (precision), C16, D4, D6, D19 | Opus 5.5 | pendiente |
+| | 1d Cooldown compartido por rol entre hilos y propagacion de `es_limite_tasa` y `aborto_inmediato` por la atribucion contra el baseline (GREEN de "1d") | FR-007, FR-001 (propagacion), SC-007 | D2, D5 | Opus 5.5 | pendiente |
 | 2 Sonda y entry points | 2a Sonda con espera solo ante 429; `LLMConnectionError.rate_limited`; mensaje por causa | FR-011 (sonda), SC-009 (sonda) | D9 | Opus 5.5 | pendiente |
 | | 2b Entry points: codigo 75, orden `configure_failure_tracker` antes de la sonda en GEPA, handler `INFO` acotado, claves nuevas del YAML; SC-006 visible en consola | FR-005 (consola), FR-010, FR-011 (orden), SC-006, SC-008, SC-009 | D6, D8, D10, D11, D17 | Sonnet 5.5 | pendiente |
 | 3 Runners | 3a `BATCH_COOLDOWN` y corte ante 75 en `run_dspy_total.sh` y `run_demos_gepa.sh` (helper comun), tests con python simulado | FR-012 (runners), SC-010 (runners) | D12, D13 | Sonnet 5.5 | pendiente |
@@ -116,7 +117,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 
 ## Dependencias
 
-- 0 -> 1a -> 1b -> 1c -> 1d. Todo lo demas requiere 1b.
+- 0 -> 1a -> 1b -> 1c -> 1c-fix -> 1d. Todo lo demas requiere 1b.
 - Con `docs/plans/PLAN_SPEC-105_revision_conformidad.md` (C11): su D4 cambia
   `_raw_completion` (`drop_params` por llamada, subfase 2c) y su D7 solo agrega
   "Relacionada con SPEC-115" (el texto de FR-002/FR-011 es de 4b, C10). Ninguna subfase de 1c a 2a corre mientras una
@@ -131,7 +132,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 - 5 requiere 4b. 6 requiere 5 y sus correcciones. Cierre requiere 6 (o su
   omision decidida por el usuario).
 
-Orden lineal recomendado: 0, 1a, 1b, 1c, 1d, 2a, 2b, 3a, 3b, 4a, 4b, 5, 6, Cierre.
+Orden lineal recomendado: 0, 1a, 1b, 1c, 1c-fix, 1d, 2a, 2b, 3a, 3b, 4a, 4b, 5, 6, Cierre.
 
 ## Verificacion empirica (2026-11-27, al escribir el plan)
 
@@ -324,6 +325,20 @@ D23. Bordes (F6): el corte se activa solo si la llamada espero al menos una vez
 ahorrar; FR-013 iteracion 4); `batch_control.sh` compara con `[ "$BATCH_COOLDOWN" -gt 0 ]`;
 `run_seeds` con `--jobs 1` pausa tambien entre el ultimo seed de un `--config`
 y el primero del siguiente. Corte y cooldown por deployment y no por rol: deuda.
+
+## Revision de 1c (2026-11-29, al `11b5614`)
+
+Revision externa del diff de 1c, verificada por la sesion de Seguimiento contra
+el codigo (A1 reproducido). Correcciones en 1c-fix salvo donde se indica.
+
+| ID | Sev. | Hallazgo | Resolucion |
+|---|---|---|---|
+| A1 | ALTA | `_CurrentStdoutHandler.emit` llama `setStream`, que hace `flush()` del stream anterior fuera del `try` de `emit`: con ese stream cerrado (`capsys` entre tests, stdout redirigido) la linea `INFO` lanza `ValueError` y rompe la llamada. Latente hasta 2b | 1c-fix: asignar `self.stream = sys.stdout` en `emit` (el lock lo toma `Handler.handle`); test con un `TextIOWrapper` cerrado entre dos emisiones |
+| A2 | ALTA | `insufficient_quota` solo marca `aborto_inmediato`; el aborto espera a `record()`. Se pierde en la atribucion contra el baseline (`BaselineOutcome` no lo lleva) y en DSPy con hilos se demora hasta la metrica (`FailedCallPrediction`) | 1c-fix: `_handle_rate_limit` llama `tracker.abort(marked, MOTIVO_ABORTO_INMEDIATO)` (aborto pendiente, como `configuracion`; `record` lo liquida sin duplicar el ERROR). 1d: `BaselineOutcome` y `attribute_failure` propagan tambien `aborto_inmediato` |
+| M1 | MEDIA | FR-002 decia "sin superar el tope" y C14 (a) admite exceder en el jitter; `test_header_waits_never_exceed_the_cap_in_total` pasa por aritmetica (con `retry-after: 10` daria 30.375 s) | Spec iteracion 5 (FR-002 y matriz). 1c-fix: el test verifica la suma de lo pedido <= tope y lo dormido <= tope + 0.25 s por espera, con jitter `_high`; test `Retry-After: 60` repetido con `_high` -> 2 esperas |
+| M2 | MEDIA | `test_thread_waiting_when_the_cut_is_activated_fails_without_waiting_again` fija 2 llamadas (reintenta tras un tramo unico) y FR-013 dice "fallar sin reintentar" | Usuario, 2026-11-29: 1 llamada. Spec iteracion 5 (FR-013: el corte se consulta tambien al terminar cada tramo). 1c-fix: implementarlo en `_rate_limit_wait` y ajustar ese test a `fn.calls == 1`; si `test_wait_is_interrupted_within_one_chunk_when_another_thread_cuts` pasa a XPASS, quitar su marca "1d" |
+| B1 | BAJA | `_rate_limit_wait` cuenta la espera y emite la linea `INFO` antes del primer `check_abort`: espera fantasma de 0 s si el aborto llego con `fn()` en vuelo | 1c-fix: `check_abort` al inicio de `_rate_limit_wait`, con test |
+| B2 | BAJA | (a) `FakeClock.sleep` intercambia `on_sleep` fuera del lock; (b) `test_cooldown_wait_does_not_consume_the_rate_limit_budget` no verifica que la espera de cooldown ocurrio; (c) Coverage mapping con frase residual y "Pendientes" incompleto | (a) 1c-fix; (b) 1d (asercion `clock.total >= 11.0` al existir la espera previa); (c) spec iteracion 5 |
 
 ## Decisiones de diseno
 
@@ -899,13 +914,30 @@ exportada (sin llamarla desde entry points). Sin bloqueos.
   El cooldown ya se fija (`extend_cooldown` antes de dormir) pero no hay espera
   previa a la llamada.
 
+### 1c-fix Correcciones de la revision de 1c — Opus 5.5
+
+- Aplica la columna "Resolucion" de "Revision de 1c" que dice 1c-fix: A1, A2
+  (solo el punto de llamada; nunca en `probe_completion`, FR-011), M1 (tests),
+  M2 (codigo y test), B1 y B2 (a). Spec en iteracion 5 (FR-002, FR-013).
+- Tests primero: cada correccion con su test que falla antes del cambio (A1
+  stream cerrado; A2 `tracker.aborted` verdadero al salir la `LLMCallFailure`
+  sin pasar por `record`, y un solo ERROR tras `record`; M1 con `_high`; M2 una
+  espera de 4 s con corte -> 1 llamada; B1 aborto fijado durante `fn()` -> 0
+  esperas contadas y 0 lineas `INFO`). Sin marcas `xfail` nuevas.
+- Archivos: `shared/llm/call.py`, `shared/llm/rate_limit.py`,
+  `tests/test_rate_limit_wait.py`, `tests/conftest.py`.
+- Commit `fix(spec-115): 1c-fix correcciones de la revision de 1c`.
+
 ### 1d Cooldown y atribucion (GREEN "1d") — Opus 5.5
 
 - Implementa D5 (espera previa a cada llamada) con D19 y D20, y la parte de D2 de
-  `BaselineOutcome`/`attribute_failure`. Quita las marcas "SPEC-115 1d".
+  `BaselineOutcome`/`attribute_failure`, que propagan `es_limite_tasa` y
+  `aborto_inmediato` (A2 de "Revision de 1c"). Quita las marcas "SPEC-115 1d".
 - Tests nuevos: atribucion con baseline rate-limited conserva `es_limite_tasa`
-  en la falla sustituida (`tests/test_attribution.py`); cooldown con
-  `ThreadPoolExecutor` y `FakeClock`.
+  en la falla sustituida y un baseline con `insufficient_quota` deja
+  `aborto_inmediato=True` (`tests/test_attribution.py`); cooldown con
+  `ThreadPoolExecutor` y `FakeClock`. B2 (b): agregar `clock.total >= 11.0` a
+  `test_cooldown_wait_does_not_consume_the_rate_limit_budget`.
 - Archivos: `shared/llm/call.py`, `shared/llm/failures.py`,
   `shared/llm/attribution.py`, `tests/test_rate_limit_wait.py`,
   `tests/test_attribution.py`.
@@ -1092,7 +1124,7 @@ Control de salida (todos deben cumplirse):
 - `git diff --stat` del commit toca solo los "Archivos" de la subfase (mas los
   tests existentes de la excepcion, listados en la nota).
 - El diff cumple los FR de la fila, contrastado con el texto de la spec. Diff
-  completo en 1c, 1d y 2a, y cuando otro punto falla.
+  completo en 1c, 1c-fix, 1d y 2a, y cuando otro punto falla.
 - Ningun test nuevo duerme de verdad (la duracion de `ci_local.sh` no crece mas
   que la de los tests de runners de 3a).
 - La spec sigue en `draft`.
@@ -1171,6 +1203,7 @@ CONFIRMADAS por el usuario el 2026-11-29 con el valor recomendado de cada una
   backoff sin cabecera descuenta su valor ya truncado. `Retry-After: 60`
   repetido = 2 esperas; lo dormido puede exceder el tope en a lo sumo 0.25 s
   por espera. Alternativa descartada: descontar lo dormido (1 espera).
+  Llevada a FR-002 en la iteracion 5 (revision de 1c, M1).
 - C15 (F5.1). Orden (ii), (iii), (i) en FR-003. Recomendado: si.
 - C16 (F4.2). `insufficient_quota` detectado por campo estructurado aborta la
   corrida de inmediato con 75 (el saldo no vuelve dentro de la corrida y seguir

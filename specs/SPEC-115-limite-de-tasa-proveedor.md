@@ -1,7 +1,7 @@
 # SPEC-115-limite-de-tasa-proveedor — Espera ante limite de tasa del proveedor (429)
 
 Estado: draft
-Iteracion: 4 (rev. 2026-11-29)
+Iteracion: 5 (rev. 2026-11-29)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (clasificador de la capa 1, FR-011 reintentos, contador y aborto FR-006), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico en `shared/llm/call.py`, reintentos FR-002 y FR-011, contratos de superficies de libreria FR-007), [[SPEC-106-roles-intercambiables]] (sonda de conexion FR-005)
 Relacionada con: [[SPEC-120-costo-real-por-resolucion]] (el tiempo de espera no entra en `usage`), docs/GEPA_MANEJO_ERRORES.md, docs/YAML_CONFIG_REFERENCE.md, docs/METADATA_REPRODUCIBILIDAD.md, docs/PROTOCOLO_N_SEEDS.md
 Plan: `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`
@@ -78,7 +78,7 @@ suma los de cada una.
 | Contexto excedido, filtro de entrada, `request_too_large` (Anthropic 413) | `entrada` | 0 (1 llamada; +1 baseline si es tarea) | 0 s | 0 s |
 | `insufficient_quota` en `exc.body` | `infraestructura` | 0 (1 llamada) | 0 s | 0 s (aborta la corrida con 75) |
 | 429 no transitorio: "request too large" (sin distinguir mayusculas) en el mensaje, o `Retry-After` > `rate_limit_max_wait` | `infraestructura` | 0 (1 llamada) | 0 s | 0 s |
-| 429 transitorio CON cabecera | `infraestructura` | hasta `rate_limit_retries` (default 6) | Lo que pide la cabecera, sin jitter hacia abajo | Lo pedido, a lo sumo `rate_limit_max_wait` (default 120 s) acumulado por llamada |
+| 429 transitorio CON cabecera | `infraestructura` | hasta `rate_limit_retries` (default 6) | Lo que pide la cabecera, sin jitter hacia abajo | Lo pedido, a lo sumo `rate_limit_max_wait` (default 120 s) acumulado por llamada (mas el jitter de FR-002) |
 | 429 transitorio SIN cabecera | `infraestructura` | hasta `rate_limit_retries` (default 6) | `min(5 * 2**n, 60)` s con jitter [0.8, 1.2], la ultima truncada al resto del tope | A lo sumo `rate_limit_max_wait` (default 120 s) por llamada |
 | Cualquier 429 transitorio con el rol en corte por limite persistente (FR-013) | `infraestructura` | 0 (1 llamada) | 0 s | Un solo tope por rol hasta que una llamada responda |
 | Resto de `infraestructura` (timeout, red, 408, 409, 500, 502, 503, 504, 529) | `infraestructura` | `infra_retries` (default 3) | 1, 2 y 4 s (SPEC-104 FR-011) | 7 s |
@@ -95,11 +95,13 @@ suma los de cada una.
   - Con cabecera: al menos el valor que indique el proveedor, sin jitter hacia
     abajo (esperar menos que lo pedido quema un intento y reintenta antes de que
     reabra la ventana). MAY sumarse un jitter positivo uniforme de [0, 0.25] s
-    para dispersar hilos, sin superar el tope de FR-004.
+    para dispersar hilos; el jitter MUST NOT descontarse del tope de FR-004.
   - Sin cabecera: MUST esperar `min(5 * 2**n, 60)` s, con jitter multiplicativo
     en [0.8, 1.2], truncado al resto del tope de FR-004.
-  - La suma de las esperas de una llamada MUST NOT superar
-    `failures.rate_limit_max_wait`. Cuando la cabecera pide mas que el resto, o
+  - La suma de las esperas de una llamada (lo pedido por cada cabecera, sin su
+    jitter, y cada backoff ya truncado) MUST NOT superar
+    `failures.rate_limit_max_wait`; lo dormido MAY excederlo en el jitter, a lo
+    sumo 0.25 s por espera con cabecera. Cuando la cabecera pide mas que el resto, o
     el resto es 0, la llamada MUST fallar en el acto, sin esperar, como 429
     persistente (`infraestructura`, `es_limite_tasa=True`).
   - Las cabeceras MUST leerse de la excepcion raiz (`root_exception`) recorriendo
@@ -244,7 +246,9 @@ suma los de cada una.
     `es_limite_tasa=True` y un mensaje que nombra el corte. La llamada MUST
     hacerse igual (no se suprime), para detectar que la cuota reabrio. Un hilo
     que estaba esperando cuando se activo el corte MUST interrumpir esa espera en
-    el tramo siguiente de FR-006 (5 s como maximo) y fallar sin reintentar.
+    el tramo siguiente de FR-006 (5 s como maximo) y fallar sin reintentar: el
+    corte MUST consultarse tambien al terminar cada tramo, de modo que una espera
+    de 5 s o menos tampoco hace la llamada siguiente.
   - Cualquier llamada del rol que responda sin excepcion del proveedor MUST
     levantar el corte: el 429 siguiente vuelve a esperar con el presupuesto
     completo.
@@ -420,8 +424,8 @@ Docs y specs con enmienda trazada en `historial/sdd.md`:
 
 ## Coverage mapping (requisito -> derivado)
 
-Todo pendiente de implementacion (spec en `draft`). Orden, decisiones de diseno y
-estado: `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`.
+Spec en `draft`, implementacion en curso. Orden, decisiones de diseno y estado:
+`docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`.
 
 Estado de los derivados: tests RED escritos en la subfase 1a (`a821458`, `xfail`
 estricto; pasan a vigentes con el GREEN de 1b, 1c y 1d). Vigentes hoy (verdes):
@@ -438,8 +442,12 @@ FR-002 espera y tope acumulado, FR-003 sin espera, FR-004, FR-005 emision y
 del corte; SC-001, SC-003, SC-004, SC-012 con `num_threads=1`) en
 `tests/test_rate_limit_wait.py`, y los conteos de 429 de
 `tests/test_litellm_failure_mapping.py` y `tests/test_single_call_point.py`.
-Pendientes: el cooldown entre hilos y la interrupcion de la espera por el corte de
-otro hilo (1d), la sonda y los entry points (fase 2).
+Pendientes: correcciones de la revision de 1c (1c-fix: consola, aborto inmediato
+en el punto de llamada, tope con jitter); el cooldown entre hilos, la interrupcion
+de la espera por el corte de otro hilo y la propagacion de `es_limite_tasa` y
+`aborto_inmediato` por la atribucion contra el baseline (1d); la sonda y los entry
+points (fase 2); runners y `run_seeds` (fase 3); docs y enmiendas de SPEC-104,
+SPEC-105 y SPEC-106 (fase 4).
 
 | Requisito | Derivado previsto (codigo/test/config) |
 |---|---|
