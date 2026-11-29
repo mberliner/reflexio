@@ -17,7 +17,9 @@ from shared.logging.metadata import (
     collect_model_info,
     format_framework_versions,
     generate_seed,
+    load_run_json,
     metrics_coverage,
+    resolve_run_dir,
 )
 
 
@@ -395,3 +397,39 @@ class TestCreateRunFailures:
             failures=self.SNAPSHOT_ABORTED,
         )
         assert "paired_delta" not in aborted
+
+
+# ==================== SPEC-111 FR-001: resolve_run_dir / load_run_json ====================
+
+
+class TestResolveRunDir:
+    @pytest.mark.parametrize("value", [None, "", "   ", "N/A", " N/A "])
+    def test_empty_like_values_give_none(self, tmp_path, value):
+        assert resolve_run_dir(tmp_path, value) is None
+
+    def test_relative_value_is_joined_to_results_dir(self, tmp_path):
+        assert resolve_run_dir(tmp_path, "runs/demo/r1") == tmp_path / "runs" / "demo" / "r1"
+
+    def test_backslashes_are_normalized(self, tmp_path):
+        value = "runs" + chr(92) + "demo" + chr(92) + "r1"
+        assert resolve_run_dir(tmp_path, value) == tmp_path / "runs" / "demo" / "r1"
+
+
+class TestLoadRunJson:
+    def test_none_dir_gives_none(self):
+        assert load_run_json(None) is None
+
+    def test_missing_file_gives_none(self, tmp_path):
+        assert load_run_json(tmp_path) is None
+
+    def test_broken_json_gives_none(self, tmp_path):
+        (tmp_path / "run.json").write_text("{not json", encoding="utf-8")
+        assert load_run_json(tmp_path) is None
+
+    def test_non_object_json_gives_none(self, tmp_path):
+        (tmp_path / "run.json").write_text("[1, 2]", encoding="utf-8")
+        assert load_run_json(tmp_path) is None
+
+    def test_valid_object_is_returned(self, tmp_path):
+        (tmp_path / "run.json").write_text('{"models": {"task": {}}}', encoding="utf-8")
+        assert load_run_json(tmp_path) == {"models": {"task": {}}}

@@ -21,6 +21,32 @@ _MAX_SEED = 2**31 - 1
 RUN_STATUSES = ("completed", "aborted")
 
 
+def resolve_run_dir(results_dir: Path, run_dir_value: str | None) -> Path | None:
+    """Directorio de un run a partir de la columna `Run Directory` (SPEC-111 FR-001).
+
+    None si el valor es vacio, solo espacios o `N/A`. Normaliza `\\` a `/`
+    (ver docs/METADATA_REPRODUCIBILIDAD.md, nota de portabilidad).
+    """
+    if not run_dir_value or run_dir_value.strip() in ("", "N/A"):
+        return None
+    return results_dir / run_dir_value.replace("\\", "/")
+
+
+def load_run_json(run_dir: Path | None) -> dict | None:
+    """Carga `run.json` de un run; None si no esta disponible (SPEC-111 FR-001).
+
+    None si el directorio es None, falta el archivo, no se puede leer o parsear,
+    o no es un objeto JSON. Nunca lanza por un archivo ausente o corrupto.
+    """
+    if run_dir is None:
+        return None
+    try:
+        data = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def metrics_coverage(summaries: dict[str, Any]) -> dict[str, dict[str, int]]:
     """`n_evaluados / n_total` per metric from MetricSummary-like objects (FR-008)."""
     return {

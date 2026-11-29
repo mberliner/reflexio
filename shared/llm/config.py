@@ -134,6 +134,25 @@ def provider_of(model: str) -> str:
     return model.split("/", 1)[0].lower() if "/" in model else "openai"
 
 
+def effective_reasoning(
+    model: str, effort: str | None, thinking: str | None, role: str
+) -> tuple[str | None, str | None]:
+    """
+    Par (effort, thinking) que registraria `effective_params()` (SPEC-111 FR-005).
+
+    Pura: no lee entorno ni `.env`. Misma normalizacion que `LLMConfig.from_env`.
+    Reusa la matriz (`apply_constraints`); un valor invalido propaga `LLMConfigError`.
+    """
+    cfg = LLMConfig(
+        model=model,
+        role=role.lower(),
+        effort=(effort or "").strip().lower() or None,
+        thinking=(thinking or "").strip().lower() or "default",
+    )
+    params = cfg.effective_params()
+    return params["effort"], params["thinking"]
+
+
 _PROVIDER_DEFAULT_HOSTS = {"openai": "api.openai.com", "anthropic": "api.anthropic.com"}
 
 

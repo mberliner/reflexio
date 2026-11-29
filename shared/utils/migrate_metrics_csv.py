@@ -21,7 +21,6 @@ Usage (from repo root):
 """
 
 import csv
-import json
 import shutil
 import sys
 import unicodedata
@@ -31,7 +30,7 @@ from pathlib import Path
 import yaml
 
 from shared.logging.csv_writer import EUROPEAN_CSV_CONFIG, STANDARD_COLUMN_MAPPING
-from shared.logging.metadata import format_framework_versions
+from shared.logging.metadata import format_framework_versions, load_run_json, resolve_run_dir
 
 
 def _norm(text: str) -> str:
@@ -41,24 +40,9 @@ def _norm(text: str) -> str:
     return ascii_only.lower().strip()
 
 
-def _run_json(results_dir: Path, run_dir_value: str) -> dict | None:
-    """Load a row's run.json, or None if unavailable."""
-    if not run_dir_value or run_dir_value.strip() in ("", "N/A"):
-        return None
-    rel = run_dir_value.replace("\\", "/")
-    run_json = results_dir / rel / "run.json"
-    if not run_json.exists():
-        return None
-    try:
-        data = json.loads(run_json.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
 def _usage_from_run_json(results_dir: Path, run_dir_value: str) -> dict | None:
     """Load the usage block from a row's run.json, or None if unavailable."""
-    data = _run_json(results_dir, run_dir_value)
+    data = load_run_json(resolve_run_dir(results_dir, run_dir_value))
     return data.get("usage") if data else None
 
 
@@ -68,7 +52,7 @@ def _versions_from_run_json(results_dir: Path, run_dir_value: str) -> str:
     Legacy run.json files (before SPEC-100 FR-009) carry no versions: the row
     stays empty, i.e. "versions unknown", never a guessed value.
     """
-    data = _run_json(results_dir, run_dir_value)
+    data = load_run_json(resolve_run_dir(results_dir, run_dir_value))
     frameworks = data.get("frameworks") if data else None
     return format_framework_versions(frameworks) if isinstance(frameworks, dict) else ""
 
@@ -81,7 +65,7 @@ def _is_rag_run(results_dir: Path, run_dir_value: str) -> bool | None:
     (SPEC-106 D10). A snapshot with a ``module`` section and no ``adapter.type``
     is a DSPy run (``module`` exists only in DSPy, which has no RAG): not RAG.
     """
-    data = _run_json(results_dir, run_dir_value)
+    data = load_run_json(resolve_run_dir(results_dir, run_dir_value))
     models = data.get("models") if data else None
     if isinstance(models, dict) and "judge" in models:
         return True

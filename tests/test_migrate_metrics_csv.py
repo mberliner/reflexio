@@ -53,3 +53,10 @@ def test_idempotente_si_ya_esta_en_schema_actual(tmp_path):
     csv_path = _write_legacy(tmp_path, [])
     migrate_csv(csv_path)
     assert migrate_csv(csv_path)["already_current"] is True
+
+
+def test_migrate_no_conserva_el_helper_privado_run_json():
+    """SPEC-111 FR-001: usa los helpers de metadata, sin `_run_json` propio."""
+    import shared.utils.migrate_metrics_csv as mod
+
+    assert not hasattr(mod, "_run_json")

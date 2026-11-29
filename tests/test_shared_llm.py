@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import litellm
 import pytest
 
-from shared.llm.config import LLMConfig
+from shared.llm.config import LLMConfig, effective_reasoning
 from shared.llm.errors import LLMConnectionError
 
 # ==================== LLMConnectionError ====================
@@ -429,3 +429,64 @@ class TestLLMConfigValidateConnection:
         with pytest.raises(LLMConnectionError) as exc_info:
             config.validate_connection()
         assert len(exc_info.value.original_error) == 500
+
+
+# ==================== SPEC-111 FR-005: effective_reasoning ====================
+
+_REASONING_MODELS = [
+    "anthropic/claude-haiku-4-5",
+    "anthropic/claude-opus-4-5",
+    "anthropic/claude-sonnet-4-6",
+    "anthropic/claude-opus-4-7",
+    "anthropic/claude-sonnet-5-5",
+    "anthropic/claude-fable-5",
+    "anthropic/claude-fable-5-2",
+]
+
+
+def _expected_pair(model, effort, thinking, role):
+    cfg = LLMConfig(
+        model=model,
+        role=role,
+        effort=(effort or "").strip().lower() or None,
+        thinking=(thinking or "").strip().lower() or "default",
+    )
+    p = cfg.effective_params()
+    return p["effort"], p["thinking"]
+
+
+class TestEffectiveReasoning:
+    @pytest.mark.parametrize("model", _REASONING_MODELS)
+    def test_undefined_effort_and_thinking_match_effective_params(self, model):
+        assert effective_reasoning(model, None, None, "TASK") == _expected_pair(
+            model, None, None, "task"
+        )
+
+    @pytest.mark.parametrize("model", _REASONING_MODELS)
+    def test_defined_thinking_matches_effective_params(self, model):
+        got = effective_reasoning(model, None, "default", "reflection")
+        assert got == _expected_pair(model, None, "default", "reflection")
+
+    @pytest.mark.parametrize("model", [m for m in _REASONING_MODELS if "haiku-4-5" not in m])
+    def test_defined_effort_matches_effective_params(self, model):
+        got = effective_reasoning(model, "medium", None, "task")
+        assert got == _expected_pair(model, "medium", None, "task")
+
+    def test_normalizes_case_and_spaces(self):
+        model = "anthropic/claude-sonnet-5-5"
+        assert effective_reasoning(model, " Medium ", " OFF ", "task") == _expected_pair(
+            model, "medium", "off", "task"
+        )
+
+    def test_invalid_value_propagates_llm_config_error(self):
+        from shared.llm.errors import LLMConfigError
+
+        with pytest.raises(LLMConfigError):
+            effective_reasoning("anthropic/claude-haiku-4-5", "high", None, "task")
+
+    def test_does_not_read_environment(self, monkeypatch):
+        model = "anthropic/claude-sonnet-5-5"
+        before = effective_reasoning(model, None, None, "task")
+        monkeypatch.setenv("LLM_EFFORT_TASK", "high")
+        monkeypatch.setenv("LLM_THINKING_TASK", "off")
+        assert effective_reasoning(model, None, None, "task") == before
