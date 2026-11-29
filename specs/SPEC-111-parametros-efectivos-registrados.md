@@ -272,9 +272,9 @@ nuevas en el CSV (SPEC-100 FR-007).
 | FR-006 | `shared/utils/seed_triage.py` (`diagnose`, `_params_match`); tests en `tests/test_seed_triage.py` (`TestDiagnoseParams`) |
 | FR-007 | `shared/utils/seed_protocol.py` (`ConfigInfo.results_dir`, resolvedor inyectado); `shared/utils/seed_triage.py` (`collect_diagnoses`); tests de compatibilidad sin resolvedor en `tests/test_seed_protocol.py` y `tests/test_seed_triage.py` |
 | FR-008 | `shared/utils/seed_triage.py` (`print_targets`); tests en `tests/test_seed_triage.py` (`TestPrintTargets`) |
-| FR-009 | pendiente |
-| FR-010 | pendiente |
-| FR-011 | pendiente |
-| FR-012 | pendiente |
+| FR-009 | `dspy_gepa_poc/config.py` (`models_overrides`, `MODEL_OVERRIDE_KEYS`); usada en `reflexio_declarativa.py` (`setup_models`), `scripts/diagnose_rule_baseline.py` y los tres entry points; tests en `tests/test_inference_run_check.py` (`TestModelsOverrides`) |
+| FR-010 | `shared/logging/metadata.py` (`compare_role_params`, `ParamDiff`, `COMPARED_PARAM_FIELDS`); tests en `tests/test_shared_metadata.py` (`TestCompareRoleParams`) |
+| FR-011 | `dspy_gepa_poc/config.py` (`verify_task_config`), `format_param_diff` en `shared/logging/metadata.py`; `run_inference.py`, `scripts/per_field_accuracy.py`, `scripts/diagnose_fast_gate_rule.py`; tests en `tests/test_inference_run_check.py` (`TestVerifyTaskConfig`, `TestRunInferenceStrict`, `TestScripts`) y `tests/test_shared_metadata.py` (`TestFormatParamDiff`) |
+| FR-012 | `--strict` en los tres entry points y `verify_task_config(strict=...)`; tests en `tests/test_inference_run_check.py` (`TestVerifyTaskConfig`, `TestRunInferenceStrict`, `TestScripts`) |
 | FR-013 | pendiente |
-| SC-001..SC-006 | parcial (1a, 1b): SC-003 en `tests/test_shared_llm.py` (`TestEffectiveReasoning`); SC-001 y SC-002 en `tests/test_seed_protocol.py` (`test_sc001_*`, `test_sc002_*`); SC-004 a SC-006 pendientes |
+| SC-001..SC-006 | parcial (1a, 1b, 2): SC-004 en `tests/test_shared_metadata.py` (`test_sc004_*`), SC-005 en `tests/test_inference_run_check.py` (`test_strict_*`); SC-003 en `tests/test_shared_llm.py` (`TestEffectiveReasoning`); SC-001 y SC-002 en `tests/test_seed_protocol.py` (`test_sc001_*`, `test_sc002_*`); SC-006 pendiente hasta el cierre |
