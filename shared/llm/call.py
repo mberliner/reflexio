@@ -17,6 +17,7 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass, replace
 from typing import Any
 
 from .errors import EmptyResponseError
@@ -30,9 +31,26 @@ from .failures import (
     get_failure_tracker,
     root_exception,
 )
+from .rate_limit import (
+    MOTIVO_INSUFFICIENT_QUOTA,
+    MOTIVO_RETRY_AFTER_EXCEDE_TOPE,
+    RATE_LIMIT_LOGGER,
+    Clock,
+    RateLimitDecision,
+    backoff_seconds,
+    decide,
+    get_clock,
+    header_wait,
+    is_rate_limit,
+)
 from .usage import record_usage
 
 logger = logging.getLogger(__name__)
+rate_limit_logger = logging.getLogger(RATE_LIMIT_LOGGER)
+
+# Tramo maximo de una espera de limite de tasa (FR-006); margen numerico de los topes.
+RATE_LIMIT_CHUNK_S = 5.0
+_EPS = 1e-9
 
 # Receptor opcional del finish_reason de la ultima respuesta sana del contexto actual.
 _finish_reason_sink: ContextVar[list[str | None] | None] = ContextVar(
@@ -55,37 +73,64 @@ def capture_finish_reason() -> Iterator[list[str | None]]:
         _finish_reason_sink.reset(token)
 
 
+@dataclass
+class _RateLimitBudget:
+    """Presupuesto del 429 de una llamada (FR-004): intentos y tope acumulado (C14)."""
+
+    retries: int
+    max_wait: float
+    attempt: int = 0
+    consumed: float = 0.0
+
+
 def call_with_infra_retry[T](
     fn: Callable[[], T],
     role: str,
     *,
+    model: str | None = None,
     infra_retries: int | None = None,
     backoff_base: float = 1.0,
+    rate_limit_retries: int | None = None,
+    rate_limit_max_wait: float | None = None,
 ) -> T:
     """
-    Ejecuta `fn` reintentando solo fallas de `infraestructura` (espera 1, 2, 4 s).
+    Ejecuta `fn` reintentando solo fallas de `infraestructura`.
 
-    Con el contador abortado lanza `RunAborted` sin llamar. `configuracion` fija
-    el aborto y lanza; cualquier otra clase lanza `LLMCallFailure` desde la
-    excepcion original.
+    El 429 de limite de tasa (SPEC-115) tiene presupuesto propio
+    (`rate_limit_retries`, tope acumulado `rate_limit_max_wait`) y espera por
+    cabecera o backoff; el resto de `infraestructura` espera 1, 2, 4 s con
+    `infra_retries`. `None` = lo del contador. Con el contador abortado lanza
+    `RunAborted` sin llamar. `configuracion` fija el aborto y lanza; cualquier
+    otra clase lanza `LLMCallFailure` desde la excepcion original.
     """
     tracker = get_failure_tracker()
     retries = tracker.infra_retries if infra_retries is None else infra_retries
+    budget = _RateLimitBudget(
+        retries=tracker.rate_limit_retries if rate_limit_retries is None else rate_limit_retries,
+        max_wait=tracker.rate_limit_max_wait
+        if rate_limit_max_wait is None
+        else rate_limit_max_wait,
+    )
+    model_name = model or "(sin modelo)"
     attempt = 0
     while True:
         tracker.check_abort()
         try:
-            return fn()
+            result = fn()
         except (RunAborted, LLMCallFailure):
             raise
         except Exception as exc:
             clase = classify_exception(exc)
+            root = root_exception(exc)
             failure = LLMFailure(
                 clase=clase,
                 rol=role,
-                causa=type(root_exception(exc)).__name__,
+                causa=type(root).__name__,
                 finish_reason=None,
             )
+            if clase == FailureClass.infraestructura and is_rate_limit(root):
+                _handle_rate_limit(exc, root, failure, budget, model_name)
+                continue
             if clase == FailureClass.infraestructura and attempt < retries:
                 wait = backoff_base * 2**attempt
                 logger.debug(
@@ -105,6 +150,130 @@ def call_with_infra_retry[T](
                 failure,
                 f"Falla de LLM (rol={role}, clase={clase.value}, causa={failure.causa}): {exc}",
             ) from exc
+        if tracker.clear_rate_limit_cut(role):
+            rate_limit_logger.info(
+                "Limite de tasa: rol=%s modelo=%s corte levantado", role, model_name
+            )
+        return result
+
+
+def _handle_rate_limit(
+    exc: Exception,
+    root: BaseException,
+    failure: LLMFailure,
+    budget: _RateLimitBudget,
+    model: str,
+) -> None:
+    """
+    Un 429 (SPEC-115 D3, D18): espera y vuelve para reintentar, o lanza `LLMCallFailure`.
+
+    No transitorio (FR-003): sin esperar. Rol en corte (FR-013): sin esperar.
+    Presupuesto agotado por intentos o por tope (FR-004, C14): activa el corte si
+    la llamada ya habia esperado (D23) y lanza.
+    """
+    tracker = get_failure_tracker()
+    clock = get_clock()
+    role = failure.rol
+    decision = decide(root, budget.max_wait, clock.time())
+    marked = replace(
+        failure,
+        es_limite_tasa=decision.es_limite_tasa,
+        aborto_inmediato=decision.motivo == MOTIVO_INSUFFICIENT_QUOTA,
+    )
+    prefix = f"Falla de LLM (rol={role}, clase={failure.clase.value}, causa={failure.causa})"
+    if not decision.transitorio:
+        raise LLMCallFailure(
+            marked, f"{prefix}: {_non_transient_cause(decision, budget)}: {exc}"
+        ) from exc
+    if tracker.rate_limit_cut(role):
+        raise LLMCallFailure(
+            marked,
+            f"{prefix}: rol {role} en corte por limite de tasa persistente (sin espera): {exc}",
+        ) from exc
+    planned = _planned_wait(decision, budget, clock) if budget.attempt < budget.retries else None
+    if planned is None:
+        if budget.attempt > 0 and tracker.activate_rate_limit_cut(role):
+            rate_limit_logger.info(
+                "Limite de tasa: rol=%s modelo=%s corte activado tras %d intentos",
+                role,
+                model,
+                budget.attempt + 1,
+            )
+        raise LLMCallFailure(
+            marked,
+            f"{prefix}: limite de tasa persistente tras {budget.attempt} esperas "
+            f"({budget.consumed:g} s de failures.rate_limit_max_wait={budget.max_wait:g} s): {exc}",
+        ) from exc
+    seconds, discount, fuente = planned
+    budget.attempt += 1
+    budget.consumed += discount
+    tracker.extend_cooldown(role, clock.monotonic() + seconds)
+    _rate_limit_wait(role, model, seconds, budget.attempt + 1, budget.retries + 1, fuente)
+
+
+def _non_transient_cause(decision: RateLimitDecision, budget: _RateLimitBudget) -> str:
+    """Causa de un 429 no transitorio para el mensaje (FR-003)."""
+    if decision.motivo == MOTIVO_RETRY_AFTER_EXCEDE_TOPE:
+        return (
+            f"limite de tasa: el proveedor pide {decision.espera_pedida:g} s, mayor que "
+            f"failures.rate_limit_max_wait={budget.max_wait:g} s"
+        )
+    if decision.motivo == MOTIVO_INSUFFICIENT_QUOTA:
+        return "limite de tasa: insufficient_quota (saldo agotado, sin espera)"
+    return "request too large (el request excede el limite del modelo, sin espera)"
+
+
+def _planned_wait(
+    decision: RateLimitDecision, budget: _RateLimitBudget, clock: Clock
+) -> tuple[float, float, str] | None:
+    """
+    `(a dormir, a descontar del tope, fuente)` o `None` si el tope no alcanza (C14).
+
+    La cabecera descuenta lo pedido, sin el jitter positivo; el backoff, su valor
+    truncado al resto del tope.
+    """
+    remaining = budget.max_wait - budget.consumed
+    if remaining <= _EPS:
+        return None
+    if decision.espera_pedida is not None:
+        if decision.espera_pedida > remaining + _EPS:
+            return None
+        requested = decision.espera_pedida
+        return header_wait(requested, clock.uniform), requested, decision.fuente or "retry-after"
+    wait = min(backoff_seconds(budget.attempt, clock.uniform), remaining)
+    return wait, wait, "backoff"
+
+
+def _rate_limit_wait(
+    role: str, model: str, seconds: float, intento: int, total: int, fuente: str
+) -> None:
+    """
+    Espera interrumpible (D4, FR-005, FR-006, FR-009): una linea `INFO`, tramos de
+    a lo sumo `RATE_LIMIT_CHUNK_S` con `check_abort` antes de cada uno, y lo
+    dormido (tambien un tramo parcial) sumado al contador.
+    """
+    tracker = get_failure_tracker()
+    clock = get_clock()
+    tracker.start_rate_limit_wait(role)
+    rate_limit_logger.info(
+        "Limite de tasa: rol=%s modelo=%s intento %d/%d espera %.1fs fuente=%s",
+        role,
+        model,
+        intento,
+        total,
+        seconds,
+        fuente,
+    )
+    left = seconds
+    while left > _EPS:
+        tracker.check_abort()
+        chunk = min(RATE_LIMIT_CHUNK_S, left)
+        start = clock.monotonic()
+        try:
+            clock.sleep(chunk)
+        finally:
+            tracker.add_rate_limit_seconds(role, clock.monotonic() - start)
+        left -= chunk
 
 
 def raise_for_response(response: Any, role: str) -> str:
@@ -196,7 +365,11 @@ def checked_response(
         return _raw_completion(kwargs, messages)
 
     response = call_with_infra_retry(
-        _call, role, infra_retries=infra_retries, backoff_base=backoff_base
+        _call,
+        role,
+        model=kwargs.get("model"),
+        infra_retries=infra_retries,
+        backoff_base=backoff_base,
     )
     if response is not None:
         record_usage(role, response)

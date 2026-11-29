@@ -9,8 +9,10 @@ excepcion (en LiteLLM llegan en `litellm_response_headers`), sin importar `litel
 
 from __future__ import annotations
 
+import logging
 import math
 import random
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
@@ -83,6 +85,39 @@ def use_clock(clock: Clock) -> Iterator[Clock]:
         yield clock
     finally:
         _clock = previous
+
+
+# ==================== Aviso visible (D6, FR-005) ====================
+
+_CONSOLE_FORMAT = "[INFO]  %(message)s"
+
+
+class _CurrentStdoutHandler(logging.StreamHandler):
+    """Escribe en el `sys.stdout` vigente al emitir (lo ve `capsys` y un `stdout` reconfigurado)."""
+
+    def __init__(self) -> None:
+        super().__init__(sys.stdout)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.setStream(sys.stdout)
+        super().emit(record)
+
+
+def enable_rate_limit_console() -> None:
+    """
+    Muestra en consola las lineas `INFO` del logger `shared.llm.rate_limit`, y solo esas.
+
+    Idempotente. MUST NOT tocar el logger raiz ni `shared.llm` (FR-005): un handler en
+    `shared.llm` desactivaria el `lastResort` de los WARNING del contador.
+    """
+    rl_logger = logging.getLogger(RATE_LIMIT_LOGGER)
+    rl_logger.setLevel(logging.INFO)
+    if any(isinstance(h, _CurrentStdoutHandler) for h in rl_logger.handlers):
+        return
+    handler = _CurrentStdoutHandler()
+    handler.setLevel(logging.INFO)
+    handler.setFormatter(logging.Formatter(_CONSOLE_FORMAT))
+    rl_logger.addHandler(handler)
 
 
 # ==================== Cabeceras (FR-002) ====================

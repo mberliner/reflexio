@@ -468,7 +468,6 @@ def _checked(responses: list[tuple[int, dict[str, str], Any]], **kwargs: Any) ->
 
 
 class TestSc001HeaderWaitThenSuccess:
-    @red("1c")
     def test_waits_at_least_the_header_then_the_case_is_evaluated(
         self, make_clock: Callable[..., FakeClock], tracker: Any, caplog: Any
     ) -> None:
@@ -491,7 +490,6 @@ class TestSc001HeaderWaitThenSuccess:
         assert len(requests) == 3
         assert len(set(requests)) == 1  # mismo deployment, mismo modelo, mismo cuerpo
 
-    @red("1c")
     def test_line_carries_the_model_taken_from_kwargs(
         self, make_clock: Callable[..., FakeClock], caplog: Any
     ) -> None:
@@ -501,7 +499,6 @@ class TestSc001HeaderWaitThenSuccess:
         assert f"modelo={PROVIDER_KWARGS['azure']['model']}" in wait_lines(caplog)[0]
 
 
-@red("1c")
 class TestWaitInChunks:
     def test_long_header_wait_sleeps_in_chunks_of_at_most_5_s(self, clock: FakeClock) -> None:
         fn = Script(rl_error(headers={"retry-after": "12"}), "ok")
@@ -519,15 +516,14 @@ class TestWaitInChunks:
             assert clock.total == pytest.approx(upper)
 
 
-@red("1c")
 class TestSc003PersistentWithoutHeader:
     def test_default_budget_waits_5_10_20_40_45_and_fails(
         self, clock: FakeClock, tracker: Any
     ) -> None:
-        fn = Script(rl_error())
+        fn = Script(rl_error(), clock=clock)
         with pytest.raises(LLMCallFailure) as info:
             call(fn, rate_limit_retries=6, rate_limit_max_wait=MAX_WAIT)
-        waits = [round(s) for s in _per_wait(clock)]
+        waits = [round(s) for s in _per_wait(fn)]
         assert waits == [5, 10, 20, 40, 45]
         assert fn.calls == 6
         failure = info.value.failure
@@ -540,10 +536,10 @@ class TestSc003PersistentWithoutHeader:
         self, make_clock: Callable[..., FakeClock], uniform: Any
     ) -> None:
         clock = make_clock(uniform=uniform)
-        fn = Script(rl_error())
+        fn = Script(rl_error(), clock=clock)
         with pytest.raises(LLMCallFailure):
             call(fn, rate_limit_retries=6, rate_limit_max_wait=MAX_WAIT)
-        waits = _per_wait(clock)
+        waits = _per_wait(fn)
         assert fn.calls <= 7
         assert sum(waits) <= MAX_WAIT + 1e-6
         for n, wait in enumerate(waits[:-1]):
@@ -555,11 +551,11 @@ class TestSc003PersistentWithoutHeader:
     def test_without_a_binding_cap_it_makes_1_plus_rate_limit_retries_calls(
         self, clock: FakeClock
     ) -> None:
-        fn = Script(rl_error())
+        fn = Script(rl_error(), clock=clock)
         with pytest.raises(LLMCallFailure):
             call(fn, rate_limit_retries=6, rate_limit_max_wait=10_000.0)
         assert fn.calls == 7
-        assert len(_per_wait(clock)) == 6
+        assert len(_per_wait(fn)) == 6
 
     def test_zero_cap_means_one_call_and_no_wait(self, clock: FakeClock) -> None:
         fn = Script(rl_error())
@@ -605,21 +601,16 @@ class TestSc003PersistentWithoutHeader:
         assert tracker.rate_limit_cut("task") is False
 
 
-def _per_wait(clock: FakeClock) -> list[float]:
-    """Esperas completas: suma los tramos de 5 s que parten una misma espera."""
-    waits: list[float] = []
-    carry = 0.0
-    for s in clock.durations:
-        carry += s
-        if s < 5.0 - 1e-9:
-            waits.append(carry)
-            carry = 0.0
-    if carry:
-        waits.append(carry)
-    return waits
+def _per_wait(fn: Script) -> list[float]:
+    """
+    Esperas completas: tiempo simulado entre llamadas consecutivas (`Script` con reloj).
+
+    No se deducen de los tramos de 5 s: una espera de 5, 10, 20 o 40 s son solo tramos
+    de 5 s y no se distinguen de la siguiente.
+    """
+    return [b - a for a, b in zip(fn.times, fn.times[1:], strict=False)]
 
 
-@red("1c")
 class TestCumulativeCapPerCall:
     def test_repeated_retry_after_60_waits_twice_then_fails(
         self, make_clock: Callable[..., FakeClock]
@@ -650,7 +641,6 @@ class TestCumulativeCapPerCall:
 
 
 class TestSc004NonTransient:
-    @red("1c")
     def test_insufficient_quota_one_call_no_wait_and_immediate_abort_flag(
         self, clock: FakeClock, tracker: Any
     ) -> None:
@@ -664,7 +654,6 @@ class TestSc004NonTransient:
         assert failure.aborto_inmediato is True
         assert "insufficient_quota" in str(info.value)
 
-    @red("1c")
     def test_request_too_large_payload_one_call_not_rate_limit(self, clock: FakeClock) -> None:
         case = next(c for c in RETRY_CASES if c.id == "openai_retry_413_too_large")
         _, exc, calls = _run_case(case)
@@ -673,7 +662,6 @@ class TestSc004NonTransient:
         assert exc.failure.es_limite_tasa is False
         assert exc.failure.aborto_inmediato is False
 
-    @red("1c")
     def test_request_too_large_with_huge_retry_after_stays_not_rate_limit(
         self, clock: FakeClock
     ) -> None:
@@ -684,7 +672,6 @@ class TestSc004NonTransient:
         assert calls == 1 and clock.total == 0
         assert exc.failure.es_limite_tasa is False
 
-    @red("1c")
     def test_retry_after_above_the_cap_names_the_requested_wait(self, clock: FakeClock) -> None:
         fn = Script(rl_error(headers={"retry-after": "3600"}))
         with pytest.raises(LLMCallFailure) as info:
@@ -719,8 +706,12 @@ def _run_case(case: FailurePayloadCase) -> tuple[Any, Exception | None, int]:
 class TestSc005OtherInfrastructureUnchanged:
     """Sin marca (verde hoy): timeout, red, 5xx y 529 siguen con 1 + infra_retries y 1, 2, 4 s."""
 
+    # `413_too_large` llega como `RateLimitError` (429 de tamano, FR-003 (iii)): 1 llamada,
+    # lo cubre `TestSc004NonTransient`.
     CASES = tuple(
-        c for c in RETRY_CASES if c.spec104_class == "infraestructura" and "429" not in c.id
+        c
+        for c in RETRY_CASES
+        if c.spec104_class == "infraestructura" and "429" not in c.id and "too_large" not in c.id
     )
 
     @pytest.mark.parametrize("case", CASES, ids=lambda c: c.id)
@@ -751,7 +742,6 @@ def _run_case_sleeping(
 # ---- 1c: aviso INFO (FR-005), aborto (FR-006) ----
 
 
-@red("1c")
 class TestInfoLine:
     LINE = re.compile(
         r"^Limite de tasa: rol=(?P<rol>\w+) modelo=(?P<modelo>\S+) "
@@ -809,7 +799,6 @@ class TestInfoLine:
         assert waits["seconds"] == pytest.approx(clock.total, abs=1e-3)
 
 
-@red("1c")
 class TestAbortDuringWait:
     def test_abort_set_by_another_thread_stops_at_the_next_chunk(
         self, make_clock: Callable[..., FakeClock], tracker: Any
@@ -855,7 +844,6 @@ class TestAbortDuringWait:
 # ---- 1c: corte por limite persistente (FR-013, SC-012) ----
 
 
-@red("1c")
 class TestSc012PersistentCut:
     def test_cut_bounds_the_total_wait_and_the_run_aborts_with_75(
         self, clock: FakeClock, tracker: Any, caplog: Any
@@ -957,8 +945,8 @@ class TestSc012PersistentCut:
         assert tracker.rate_limit_cut("task") is False
 
 
-@red("1d")
 class TestCutInterruptsWaitingThreads:
+    @red("1d")
     def test_wait_is_interrupted_within_one_chunk_when_another_thread_cuts(
         self, make_clock: Callable[..., FakeClock], tracker: Any
     ) -> None:
@@ -989,8 +977,8 @@ class TestCutInterruptsWaitingThreads:
 # ---- 1d: cooldown compartido por rol (FR-007, SC-007) ----
 
 
-@red("1d")
 class TestSc007Cooldown:
+    @red("1d")
     def test_other_calls_of_the_role_wait_for_the_cooldown_and_other_roles_do_not(
         self, make_clock: Callable[..., FakeClock], tracker: Any, caplog: Any
     ) -> None:
@@ -1031,6 +1019,7 @@ class TestSc007Cooldown:
         fn = Script(rl_error(headers={"retry-after": "1"}), "ok")
         assert call(fn, rate_limit_retries=1, rate_limit_max_wait=MAX_WAIT) == "ok"
 
+    @red("1d")
     def test_each_waking_thread_adds_its_own_jitter(
         self, make_clock: Callable[..., FakeClock], tracker: Any
     ) -> None:
@@ -1052,6 +1041,7 @@ class TestSc007Cooldown:
         assert all(10.0 <= w <= 10.25 + 1e-9 for w in waits)
         assert len(set(waits)) == 3
 
+    @red("1d")
     def test_time_sleep_noop_yields_a_single_cooldown_line(
         self, monkeypatch: pytest.MonkeyPatch, tracker: Any, caplog: Any
     ) -> None:
@@ -1067,3 +1057,56 @@ class TestSc007Cooldown:
         cooldown = [m for m in wait_lines(caplog) if "fuente=cooldown" in m]
         assert len(cooldown) == 1
         assert fn.calls == 1
+
+
+# ---- 1c: consola acotada al logger de limite de tasa (D6, FR-005, riesgo H3) ----
+
+
+@pytest.fixture
+def console() -> Iterator[logging.Logger]:
+    """Instala `enable_rate_limit_console` y deja el logger como estaba al terminar."""
+    from shared.llm.rate_limit import enable_rate_limit_console
+
+    rl_logger = logging.getLogger(LOGGER)
+    handlers, level = list(rl_logger.handlers), rl_logger.level
+    root_handlers = list(logging.getLogger().handlers)
+    enable_rate_limit_console()
+    yield rl_logger
+    rl_logger.handlers[:] = handlers
+    rl_logger.setLevel(level)
+    assert logging.getLogger().handlers == root_handlers
+
+
+class TestRateLimitConsole:
+    def test_wait_line_is_printed_with_the_info_prefix(
+        self, console: logging.Logger, clock: FakeClock, capsys: Any
+    ) -> None:
+        call(Script(rl_error(headers={"retry-after": "2"}), "ok"), rate_limit_retries=6)
+        out = capsys.readouterr().out
+        assert out.count("[INFO]  Limite de tasa: rol=task") == 1
+        assert f"modelo={MODEL}" in out
+
+    def test_is_idempotent_and_touches_only_its_logger(
+        self, console: logging.Logger, clock: FakeClock, capsys: Any
+    ) -> None:
+        from shared.llm.rate_limit import enable_rate_limit_console
+
+        before = list(console.handlers)
+        enable_rate_limit_console()
+        assert console.handlers == before
+        assert console.level == logging.INFO
+        assert logging.getLogger("shared.llm").handlers == []
+        call(Script(rl_error(headers={"retry-after": "1"}), "ok"), rate_limit_retries=6)
+        assert capsys.readouterr().out.count("[INFO]  Limite de tasa") == 1
+
+    def test_counter_failure_stays_warning_without_the_info_prefix(
+        self, console: logging.Logger, tracker: Any, capsys: Any, caplog: Any
+    ) -> None:
+        caplog.set_level(logging.INFO)
+        tracker.record(abort_failure())
+        (record,) = [r for r in caplog.records if r.getMessage().startswith("Falla de LLM")]
+        assert record.levelno == logging.WARNING
+        assert record.name != LOGGER
+        assert not record.name.startswith(LOGGER)
+        out = capsys.readouterr().out
+        assert "Falla de LLM" not in out and "[INFO]" not in out

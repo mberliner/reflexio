@@ -36,7 +36,7 @@ from gepa import EvaluationBatch, optimize
 from gepa_standalone.core.llm_factory import create_reflection_proposer
 from shared.llm import LLMCallFailure, LLMConfig, RunAborted, get_failure_tracker
 from shared.llm.dspy_lm import dspy_reflection_proposer
-from shared.llm.failures import DEFAULT_INFRA_RETRIES, FailureClass, LLMFailure
+from shared.llm.failures import FailureClass, LLMFailure
 from shared.llm.reflection import (
     ReflectionProposer,
     extract_instruction,
@@ -48,7 +48,7 @@ from tests.litellm_failure_payloads import (
     PROVIDER_KWARGS,
     FailurePayloadCase,
 )
-from tests.test_litellm_failure_mapping import intercept_httpx
+from tests.test_litellm_failure_mapping import expected_attempts, intercept_httpx
 
 SEED = "Answer the question."
 VALID = "Always answer yes."
@@ -122,7 +122,8 @@ def _assert_single_warning(caplog: pytest.LogCaptureFixture) -> None:
 
 
 def _expected_calls(case: FailurePayloadCase) -> int:
-    return 1 + DEFAULT_INFRA_RETRIES if case.spec104_class == "infraestructura" else 1
+    # SPEC-115 FR-003 (iii) y FR-004: el 429 va por su propio presupuesto.
+    return expected_attempts(case)
 
 
 def _patch_completion(monkeypatch: pytest.MonkeyPatch, content, finish_reason="stop") -> list:

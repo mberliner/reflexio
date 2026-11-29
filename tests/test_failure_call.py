@@ -27,7 +27,7 @@ from tests.litellm_failure_payloads import (
     RETRY_CASES,
     FailurePayloadCase,
 )
-from tests.test_litellm_failure_mapping import intercept_httpx
+from tests.test_litellm_failure_mapping import expected_attempts, intercept_httpx
 
 INFRA_RETRIES = 3
 _HTTP_200_OK = tuple(
@@ -85,9 +85,13 @@ class TestHttpCallCounts:
         assert case.expected_http_calls is not None
         # num_retries=0 fija el piso por proveedor (1 llamada; 2 en el bug 422 + drop_params)
         base = case.expected_http_calls["num_retries_0"]
-        expected_calls = (
-            base * (1 + INFRA_RETRIES) if case.spec104_class == "infraestructura" else base
-        )
+        # SPEC-115 FR-003 (iii) y FR-004: el 429 va por su propio presupuesto.
+        if case.expected_exception == "RateLimitError":
+            expected_calls = base * expected_attempts(case)
+        elif case.spec104_class == "infraestructura":
+            expected_calls = base * (1 + INFRA_RETRIES)
+        else:
+            expected_calls = base
 
         _, exc, calls = _run(case)
 

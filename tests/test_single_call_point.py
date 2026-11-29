@@ -32,7 +32,7 @@ import pytest
 from gepa_standalone.adapters.simple_rag_adapter import SimpleRAGAdapter
 from gepa_standalone.core.llm_factory import call_llm
 from shared.llm import LLMCallFailure, LLMConfig, RunAborted, get_failure_tracker
-from shared.llm.failures import DEFAULT_INFRA_RETRIES, FailureClass, LLMFailure
+from shared.llm.failures import FailureClass, LLMFailure
 from tests.conftest import make_completion_response
 from tests.litellm_failure_payloads import (
     ALL_FAILURE_CASES,
@@ -40,7 +40,7 @@ from tests.litellm_failure_payloads import (
     RETRY_CASES,
     FailurePayloadCase,
 )
-from tests.test_litellm_failure_mapping import intercept_httpx
+from tests.test_litellm_failure_mapping import expected_attempts, intercept_httpx
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PRODUCTION_PACKAGES = ("shared", "gepa_standalone", "dspy_gepa_poc")
@@ -67,8 +67,8 @@ def _litellm_globals(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 def _expected_calls(case: FailurePayloadCase, per_attempt: int = 1) -> int:
-    attempts = 1 + DEFAULT_INFRA_RETRIES if case.spec104_class == "infraestructura" else 1
-    return attempts * per_attempt
+    # SPEC-115 FR-003 (iii) y FR-004: el 429 va por su propio presupuesto.
+    return expected_attempts(case) * per_attempt
 
 
 def _abort_tracker() -> None:

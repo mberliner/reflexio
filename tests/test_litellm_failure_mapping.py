@@ -188,6 +188,25 @@ def _assert_exception_contract(case: FailurePayloadCase, exc: Exception | None) 
         assert inner.get("code") == case.expected_exc_psf_innererror_code
 
 
+# SPEC-115 FR-004 y C14: un 429 transitorio sin cabecera con el presupuesto por defecto
+# (6 reintentos, tope acumulado de 120 s) espera 5, 10, 20, 40 y 45 s: 6 llamadas.
+DEFAULT_RATE_LIMIT_CALLS = 6
+
+
+def expected_attempts(case: FailurePayloadCase) -> int:
+    """
+    Intentos del punto de llamada ante una falla persistente del payload (sin contar
+    el piso de LiteLLM por proveedor): 1, `1 + infra_retries` para `infraestructura`
+    (SPEC-104 FR-011) y, para el 429, el presupuesto propio de SPEC-115 (FR-004), o 1
+    si es el 429 de tamano "request too large" (FR-003 (iii)).
+    """
+    if case.spec104_class != "infraestructura":
+        return 1
+    if case.expected_exception != "RateLimitError":
+        return 1 + DEFAULT_INFRA_RETRIES
+    return 1 if "too_large" in case.id else DEFAULT_RATE_LIMIT_CALLS
+
+
 def _case_by_id(case_id: str) -> FailurePayloadCase:
     for case in ALL_FAILURE_CASES:
         if case.id == case_id:
@@ -417,14 +436,14 @@ class TestRetryHTTPCounts:
     def test_retry_counts_checked_lm(self, case: FailurePayloadCase) -> None:
         # SPEC-104 FR-011 / SC-009: CheckedLM con num_retries=0 y reintento propio
         # solo de infraestructura (default 3): 1 llamada, o 1 + 3 si es infraestructura.
+        # SPEC-115 FR-003 (iii) y FR-004: el 429 va por su propio presupuesto.
         cfg = LLMConfig(**{**PROVIDER_KWARGS[case.provider], "role": "task", "cache": False})
         lm = cfg.get_dspy_lm()
         assert lm.num_retries == 0
         with intercept_httpx(case) as calls, pytest.raises(LLMCallFailure) as exc_info:
             lm("hello")
         exc = exc_info.value
-        expected_calls = 1 + DEFAULT_INFRA_RETRIES if case.spec104_class == "infraestructura" else 1
-        assert len(calls) == expected_calls
+        assert len(calls) == expected_attempts(case)
         assert exc.failure.clase.value == case.spec104_class
         assert exc.failure.rol == "task"
         # Sin disfraz de ventana excedida (dspy 3.4+: el fallback de adapters solo

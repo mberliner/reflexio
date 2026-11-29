@@ -27,6 +27,7 @@ from gepa_standalone.universal_optimizer import UniversalOptimizer
 from shared.llm import FailureClass, LLMFailure, RunAborted, get_failure_tracker
 from shared.llm.reflection import ReflectionProposer
 from tests.conftest import make_completion_response
+from tests.test_litellm_failure_mapping import DEFAULT_RATE_LIMIT_CALLS
 
 BASE = "BASE"
 OPT = "OPT"
@@ -212,8 +213,8 @@ class TestReportedMetrics:
         def rule(model, system, user):
             if system == BASE and user == "v2":
                 seen_v2.append(user)
-                # 1 intento + 3 reintentos de infraestructura: la primera repeticion queda NE.
-                if len(seen_v2) <= 4:
+                # Presupuesto del 429 agotado (SPEC-115 FR-004): la primera repeticion queda NE.
+                if len(seen_v2) <= DEFAULT_RATE_LIMIT_CALLS:
                     return _rate_limit()
             return "greeting"
 
@@ -374,8 +375,8 @@ class TestAbortByState:
         with pytest.raises(RunAborted, match="infraestructura"):
             opt._eval_repeated(opt.val_data, {"system_prompt": BASE})
 
-        # v0..v2 sanos (3) + v3 con 1+3 reintentos (4) = 7; 0 de la 2da repeticion.
-        assert len(completion.calls) == 7
+        # v0..v2 sanos (3) + v3 con el presupuesto del 429 (SPEC-115 FR-004); 0 de la 2da.
+        assert len(completion.calls) == 3 + DEFAULT_RATE_LIMIT_CALLS
         assert get_failure_tracker().snapshot()["attempts"]["task"] == 4
 
     def test_run_does_not_reach_save_results_when_aborted(self, monkeypatch):

@@ -32,10 +32,12 @@ from .failures import (
     classify_response,
     get_failure_tracker,
 )
+from .rate_limit import enable_rate_limit_console
 from .usage import UsageTracker, get_tracker, record_usage
 
 __all__ = [
     "EXIT_RATE_LIMIT",
+    "enable_rate_limit_console",
     "BaselineOutcome",
     "BaselineProbe",
     "attribute_failure",

@@ -43,7 +43,7 @@ from tests.conftest import (
     repo_dspy_gepa,
 )
 from tests.litellm_failure_payloads import ALL_FAILURE_CASES, PROVIDER_KWARGS, FailurePayloadCase
-from tests.test_litellm_failure_mapping import intercept_httpx
+from tests.test_litellm_failure_mapping import expected_attempts, intercept_httpx
 
 TASK_MODEL = "openai/gpt-4o-mini"
 REFLECTION_MODEL = "openai/gpt-4o"
@@ -212,8 +212,8 @@ class TestEveryClassIsCountedOnce:
         assert pred.failure.atribucion == expected_attr
         assert pred.evaluated is False
         assert score == 0.0
-        attempts = 4 if case.spec104_class == "infraestructura" else 1
-        assert calls == attempts
+        # SPEC-115 FR-003 (iii) y FR-004: el 429 va por su propio presupuesto.
+        assert calls == expected_attempts(case)
 
         snapshot = get_failure_tracker().snapshot()
         assert sum(sum(by_role.values()) for by_role in snapshot["counts"].values()) == 1
