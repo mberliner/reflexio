@@ -472,7 +472,15 @@ con `--jobs 1`, `--config` restantes saltados, salida 75) en
 `tests/test_seed_protocol.py`. Vigentes tras 4a (`e0fc52b`): docs de FR-004, FR-005,
 FR-009, FR-010, FR-011 y FR-012 (`docs/GEPA_MANEJO_ERRORES.md`, `docs/LLM_CONFIG.md`,
 `docs/YAML_CONFIG_REFERENCE.md`, `docs/METADATA_REPRODUCIBILIDAD.md`,
-`docs/DEVELOPMENT.md`, `docs/PROTOCOLO_N_SEEDS.md`). Pendientes: enmiendas de
+`docs/DEVELOPMENT.md`, `docs/PROTOCOLO_N_SEEDS.md`). Vigentes tras 4a-fix
+(`0d2b8b1`): FR-010 y FR-011 en `baseline_only.py` (sonda por limite de tasa sale
+con 75, `tests/test_rate_limit_exit.py`), FR-005 consola en los tres `main()`
+(`tests/test_rate_limit_exit.py`, logger restaurado entre tests), SC-006 `cortes`
+en consola igual a `run.json` en ambos orquestadores
+(`tests/test_sc005_logs_vs_run_json.py`), FR-013 corte activado durante la espera
+de cooldown de una llamada que ya espero (`shared/llm/call.py`,
+`tests/test_rate_limit_wait.py`) y docs de FR-003 (ii) y (iii) y FR-011
+(`docs/GEPA_MANEJO_ERRORES.md`, `docs/LLM_CONFIG.md`). Pendientes: enmiendas de
 SPEC-104, SPEC-105 y SPEC-106 (4b).
 
 | Requisito | Derivado previsto (codigo/test/config) |
