@@ -11,14 +11,20 @@ from __future__ import annotations
 
 import copy
 import logging
+import math
 import threading
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Any
 
+from .rate_limit import RateLimitState
+
 logger = logging.getLogger(__name__)
 
 ROLES = ("task", "judge", "reflection")
+
+# Codigo de salida ante un aborto por limite del proveedor (SPEC-115 FR-010, EX_TEMPFAIL).
+EXIT_RATE_LIMIT = 75
 
 
 class FailureClass(StrEnum):
@@ -45,6 +51,9 @@ class LLMFailure:
     atribucion: str | None = None  # "candidato" | "externa" | None
     # `finish_reason` de la llamada baseline de la atribucion (FR-004); None sin atribuir.
     baseline_finish_reason: str | None = None
+    # SPEC-115: 429 por limite de tasa (D2); `aborto_inmediato` = `insufficient_quota` (C16).
+    es_limite_tasa: bool = False
+    aborto_inmediato: bool = False
 
 
 class LLMCallFailure(Exception):  # noqa: N818 - nombre fijado por D1
@@ -218,6 +227,10 @@ DEFAULT_THRESHOLDS: dict[str, dict[str, float]] = {
 }
 DEFAULT_MIN_ATTEMPTS: dict[str, int] = {"task": 20, "judge": 20, "reflection": 4}
 DEFAULT_INFRA_RETRIES = 3
+DEFAULT_RATE_LIMIT_RETRIES = 6
+DEFAULT_RATE_LIMIT_MAX_WAIT = 120.0
+# Motivo del aborto inmediato por `insufficient_quota` (C16); `is_rate_limit_abort` lo reconoce.
+MOTIVO_ABORTO_INMEDIATO = "Limite del proveedor sin recuperacion (insufficient_quota)"
 
 
 def count_key(failure: LLMFailure) -> str:
@@ -253,6 +266,10 @@ class FailureTracker:
         self._thresholds = copy.deepcopy(DEFAULT_THRESHOLDS)
         self._min_attempts = dict(DEFAULT_MIN_ATTEMPTS)
         self._infra_retries = DEFAULT_INFRA_RETRIES
+        self._rate_limit_retries = DEFAULT_RATE_LIMIT_RETRIES
+        self._rate_limit_max_wait = DEFAULT_RATE_LIMIT_MAX_WAIT
+        self._rate_limit_failures: dict[str, int] = dict.fromkeys(ROLES, 0)
+        self._rl = RateLimitState(ROLES, self._lock)
 
     def reset(self) -> None:
         """Limpia conteos, intentos, casos y aborto, y restaura la configuracion por defecto."""
@@ -265,6 +282,16 @@ class FailureTracker:
             return self._infra_retries
 
     @property
+    def rate_limit_retries(self) -> int:
+        with self._lock:
+            return self._rate_limit_retries
+
+    @property
+    def rate_limit_max_wait(self) -> float:
+        with self._lock:
+            return self._rate_limit_max_wait
+
+    @property
     def aborted(self) -> bool:
         with self._lock:
             return self._abort is not None
@@ -274,6 +301,8 @@ class FailureTracker:
         thresholds: dict[str, dict[str, float]] | None = None,
         min_attempts: dict[str, int] | None = None,
         infra_retries: int | None = None,
+        rate_limit_retries: int | None = None,
+        rate_limit_max_wait: float | None = None,
     ) -> None:
         """Mezcla parcial sobre los defaults; valores invalidos son `ValueError`."""
         for clave, by_role in (thresholds or {}).items():
@@ -295,6 +324,23 @@ class FailureTracker:
         )
         if bad_retries:
             raise ValueError(f"infra_retries debe ser un entero >= 0: {infra_retries!r}")
+        bad_rl_retries = rate_limit_retries is not None and (
+            not isinstance(rate_limit_retries, int)
+            or isinstance(rate_limit_retries, bool)
+            or rate_limit_retries < 0
+        )
+        if bad_rl_retries:
+            raise ValueError(f"rate_limit_retries debe ser un entero >= 0: {rate_limit_retries!r}")
+        bad_max_wait = rate_limit_max_wait is not None and (
+            not isinstance(rate_limit_max_wait, (int, float))
+            or isinstance(rate_limit_max_wait, bool)
+            or not math.isfinite(rate_limit_max_wait)
+            or rate_limit_max_wait < 0
+        )
+        if bad_max_wait:
+            raise ValueError(
+                f"rate_limit_max_wait debe ser un numero finito >= 0: {rate_limit_max_wait!r}"
+            )
         with self._lock:
             new_thr = copy.deepcopy(self._thresholds)
             for clave, by_role in (thresholds or {}).items():
@@ -307,6 +353,10 @@ class FailureTracker:
             self._min_attempts = new_min
             if infra_retries is not None:
                 self._infra_retries = infra_retries
+            if rate_limit_retries is not None:
+                self._rate_limit_retries = rate_limit_retries
+            if rate_limit_max_wait is not None:
+                self._rate_limit_max_wait = rate_limit_max_wait
 
     # ---- registro ----
 
@@ -335,6 +385,8 @@ class FailureTracker:
                     )
                     return
                 self._dato_cases.add(failure.case_id)
+            if failure.es_limite_tasa:
+                self._rate_limit_failures[rol] += 1
             by_role = self._counts.setdefault(clave, {})
             by_role[rol] = by_role.get(rol, 0) + 1
             self._last[(clave, rol)] = failure
@@ -357,7 +409,72 @@ class FailureTracker:
             self._settle_pending_locked(failure, clave)
             if failure.clase == FailureClass.configuracion and self._abort is None:
                 self._abort_locked(failure, "Falla de configuracion", clave=clave)
+            if failure.aborto_inmediato and self._abort is None:
+                self._abort_locked(failure, MOTIVO_ABORTO_INMEDIATO, clave=clave)
             self._evaluate_locked(rol)
+
+    # ---- limite de tasa (SPEC-115) ----
+
+    def start_rate_limit_wait(self, rol: str) -> None:
+        """Suma una espera de limite de tasa del rol (una linea `INFO` = una espera)."""
+        _check_role(rol)
+        with self._lock:
+            self._rl.start_wait_locked(rol)
+
+    def add_rate_limit_seconds(self, rol: str, seconds: float) -> None:
+        """Suma al rol los segundos dormidos en una espera."""
+        _check_role(rol)
+        with self._lock:
+            self._rl.add_seconds_locked(rol, seconds)
+
+    def extend_cooldown(self, rol: str, until: float) -> None:
+        """Cooldown del rol hasta `until` (reloj de `rate_limit`); conserva el maximo."""
+        _check_role(rol)
+        with self._lock:
+            self._rl.extend_cooldown_locked(rol, until)
+
+    def cooldown_until(self, rol: str) -> float:
+        """Fin del cooldown del rol (`-inf` si no hay)."""
+        _check_role(rol)
+        with self._lock:
+            return self._rl.cooldown_until_locked(rol)
+
+    def activate_rate_limit_cut(self, rol: str) -> bool:
+        """Activa el corte del rol y limpia su cooldown; True solo si no estaba activo."""
+        _check_role(rol)
+        with self._lock:
+            return self._rl.activate_cut_locked(rol)
+
+    def clear_rate_limit_cut(self, rol: str) -> bool:
+        """Levanta el corte del rol; True si estaba activo."""
+        _check_role(rol)
+        with self._lock:
+            return self._rl.clear_cut_locked(rol)
+
+    def rate_limit_cut(self, rol: str) -> bool:
+        _check_role(rol)
+        with self._lock:
+            return self._rl.cut_locked(rol)
+
+    def is_rate_limit_abort(self) -> bool:
+        """True si el aborto fijado se debe al limite del proveedor (FR-010, SC-008)."""
+        with self._lock:
+            state = self._abort
+            if state is None:
+                return False
+            rol = state["failure"].rol
+            if state["motivo"] == MOTIVO_ABORTO_INMEDIATO:
+                return True
+            if rol not in ROLES:
+                return False
+            clave = state["clave"]
+            if clave == "infraestructura":
+                den = self._counts.get("infraestructura", {}).get(rol, 0)
+            elif clave == "total":
+                den = sum(by_role.get(rol, 0) for by_role in self._counts.values())
+            else:
+                return False
+            return den > 0 and self._rate_limit_failures[rol] / den > 0.5
 
     # ---- umbrales y aborto ----
 
@@ -495,6 +612,7 @@ class FailureTracker:
                 "entrada_dato": sorted(self._dato_cases),
                 "aborted": state is not None,
                 "abort": abort,
+                "rate_limit_waits": self._rl.snapshot_locked(),
             }
 
 

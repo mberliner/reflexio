@@ -292,7 +292,6 @@ class TestFailuresSection:
         errors = BaseConfigValidator.validate(self._config(failures=section))
         assert errors and any(fragment in e for e in errors), errors
 
-    @pytest.mark.xfail(strict=True, reason="SPEC-115 1b")
     @pytest.mark.parametrize(
         "section",
         [
@@ -305,7 +304,6 @@ class TestFailuresSection:
         """SPEC-115 SC-011: claves nuevas de `failures` con valores validos."""
         assert BaseConfigValidator.validate(self._config(failures=section)) == []
 
-    @pytest.mark.xfail(strict=True, reason="SPEC-115 1b")
     @pytest.mark.parametrize(
         "section, fragment",
         [

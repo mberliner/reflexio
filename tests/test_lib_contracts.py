@@ -215,6 +215,7 @@ SURFACES: dict[str, str] = {
     "gepa.GEPAResult": "`best_candidate`, `candidates`, `val_aggregate_scores`, `best_idx`, ...",
     "litellm.completion": "parametros que pasa el punto de llamada (`checked_response`)",
     "litellm.exceptions": "clase, `status_code` y `body` de las excepciones (SPEC-104 SC-009)",
+    "litellm.response_headers": "cabeceras del 429 en `litellm_response_headers` (SPEC-115 FR-002)",
     "litellm.response": "`finish_reason`, `content`, `refusal` de la respuesta 200 (SPEC-104)",
     "litellm.capabilities": "`supports_*` y `get_supported_openai_params` (pistas del engine)",
     "litellm.drop_params": "kwarg `drop_params` de `completion` (`_raw_completion`, FR-014)",
@@ -557,6 +558,11 @@ class TestRateLimitContracts:
         assert len(getattr(getattr(exc, "response", None), "headers", {}) or {}) == 0
         assert getattr(exc, "headers", None) is None
 
+    def test_headers_contract_for_the_mutation(self) -> None:
+        """Una cabecera `Retry-After` llega a `litellm_response_headers` (FR-002)."""
+        exc = self._error("azure_429_tpm")
+        assert "retry-after" in (getattr(exc, "litellm_response_headers", None) or {})
+
 
 # ==================== SC-006: el contrato se pone rojo ====================
 
@@ -847,6 +853,22 @@ def _errors_mapped_to_api_error(mp: pytest.MonkeyPatch) -> None:
     mp.setattr(litellm, "completion", completion)
 
 
+def _headers_moved_out_of_litellm_response_headers(mp: pytest.MonkeyPatch) -> None:
+    """LiteLLM deja de poner las cabeceras del 429 en `litellm_response_headers`."""
+    original = litellm.completion
+
+    def completion(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return original(*args, **kwargs)
+        except litellm.RateLimitError as exc:
+            moved = dict(getattr(exc, "litellm_response_headers", None) or {})
+            exc.litellm_response_headers = None
+            exc.headers = moved
+            raise
+
+    mp.setattr(litellm, "completion", completion)
+
+
 def _finish_reason_normalized_to_stop(mp: pytest.MonkeyPatch) -> None:
     original = litellm.completion
 
@@ -1133,6 +1155,12 @@ MUTATIONS: tuple[Mutation, ...] = (
         "LiteLLM mapea los 400 a APIError",
         _errors_mapped_to_api_error,
         _exception_mapping,
+    ),
+    Mutation(
+        "litellm.response_headers",
+        "LiteLLM mueve las cabeceras del 429 fuera de litellm_response_headers",
+        _headers_moved_out_of_litellm_response_headers,
+        _own(TestRateLimitContracts, "test_headers_contract_for_the_mutation"),
     ),
     Mutation(
         "litellm.response",

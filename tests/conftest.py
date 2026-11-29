@@ -6,6 +6,8 @@ import csv
 import json
 import logging
 import os
+import threading
+from collections.abc import Callable, Iterator
 from unittest.mock import MagicMock
 
 import litellm
@@ -18,6 +20,7 @@ from openai.types.chat import ChatCompletion
 import dspy_gepa_poc.config  # noqa: F401  (carga su .env al importarse)
 import gepa_standalone.config  # noqa: F401  (carga su .env al importarse)
 from shared.llm.failures import get_failure_tracker
+from shared.llm.rate_limit import use_clock
 from shared.llm.usage import get_tracker as get_usage_tracker
 
 
@@ -124,6 +127,59 @@ def project_warnings(
         if r.name.split(".", 1)[0] in PROJECT_LOGGER_ROOTS
         and (r.levelno >= logging.WARNING if include_errors else r.levelno == logging.WARNING)
     ]
+
+
+NOW_WALL = 1_700_000_000.0
+
+
+class FakeClock:
+    """Reloj simulado y thread-safe (SPEC-115 D15): `sleep` avanza el tiempo."""
+
+    def __init__(
+        self,
+        uniform: Callable[[float, float], float] | None = None,
+        on_sleep: Callable[[float], None] | None = None,
+    ) -> None:
+        self._lock = threading.Lock()
+        self.now = 1000.0
+        self.sleeps: list[tuple[str, float]] = []
+        self._uniform = uniform or (lambda a, b: (a + b) / 2)
+        self.on_sleep = on_sleep
+
+    def monotonic(self) -> float:
+        with self._lock:
+            return self.now
+
+    def time(self) -> float:
+        with self._lock:
+            return NOW_WALL + (self.now - 1000.0)
+
+    def sleep(self, seconds: float) -> None:
+        hook, self.on_sleep = self.on_sleep, None  # una sola vez: sin recursion
+        if hook is not None:
+            hook(seconds)
+        with self._lock:
+            self.sleeps.append((threading.current_thread().name, seconds))
+            self.now += seconds
+
+    def uniform(self, a: float, b: float) -> float:
+        return self._uniform(a, b)
+
+    @property
+    def durations(self) -> list[float]:
+        return [s for _, s in self.sleeps]
+
+    @property
+    def total(self) -> float:
+        return sum(self.durations)
+
+
+@pytest.fixture(autouse=True)
+def fake_clock() -> Iterator[FakeClock]:
+    """Ningun test duerme por limite de tasa aunque no lo sepa; expone las esperas."""
+    clock = FakeClock()
+    with use_clock(clock):
+        yield clock
 
 
 @pytest.fixture(autouse=True)

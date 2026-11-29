@@ -3,8 +3,8 @@ Tests RED de SPEC-115 subfase 1a: espera ante limite de tasa del proveedor (429)
 
 Sin red y sin dormir (D15): las respuestas HTTP se inyectan en `httpx.Client.send`
 (payloads de `tests/litellm_failure_payloads.py`) o se simula la excepcion con
-`litellm.RateLimitError`; el reloj es un `FakeClock` provisorio que avanza con
-`sleep` (pasa a `tests/conftest.py` en 1b). Los simbolos que aun no existen
+`litellm.RateLimitError`; el reloj es el `FakeClock` de `tests/conftest.py`, que avanza con
+`sleep`. Los simbolos que aun no existen
 (`shared.llm.rate_limit`, parametros nuevos de `call_with_infra_retry`) se
 importan dentro del test para que el RED sea `xfail` y no un error de coleccion.
 
@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import logging
 import re
-import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack
@@ -39,6 +38,7 @@ from shared.llm.failures import (
     root_exception,
     with_case,
 )
+from tests.conftest import NOW_WALL, FakeClock
 from tests.litellm_failure_payloads import (
     PROVIDER_KWARGS,
     RATE_LIMIT_CASES,
@@ -52,7 +52,6 @@ from tests.test_litellm_failure_mapping import _call_completion, intercept_httpx
 
 LOGGER = "shared.llm.rate_limit"
 MODEL = "azure/gpt-4.1-mini"
-NOW_WALL = 1_700_000_000.0
 MAX_WAIT = 120.0
 
 
@@ -61,49 +60,7 @@ def red(sub: str) -> pytest.MarkDecorator:
     return pytest.mark.xfail(strict=True, reason=f"SPEC-115 {sub}")
 
 
-# ---- reloj simulado (D15) ----
-
-
-class FakeClock:
-    """Reloj simulado y thread-safe: `sleep` avanza el tiempo y registra la espera."""
-
-    def __init__(
-        self,
-        uniform: Callable[[float, float], float] | None = None,
-        on_sleep: Callable[[float], None] | None = None,
-    ) -> None:
-        self._lock = threading.Lock()
-        self.now = 1000.0
-        self.sleeps: list[tuple[str, float]] = []
-        self._uniform = uniform or (lambda a, b: (a + b) / 2)
-        self.on_sleep = on_sleep
-
-    def monotonic(self) -> float:
-        with self._lock:
-            return self.now
-
-    def time(self) -> float:
-        with self._lock:
-            return NOW_WALL + (self.now - 1000.0)
-
-    def sleep(self, seconds: float) -> None:
-        hook, self.on_sleep = self.on_sleep, None  # una sola vez: sin recursion
-        if hook is not None:
-            hook(seconds)
-        with self._lock:
-            self.sleeps.append((threading.current_thread().name, seconds))
-            self.now += seconds
-
-    def uniform(self, a: float, b: float) -> float:
-        return self._uniform(a, b)
-
-    @property
-    def durations(self) -> list[float]:
-        return [s for _, s in self.sleeps]
-
-    @property
-    def total(self) -> float:
-        return sum(self.durations)
+# ---- reloj simulado (D15): `FakeClock` vive en `tests/conftest.py` ----
 
 
 def _low(a: float, _b: float) -> float:
@@ -221,7 +178,6 @@ def abort_failure(rol: str = "task") -> LLMFailure:
 # ---- 1b: funciones puras (FR-002, FR-003, D1) ----
 
 
-@red("1b")
 class TestRetryAfterSeconds:
     @staticmethod
     def _parse(headers: dict[str, str], now_wall: float = NOW_WALL) -> Any:
@@ -271,7 +227,6 @@ class TestRetryAfterSeconds:
         assert self._parse(headers) is None
 
 
-@red("1b")
 class TestResponseHeaders:
     def test_returns_litellm_response_headers_when_present(self) -> None:
         from shared.llm.rate_limit import response_headers
@@ -286,7 +241,6 @@ class TestResponseHeaders:
         assert len(response_headers(root)) == 0
 
 
-@red("1b")
 class TestIsRateLimit:
     def test_rate_limit_error_class(self) -> None:
         from shared.llm.rate_limit import is_rate_limit
@@ -307,7 +261,6 @@ class TestIsRateLimit:
         assert not is_rate_limit(ValueError("429"))
 
 
-@red("1b")
 class TestDecide:
     @staticmethod
     def _decide(exc: BaseException, max_wait: float = MAX_WAIT) -> Any:
@@ -387,7 +340,6 @@ class TestDecide:
         assert d.transitorio and d.es_limite_tasa is True
 
 
-@red("1b")
 class TestWaitFormulas:
     @pytest.mark.parametrize(
         ("n", "base"), [(0, 5), (1, 10), (2, 20), (3, 40), (4, 60), (5, 60), (9, 60)]
@@ -432,7 +384,6 @@ class TestWaitFormulas:
 # ---- 1b: SC-002 por proveedor (httpx interceptado) ----
 
 
-@red("1b")
 class TestSc002HeadersByProvider:
     @pytest.mark.parametrize("case", RATE_LIMIT_CASES, ids=lambda c: c.id)
     def test_header_read_from_the_real_exception(self, case: FailurePayloadCase) -> None:
@@ -516,8 +467,8 @@ def _checked(responses: list[tuple[int, dict[str, str], Any]], **kwargs: Any) ->
             return None, exc, requests
 
 
-@red("1c")
 class TestSc001HeaderWaitThenSuccess:
+    @red("1c")
     def test_waits_at_least_the_header_then_the_case_is_evaluated(
         self, make_clock: Callable[..., FakeClock], tracker: Any, caplog: Any
     ) -> None:
@@ -540,6 +491,7 @@ class TestSc001HeaderWaitThenSuccess:
         assert len(requests) == 3
         assert len(set(requests)) == 1  # mismo deployment, mismo modelo, mismo cuerpo
 
+    @red("1c")
     def test_line_carries_the_model_taken_from_kwargs(
         self, make_clock: Callable[..., FakeClock], caplog: Any
     ) -> None:
@@ -697,8 +649,8 @@ class TestCumulativeCapPerCall:
         assert clock.total <= 30.0 + 1e-6
 
 
-@red("1c")
 class TestSc004NonTransient:
+    @red("1c")
     def test_insufficient_quota_one_call_no_wait_and_immediate_abort_flag(
         self, clock: FakeClock, tracker: Any
     ) -> None:
@@ -712,6 +664,7 @@ class TestSc004NonTransient:
         assert failure.aborto_inmediato is True
         assert "insufficient_quota" in str(info.value)
 
+    @red("1c")
     def test_request_too_large_payload_one_call_not_rate_limit(self, clock: FakeClock) -> None:
         case = next(c for c in RETRY_CASES if c.id == "openai_retry_413_too_large")
         _, exc, calls = _run_case(case)
@@ -720,6 +673,7 @@ class TestSc004NonTransient:
         assert exc.failure.es_limite_tasa is False
         assert exc.failure.aborto_inmediato is False
 
+    @red("1c")
     def test_request_too_large_with_huge_retry_after_stays_not_rate_limit(
         self, clock: FakeClock
     ) -> None:
@@ -730,6 +684,7 @@ class TestSc004NonTransient:
         assert calls == 1 and clock.total == 0
         assert exc.failure.es_limite_tasa is False
 
+    @red("1c")
     def test_retry_after_above_the_cap_names_the_requested_wait(self, clock: FakeClock) -> None:
         fn = Script(rl_error(headers={"retry-after": "3600"}))
         with pytest.raises(LLMCallFailure) as info:

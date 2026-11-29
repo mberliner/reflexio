@@ -14,7 +14,14 @@ from .csv_validator import CSVValidator
 from .errors import ValidationError, format_validation_errors
 
 # Claves permitidas de la seccion opcional `failures` (SPEC-104 FR-006, D7).
-FAILURES_KEYS = ("infra_retries", "judge_retries", "min_attempts", "thresholds")
+FAILURES_KEYS = (
+    "infra_retries",
+    "judge_retries",
+    "min_attempts",
+    "thresholds",
+    "rate_limit_retries",
+    "rate_limit_max_wait",
+)
 
 
 class BaseConfigValidator:
@@ -131,7 +138,8 @@ class BaseConfigValidator:
         Validate the optional `failures` section (SPEC-104 FR-006, D7).
 
         Shape: `{infra_retries: int, judge_retries: int, min_attempts: {role: int},
-        thresholds: {key: {role: rate in [0, 1]}}}`. A missing section is valid
+        thresholds: {key: {role: rate in [0, 1]}}, rate_limit_retries: int,
+        rate_limit_max_wait: number >= 0}`. A missing section is valid
         (defaults apply). Values are checked with the same rules the failure
         counter enforces, so an invalid value fails here, before spending tokens.
 
@@ -177,6 +185,8 @@ class BaseConfigValidator:
                 thresholds=section.get("thresholds"),
                 min_attempts=section.get("min_attempts"),
                 infra_retries=section.get("infra_retries"),
+                rate_limit_retries=section.get("rate_limit_retries"),
+                rate_limit_max_wait=section.get("rate_limit_max_wait"),
             )
         except ValueError as e:
             errors.append(f"Invalid 'failures' section: {e}")

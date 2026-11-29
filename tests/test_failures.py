@@ -510,9 +510,7 @@ class TestFailureTrackerThresholds:
         assert tracker.aborted
 
 
-# ============ SPEC-115 (1a, GREEN en 1b): limite de tasa en el contador ============
-
-_RED_1B = pytest.mark.xfail(strict=True, reason="SPEC-115 1b")
+# ============ SPEC-115 (1a RED, 1b GREEN): limite de tasa en el contador ============
 
 
 def _rl(rol: str = "task", *, rate_limit: bool = True, inmediato: bool = False) -> Any:
@@ -527,7 +525,6 @@ def _rl(rol: str = "task", *, rate_limit: bool = True, inmediato: bool = False) 
     )
 
 
-@_RED_1B
 class TestRateLimitFailureFields:
     def test_defaults_keep_existing_constructions_valid(self) -> None:
         f = _failures()
@@ -549,7 +546,6 @@ class TestRateLimitFailureFields:
         assert f.count_key(_rl()) == f.count_key(_rl(rate_limit=False))
 
 
-@_RED_1B
 class TestRateLimitConfigure:
     def test_defaults(self, tracker: Any) -> None:
         assert tracker.rate_limit_retries == 6
@@ -583,7 +579,6 @@ class TestRateLimitConfigure:
         assert (tracker.rate_limit_retries, tracker.rate_limit_max_wait) == (6, 120.0)
 
 
-@_RED_1B
 class TestRateLimitWaitsInSnapshot:
     def test_all_roles_start_at_zero(self, tracker: Any) -> None:
         f = _failures()
@@ -621,7 +616,6 @@ class TestSnapshotKeys:
         assert {"counts", "attempts", "unique_cases", "entrada_dato", "aborted", "abort"} <= keys
 
 
-@_RED_1B
 class TestRateLimitCut:
     def test_activate_is_true_only_the_first_time_and_counts_once(self, tracker: Any) -> None:
         assert tracker.rate_limit_cut("task") is False
@@ -669,7 +663,6 @@ class TestRateLimitCut:
         assert tracker.snapshot()["rate_limit_waits"]["task"]["cortes"] == 1
 
 
-@_RED_1B
 class TestIsRateLimitAbort:
     """SC-008 sobre el estado del contador (no sobre la excepcion)."""
 
