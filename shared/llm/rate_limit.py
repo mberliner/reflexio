@@ -99,7 +99,10 @@ class _CurrentStdoutHandler(logging.StreamHandler):
         super().__init__(sys.stdout)
 
     def emit(self, record: logging.LogRecord) -> None:
-        self.setStream(sys.stdout)
+        # Asignacion directa: `setStream` hace `flush` del stream anterior fuera del `try`
+        # de `emit` y rompe la llamada si ese stream ya esta cerrado. El lock lo toma
+        # `Handler.handle`.
+        self.stream = sys.stdout
         super().emit(record)
 
 

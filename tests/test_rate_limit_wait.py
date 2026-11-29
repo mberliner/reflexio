@@ -14,8 +14,10 @@ Marcas `xfail(strict=True)` por subfase que las cierra (plan SPEC-115, 1a):
 
 from __future__ import annotations
 
+import io
 import logging
 import re
+import sys
 import time
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack
@@ -633,11 +635,30 @@ class TestCumulativeCapPerCall:
         assert clock.total == pytest.approx(20.0)  # la segunda pediria 20 s con 10 s de resto
         assert fn.calls == 2
 
-    def test_header_waits_never_exceed_the_cap_in_total(self, clock: FakeClock) -> None:
-        fn = Script(rl_error(headers={"retry-after": "7"}))
+    def test_header_waits_never_exceed_the_cap_in_total(
+        self, make_clock: Callable[..., FakeClock], tracker: Any
+    ) -> None:
+        # FR-002 (iteracion 5, M1): lo pedido suma a lo sumo el tope; lo dormido lo
+        # excede a lo sumo en el jitter de 0.25 s por espera con cabecera.
+        clock = make_clock(uniform=_high)
+        fn = Script(rl_error(headers={"retry-after": "10"}))
         with pytest.raises(LLMCallFailure):
             call(fn, rate_limit_retries=50, rate_limit_max_wait=30.0)
-        assert clock.total <= 30.0 + 1e-6
+        waits = rate_waits(tracker)["waits"]
+        assert waits == 3 and fn.calls == 4
+        assert 10.0 * waits <= 30.0 + 1e-6
+        assert clock.total <= 30.0 + 0.25 * waits + 1e-6
+        assert clock.total > 30.0  # el jitter positivo no se descuenta del tope (C14 a)
+
+    def test_repeated_retry_after_60_with_high_jitter_still_waits_twice(
+        self, make_clock: Callable[..., FakeClock], tracker: Any
+    ) -> None:
+        clock = make_clock(uniform=_high)
+        fn = Script(rl_error(headers={"retry-after": "60"}))
+        with pytest.raises(LLMCallFailure):
+            call(fn, rate_limit_retries=6, rate_limit_max_wait=MAX_WAIT)
+        assert rate_waits(tracker)["waits"] == 2 and fn.calls == 3
+        assert clock.total == pytest.approx(120.5)
 
 
 class TestSc004NonTransient:
@@ -840,6 +861,47 @@ class TestAbortDuringWait:
             call(Script("ok"))
         assert tracker.is_rate_limit_abort() is True
 
+    def test_insufficient_quota_sets_the_abort_at_the_call_point_and_one_error(
+        self, clock: FakeClock, tracker: Any, caplog: Any
+    ) -> None:
+        # Revision de 1c, A2: el aborto no espera a `record` (atribucion, hilos de DSPy).
+        caplog.set_level(logging.ERROR)
+
+        def errors() -> list[str]:
+            return [
+                r.getMessage()
+                for r in caplog.records
+                if r.levelno == logging.ERROR and "Corrida abortada" in r.getMessage()
+            ]
+
+        with pytest.raises(LLMCallFailure) as info:
+            call(Script(rl_error(body={"code": "insufficient_quota"})))
+        assert tracker.aborted
+        assert tracker.is_rate_limit_abort() is True
+        assert errors() == []  # pendiente hasta que el envoltorio la cuente
+        with pytest.raises(RunAborted):
+            call(Script("ok"))
+        tracker.record(with_case(info.value.failure, "c1"))
+        assert len(errors()) == 1
+        assert tracker.snapshot()["abort"]["conteo"] == 1
+        assert len(errors()) == 1
+
+    def test_abort_set_while_the_call_is_in_flight_counts_no_wait(
+        self, clock: FakeClock, tracker: Any, caplog: Any
+    ) -> None:
+        # Revision de 1c, B1: `check_abort` antes de contar la espera y de emitir la linea.
+        caplog.set_level(logging.INFO, logger=LOGGER)
+
+        def fn() -> Any:
+            tracker.abort(abort_failure("judge"), "otro hilo")
+            raise rl_error(headers={"retry-after": "2"})
+
+        with pytest.raises(RunAborted):
+            call(fn, rate_limit_retries=6, rate_limit_max_wait=MAX_WAIT)
+        assert rate_waits(tracker)["waits"] == 0
+        assert wait_lines(caplog) == []
+        assert clock.sleeps == []
+
 
 # ---- 1c: corte por limite persistente (FR-013, SC-012) ----
 
@@ -930,12 +992,16 @@ class TestSc012PersistentCut:
         self, make_clock: Callable[..., FakeClock], tracker: Any
     ) -> None:
         clock = make_clock(on_sleep=lambda _s: tracker.activate_rate_limit_cut("task"))
+        # FR-013 (iteracion 5, M2): el corte se consulta al terminar cada tramo; una
+        # espera de 5 s o menos tampoco hace la llamada siguiente.
         fn = Script(rl_error(headers={"retry-after": "4"}))
         with pytest.raises(LLMCallFailure) as info:
             call(fn, rate_limit_retries=6, rate_limit_max_wait=MAX_WAIT)
-        assert fn.calls == 2
+        assert fn.calls == 1
         assert len(clock.sleeps) == 1
+        assert "corte" in str(info.value)
         assert info.value.failure.es_limite_tasa is True
+        assert info.value.failure.clase == FailureClass.infraestructura
 
     def test_non_transient_429_does_not_activate_the_cut(
         self, clock: FakeClock, tracker: Any
@@ -946,7 +1012,6 @@ class TestSc012PersistentCut:
 
 
 class TestCutInterruptsWaitingThreads:
-    @red("1d")
     def test_wait_is_interrupted_within_one_chunk_when_another_thread_cuts(
         self, make_clock: Callable[..., FakeClock], tracker: Any
     ) -> None:
@@ -1110,3 +1175,16 @@ class TestRateLimitConsole:
         assert not record.name.startswith(LOGGER)
         out = capsys.readouterr().out
         assert "Falla de LLM" not in out and "[INFO]" not in out
+
+    def test_a_closed_previous_stdout_does_not_break_the_next_line(
+        self, console: logging.Logger, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Revision de 1c, A1: cambiar de stream no hace `flush` del anterior ya cerrado.
+        first = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        monkeypatch.setattr(sys, "stdout", first)
+        call(Script(rl_error(headers={"retry-after": "1"}), "ok"), rate_limit_retries=6)
+        first.close()
+        second = io.StringIO()
+        monkeypatch.setattr(sys, "stdout", second)
+        assert call(Script(rl_error(headers={"retry-after": "1"}), "ok"), rate_limit_retries=6)
+        assert second.getvalue().count("[INFO]  Limite de tasa: rol=task") == 1

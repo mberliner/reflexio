@@ -2,8 +2,9 @@
 Llamada comun con reintento propio de infraestructura (SPEC-104, D3, FR-011).
 
 Sin importar `dspy`. La capa de llamada solo lanza: nunca llama a `record` ni a
-`record_attempt` del contador (D4); cuenta quien conoce el caso. La unica
-excepcion es `configuracion`, que fija el estado de aborto antes de lanzar.
+`record_attempt` del contador (D4); cuenta quien conoce el caso. Las unicas
+excepciones son `configuracion` y el 429 `insufficient_quota` (SPEC-115 C16), que
+fijan el estado de aborto (pendiente) antes de lanzar.
 
 La sonda de conexion (`probe_completion`, SPEC-106 D5) comparte el sitio unico
 de `litellm.completion` (`_raw_completion`) pero no reintenta, no registra uso
@@ -22,6 +23,7 @@ from typing import Any
 
 from .errors import EmptyResponseError
 from .failures import (
+    MOTIVO_ABORTO_INMEDIATO,
     FailureClass,
     LLMCallFailure,
     LLMFailure,
@@ -167,7 +169,8 @@ def _handle_rate_limit(
     """
     Un 429 (SPEC-115 D3, D18): espera y vuelve para reintentar, o lanza `LLMCallFailure`.
 
-    No transitorio (FR-003): sin esperar. Rol en corte (FR-013): sin esperar.
+    No transitorio (FR-003): sin esperar; `insufficient_quota` fija ademas el aborto
+    (C16). Rol en corte (FR-013), tambien si se activa durante la espera: sin reintento.
     Presupuesto agotado por intentos o por tope (FR-004, C14): activa el corte si
     la llamada ya habia esperado (D23) y lanza.
     """
@@ -182,14 +185,15 @@ def _handle_rate_limit(
     )
     prefix = f"Falla de LLM (rol={role}, clase={failure.clase.value}, causa={failure.causa})"
     if not decision.transitorio:
+        if marked.aborto_inmediato:
+            # C16: el aborto se fija aca (pendiente, como `configuracion`), no en `record`.
+            tracker.abort(marked, MOTIVO_ABORTO_INMEDIATO)
         raise LLMCallFailure(
             marked, f"{prefix}: {_non_transient_cause(decision, budget)}: {exc}"
         ) from exc
+    cut_message = f"{prefix}: rol {role} en corte por limite de tasa persistente"
     if tracker.rate_limit_cut(role):
-        raise LLMCallFailure(
-            marked,
-            f"{prefix}: rol {role} en corte por limite de tasa persistente (sin espera): {exc}",
-        ) from exc
+        raise LLMCallFailure(marked, f"{cut_message} (sin espera): {exc}") from exc
     planned = _planned_wait(decision, budget, clock) if budget.attempt < budget.retries else None
     if planned is None:
         if budget.attempt > 0 and tracker.activate_rate_limit_cut(role):
@@ -208,7 +212,10 @@ def _handle_rate_limit(
     budget.attempt += 1
     budget.consumed += discount
     tracker.extend_cooldown(role, clock.monotonic() + seconds)
-    _rate_limit_wait(role, model, seconds, budget.attempt + 1, budget.retries + 1, fuente)
+    if not _rate_limit_wait(role, model, seconds, budget.attempt + 1, budget.retries + 1, fuente):
+        raise LLMCallFailure(
+            marked, f"{cut_message} (espera interrumpida, sin reintento): {exc}"
+        ) from exc
 
 
 def _non_transient_cause(decision: RateLimitDecision, budget: _RateLimitBudget) -> str:
@@ -246,14 +253,20 @@ def _planned_wait(
 
 def _rate_limit_wait(
     role: str, model: str, seconds: float, intento: int, total: int, fuente: str
-) -> None:
+) -> bool:
     """
     Espera interrumpible (D4, FR-005, FR-006, FR-009): una linea `INFO`, tramos de
     a lo sumo `RATE_LIMIT_CHUNK_S` con `check_abort` antes de cada uno, y lo
     dormido (tambien un tramo parcial) sumado al contador.
+
+    `check_abort` va tambien antes de contar la espera (sin espera fantasma si el
+    aborto llego con la llamada en vuelo). Devuelve `False` si el corte del rol se
+    activo durante la espera (FR-013, D19): se consulta al terminar cada tramo y la
+    llamada falla sin reintentar.
     """
     tracker = get_failure_tracker()
     clock = get_clock()
+    tracker.check_abort()
     tracker.start_rate_limit_wait(role)
     rate_limit_logger.info(
         "Limite de tasa: rol=%s modelo=%s intento %d/%d espera %.1fs fuente=%s",
@@ -274,6 +287,9 @@ def _rate_limit_wait(
         finally:
             tracker.add_rate_limit_seconds(role, clock.monotonic() - start)
         left -= chunk
+        if tracker.rate_limit_cut(role):
+            return False
+    return True
 
 
 def raise_for_response(response: Any, role: str) -> str:

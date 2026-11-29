@@ -155,7 +155,8 @@ class FakeClock:
             return NOW_WALL + (self.now - 1000.0)
 
     def sleep(self, seconds: float) -> None:
-        hook, self.on_sleep = self.on_sleep, None  # una sola vez: sin recursion
+        with self._lock:
+            hook, self.on_sleep = self.on_sleep, None  # una sola vez: sin recursion
         if hook is not None:
             hook(seconds)
         with self._lock:
