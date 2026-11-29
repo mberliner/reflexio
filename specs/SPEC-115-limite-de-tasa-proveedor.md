@@ -423,6 +423,12 @@ Docs y specs con enmienda trazada en `historial/sdd.md`:
 Todo pendiente de implementacion (spec en `draft`). Orden, decisiones de diseno y
 estado: `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`.
 
+Estado de los derivados: tests RED escritos en la subfase 1a (`a821458`, `xfail`
+estricto; pasan a vigentes con el GREEN de 1b, 1c y 1d). Vigentes hoy (verdes):
+SC-005 (`tests/test_rate_limit_wait.py`) y el contrato Azure `body is None` y
+las cabeceras en `litellm_response_headers` (`tests/test_lib_contracts.py`).
+Implementacion: pendiente.
+
 | Requisito | Derivado previsto (codigo/test/config) |
 |---|---|
 | FR-001 | `shared/llm/failures.py` (`LLMFailure.es_limite_tasa`, clasificacion), `shared/llm/call.py`; `tests/test_rate_limit_wait.py` |

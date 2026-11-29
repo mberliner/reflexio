@@ -100,7 +100,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | Fase | Subfase | Requisitos | Decisiones | Modelo | Estado |
 |---|---|---|---|---|---|
 | 0 Spec | 0 Enmiendas de SPEC-115 (`draft`) antes de los tests: H1 a H6, C2, C4 a C6, R2 a R4, N5, N6, D19 (FR-013) y C14 a C16; fila en `specs/SPECS_REGISTRY.md` (iteracion 4) | FR-002 a FR-005, FR-009, FR-011 a FR-013, SC-003, SC-012 | C1 a C16, D19, D21 | Opus 5.5 (interactiva) | hecho (b2fbd54) |
-| 1 Nucleo (`shared/llm`) | 1a Tests RED: funciones puras de limite de tasa, contador, validador y punto de llamada (xfail strict por subfase); payloads 429 nuevos | FR-001 a FR-004, FR-006 a FR-010 (contador), FR-013, SC-001 a SC-005, SC-007, SC-008 (contador), SC-011, SC-012 | D1 a D8, D11, D15, D16, D18 | Sonnet 5.5 | pendiente |
+| 1 Nucleo (`shared/llm`) | 1a Tests RED: funciones puras de limite de tasa, contador, validador y punto de llamada (xfail strict por subfase); payloads 429 nuevos | FR-001 a FR-004, FR-006 a FR-010 (contador), FR-013, SC-001 a SC-005, SC-007, SC-008 (contador), SC-011, SC-012 | D1 a D8, D11, D15, D16, D18 | Sonnet 5.5 | hecho (a821458) |
 | | 1b `shared/llm/rate_limit.py` (decision, cabeceras, backoff, reloj), `LLMFailure.es_limite_tasa`, `FailureTracker` (presupuesto, conteo, esperas, cooldown, corte, `snapshot`, `is_rate_limit_abort`, `EXIT_RATE_LIMIT`), validador y reloj simulado autouse (GREEN de lo marcado "1b") | FR-001 (campo), FR-002, FR-003 (decision), FR-004, FR-009, FR-010 (contador), FR-013 (estado), SC-002, SC-008 (contador), SC-011 | D1, D2, D5 (estado), D7, D8, D11, D15, D18 (estado) | Sonnet 5.5 | pendiente |
 | | 1c Punto de llamada: presupuesto propio del 429, espera por cabecera o backoff, 429 no transitorio sin espera, espera interrumpible, aviso `INFO` con modelo, corte por limite persistente; ajuste de los conteos de tests existentes (GREEN de "1c") | FR-001, FR-002, FR-003, FR-004, FR-005 (emision), FR-006, FR-008, FR-013, SC-001, SC-003, SC-004, SC-005, SC-012 | D2, D3, D4, D6, D18 | Opus 5.5 | pendiente |
 | | 1d Cooldown compartido por rol entre hilos y propagacion de `es_limite_tasa` por la atribucion contra el baseline (GREEN de "1d") | FR-007, FR-001 (propagacion), SC-007 | D2, D5 | Opus 5.5 | pendiente |
@@ -785,6 +785,31 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
 - Archivos: `tests/test_rate_limit_wait.py`, `tests/test_failures.py`, el test
   del validador, `tests/litellm_failure_payloads.py`, `tests/test_lib_contracts.py`.
 
+Nota 1a (hecho, `a821458`): 155 tests RED `xfail(strict)` ("1b": funciones puras,
+contador, validador, SC-002; "1c": punto de llamada, FR-005, FR-006, FR-013,
+SC-001/003/004/012, C14, C16; "1d": cooldown, D19, D20) y verdes sin marca
+(SC-005, payloads, contrato Azure, dobles). Sin tests existentes ajustados.
+Desvios y avisos para 1b/1c:
+- Todo RED falla hoy por simbolo inexistente (`shared.llm.rate_limit`, campos de
+  `LLMFailure`, metodos del contador): el motivo del xfail de "1c"/"1d" es el
+  modulo ausente, no la conducta; se confirma al llegar su GREEN.
+- Los hilos se simulan sin hilos reales: `FakeClock.on_sleep` ejecuta el codigo
+  del "otro hilo" dentro de la espera (determinista). Solo la activacion del corte
+  usa hilos reales (`tests/test_failures.py`).
+- D1 y D21 se contradicen en la API de cabeceras (`retry_after_seconds(headers,
+  now_wall)` vs recorrer las tres fuentes). Los tests fijan solo `retry_after_seconds(
+  httpx.Headers, now_wall)`, `response_headers(root)` (devuelve las de
+  `litellm_response_headers` si las hay, nunca lanza) y `decide(root, max_wait,
+  now_wall)` (segunda fuente D21). Si 1b cambia `retry_after_seconds`, ajustar solo
+  `TestRetryAfterSeconds._parse`.
+- C14 con jitter positivo: "`Retry-After: 60` repetido = 2 esperas" solo vale si
+  se compara la cabecera sin jitter con el resto; el test usa jitter 0
+  (`uniform` devuelve el piso). Con jitter > 0 el resultado es 1 o 2 esperas
+  segun la regla que adopte 1c; si hace falta fijarla, es una decision de spec.
+- Nombres tomados del plan: `aborto_inmediato`, `start_rate_limit_wait`,
+  `add_rate_limit_seconds`, `activate_rate_limit_cut`, `clear_rate_limit_cut`,
+  `rate_limit_cut`, `extend_cooldown`, `SystemClock`, `use_clock`.
+
 ### 1b Modulo, contador y validador (GREEN "1b") — Sonnet 5.5
 
 - Con C13: el estado de D5, D7 y D18 vive en `RateLimitState` (`rate_limit.py`,
@@ -1101,7 +1126,5 @@ CONFIRMADAS por el usuario el 2026-11-29 con el valor recomendado de cada una
 
 Plan creado y aprobado el 2026-11-27 (C1 a C9 confirmadas); revisado el
 2026-11-29 (conformidad y revision funcional, C10 a C16 confirmadas).
-Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). Siguiente: con C11, las subfases de
-`PLAN_SPEC-105_revision_conformidad.md` que tocan SPEC-105 y `call.py`; despues
-1a (Sonnet 5.5, `claude-e -p`) con el comando de "Lanzamiento por CLI" o por la
-sesion de Seguimiento (Opus 5.5, `claude`).
+Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`). Siguiente: 1b (Sonnet 5.5, `claude-e -p`) con el comando de
+"Lanzamiento por CLI" o por la sesion de Seguimiento (Opus 5.5, `claude`).
