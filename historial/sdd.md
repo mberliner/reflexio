@@ -62,6 +62,41 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-11-29 (cont. 6) — SPEC-115 iteracion 6: hallazgos de la revision integral (draft)
+
+- Origen: subfase 5 del plan (hallazgos R1 a R3, todos BAJA) y una revision
+  externa del estado al `adb14c4` que los confirmo y agrego P1, P2.1 y P2.2,
+  verificados contra el repo por la sesion de Seguimiento. Detalle en
+  "Hallazgos de la revision (subfase 5)" de
+  `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`.
+- Iteracion 6 de SPEC-115: FR-007 fija que las esperas de cooldown no descuentan
+  del tope de FR-004 de la llamada que espera (las acota el corte de FR-013);
+  matriz y User Story alineadas (R1, decision del usuario, sin cambio de
+  codigo). FR-010: `baseline_only.py` SHOULD aplicar `exit_code_for` a
+  `RunAborted` y a `LLMConnectionError` (P2.1, decision F1 de 4a-fix). Cabecera
+  `Enmienda:` con lo que enmendo la subfase 4b.
+- SPEC-104 (sin cambio de iteracion, correccion de la 5): "Limites conocidos de
+  la deteccion" ya no dice que el 413 generico de OpenAI se reintenta (P1).
+  SPEC-104, SPEC-105 y SPEC-106: se quita la cabecera "Enmendada por" agregada
+  en 4b, que no esta en la plantilla; la traza queda en el texto de cada FR, en
+  la linea `Enmienda:` de SPEC-115 y en la entrada (cont. 5).
+- `docs/GEPA_MANEJO_ERRORES.md`: el aborto pendiente fijado en la capa de
+  llamada aplica tambien a `insufficient_quota` (P2.2).
+- R2 va a la subfase `5-fix-1`; R3 y la checklist de la revision externa (R5,
+  referencia `draft` en SPEC-105, D-033) quedan para el Cierre. La spec sigue
+  `draft`.
+
+```
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-115-limite-de-tasa-proveedor.md (it. 5), specs/SPEC-104-fallas-tecnicas-justas.md, specs/SPEC-105-punto-llamada-desacoplado.md, specs/SPEC-106-roles-intercambiables.md (cabeceras), docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md, docs/GEPA_MANEJO_ERRORES.md, shared/llm/call.py (_cooldown_wait, insufficient_quota)
+- Incluye/Excluye verificado: incluye texto de SPEC-115 (FR-007, FR-010, matriz, User Story, cabecera), un parrafo y la cabecera de SPEC-104, cabeceras de SPEC-105 y SPEC-106, un punto del doc de errores, registro y plan; excluye todo codigo y tests
+- Validaciones aplicadas: R1 contrastado con _cooldown_wait y test_cooldown_wait_does_not_consume_the_rate_limit_budget, P1 contra SPEC-104 FR-015, P2 contra baseline_only.py y call.py; ./shared/utils/ci_local.sh verde; sin emoticones
+- SSOT afectado: specs/SPEC-115-limite-de-tasa-proveedor.md (draft, it. 6), specs/SPEC-104-fallas-tecnicas-justas.md, specs/SPEC-105-punto-llamada-desacoplado.md, specs/SPEC-106-roles-intercambiables.md, specs/SPECS_REGISTRY.md, docs/GEPA_MANEJO_ERRORES.md, docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md, historial/sdd.md
+- Derivados a revisar: ninguno (R1 ya cubierto por tests/test_rate_limit_wait.py)
+- Deuda arrastrada: R3 (largo de funciones y del archivo de tests) prevista para el Cierre
+- Riesgos/reservas: ninguno
+```
+
 ### 2026-11-29 (cont. 5) — SPEC-115 subfase 4b: enmiendas de SPEC-104, SPEC-105 y SPEC-106 (active)
 
 - Origen: subfase 4b de `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`,

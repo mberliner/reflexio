@@ -113,6 +113,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | | 4a-fix Correcciones de la revision de 2b a 4a: `baseline_only.py` con 75 tambien ante la sonda (F1), tests de consola de los `main()` sin fuga del logger (F2), docs de C16, H1 y el 429 de tamano (F3), corte durante la espera de cooldown de un hilo que ya espero (F5) | FR-005, FR-010, FR-011, FR-013, SC-006 | C16, D6, D8, D19 | Opus 5.5 | hecho (0d2b8b1) |
 | | 4b Enmiendas de SPEC-104 (FR-006, FR-007, FR-011, FR-015), SPEC-105 (FR-002, FR-011; C10) y SPEC-106 (FR-005) con traza en `historial/sdd.md` | FR-003, FR-005, FR-011 | C10 | Opus 5.5 | hecho (5a09ca7) |
 | 5 Revision | 5 Revision integral sin red contra la spec (diff `b2fbd54..HEAD`); hallazgos al plan | todos | todas | Opus 5.5 | hecho (157041e) |
+| | 5-fix-1 Limpieza de `tests/test_rate_limit_wait.py` (R2): quitar `red()` y actualizar el docstring del modulo | - | - | Sonnet 5.5 | pendiente |
 | 6 Verificacion (sesion interactiva, opcional) | Corrida corta real por subproyecto sin 429 forzado (regresion: `rate_limit_waits` en cero, salida 0); el 429 se verifica simulado | SC-005, SC-006 (regresion) | - | Sonnet 5.5 | pendiente |
 | Cierre (sesion interactiva) | `[SDD-Check]`, spec y registro a `active`, Coverage mapping vigente, deuda | todos | - | Opus 5.5 | pendiente |
 
@@ -130,10 +131,10 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 - 2a requiere 1c. 2b requiere 2a y 1d.
 - 3a y 3b requieren 1b (usan `EXIT_RATE_LIMIT`); son independientes de la fase 2.
 - 4a requiere 2b, 3a y 3b. 4a-fix requiere 4a. 4b requiere 4a-fix y las "Decisiones a confirmar".
-- 5 requiere 4b. 6 requiere 5 y sus correcciones. Cierre requiere 6 (o su
+- 5 requiere 4b. 5-fix-1 requiere 5. 6 requiere 5 y sus correcciones. Cierre requiere 6 (o su
   omision decidida por el usuario).
 
-Orden lineal recomendado: 0, 1a, 1b, 1c, 1c-fix, 1d, 2a, 2b, 3a, 3b, 4a, 4a-fix, 4b, 5, 6, Cierre.
+Orden lineal recomendado: 0, 1a, 1b, 1c, 1c-fix, 1d, 2a, 2b, 3a, 3b, 4a, 4a-fix, 4b, 5, 5-fix-1, 6, Cierre.
 
 ## Verificacion empirica (2026-11-27, al escribir el plan)
 
@@ -411,12 +412,28 @@ Hallazgos (ninguno ALTA ni MEDIA; ninguno toca el punto de llamada):
 
 | ID | Sev. | Archivo | FR | Hallazgo | Propuesta |
 |---|---|---|---|---|---|
-| R1 | BAJA | `shared/llm/call.py::_cooldown_wait`; spec FR-002, FR-007 y matriz | FR-002, FR-007 | Las esperas de cooldown (`fuente=cooldown`) no descuentan del tope por llamada (`budget.consumed`): con `num_threads > 1` una llamada puede sumar esperas de cooldown mas sus propios 120 s. La letra de FR-002 cuenta solo cabecera y backoff, pero la User Story dice "nunca mas que un tope por llamada" y la matriz "a lo sumo `rate_limit_max_wait` acumulado por llamada". Con 429 persistente lo acota el corte (FR-013 limpia el cooldown); sin corte la cuota se esta recuperando. [NEEDS CLARIFICATION: el tope por llamada excluye las esperas de cooldown?] | Recomendado: enmienda de redaccion de la spec (FR-002 y matriz: "las esperas de cooldown de FR-007 no descuentan del tope; las acota FR-013"), sin cambio de codigo. Alternativa: descontarlas de `budget.consumed` (`5-fix`, Opus: toca el punto de llamada) |
+| R1 | BAJA | `shared/llm/call.py::_cooldown_wait`; spec FR-002, FR-007 y matriz | FR-002, FR-007 | Las esperas de cooldown (`fuente=cooldown`) no descuentan del tope por llamada (`budget.consumed`): con `num_threads > 1` una llamada puede sumar esperas de cooldown mas sus propios 120 s. La letra de FR-002 cuenta solo cabecera y backoff, pero la User Story dice "nunca mas que un tope por llamada" y la matriz "a lo sumo `rate_limit_max_wait` acumulado por llamada". Con 429 persistente lo acota el corte (FR-013 limpia el cooldown); sin corte la cuota se esta recuperando. Resuelto por el usuario (2026-11-29): el tope excluye el cooldown. | Recomendado: enmienda de redaccion de la spec (FR-002 y matriz: "las esperas de cooldown de FR-007 no descuentan del tope; las acota FR-013"), sin cambio de codigo. Alternativa: descontarlas de `budget.consumed` (`5-fix`, Opus: toca el punto de llamada) |
 | R2 | BAJA | `tests/test_rate_limit_wait.py` (docstring L9-L12, `red()` L61-L63) | - | Residuo del RED de 1a: el helper `red()` ya no se usa y el docstring del modulo sigue describiendo marcas `xfail` por subfase que no existen | `5-fix-1` (Sonnet): quitar `red()` y actualizar el docstring; sin test RED (no cambia conducta) |
 | R3 | BAJA | `shared/llm/call.py` (`call_with_infra_retry` ~75 lineas, `_handle_rate_limit` ~57), `tests/test_rate_limit_wait.py` (1292 lineas) | - | Por encima de las guias de estilo (funciones < 50 lineas, archivos < 800). Sin defecto funcional | Deuda en el Cierre (no corregir ahora: extraer del punto de llamada exige Opus y no cambia conducta) |
 
 Parada obligatoria (Seguimiento): el usuario aprueba que hallazgos se corrigen
 antes de 6.
+
+Resolucion (usuario, 2026-11-29, tras una revision externa que confirmo R1 a R3):
+
+- R1: enmienda de redaccion, sin cambio de codigo (SPEC-115 iteracion 6: FR-007,
+  matriz y User Story; las esperas de cooldown no descuentan del tope).
+- R2: subfase `5-fix-1` (Sonnet 5.5).
+- R3: deuda en el Cierre.
+- Agregados de la revision externa, aplicados en el mismo commit que R1: P1
+  ("Limites conocidos de la deteccion" de SPEC-104 decia que el 413 generico de
+  OpenAI se reintenta; contradecia FR-015 enmendado en 4b), P2.1 (FR-010 de
+  SPEC-115 nombra `baseline_only.py`, decision F1) y P2.2
+  (`docs/GEPA_MANEJO_ERRORES.md`: el aborto pendiente aplica tambien a
+  `insufficient_quota`). R4 de la sesion de Seguimiento: la cabecera
+  "Enmendada por" de 4b no esta en la plantilla SDD; se quita de SPEC-104,
+  SPEC-105 y SPEC-106 y SPEC-115 lleva la linea `Enmienda:` (convencion
+  existente).
 
 ## Decisiones de diseno
 
@@ -1275,6 +1292,18 @@ existentes ajustados: ninguno. Sin bloqueos.
   ALTA ni MEDIA). Sin cambios de codigo, tests ni spec; el Coverage mapping de
   la spec no cambia (la revision no agrega derivados). Sin desvios.
 
+### 5-fix-1 Limpieza del archivo de tests (R2) — Sonnet 5.5
+
+- Quitar el helper `red()` de `tests/test_rate_limit_wait.py` (sin uso) y
+  reescribir el docstring del modulo: describe lo que el archivo prueba hoy
+  (SPEC-115, sin red y sin dormir, reloj simulado de `tests/conftest.py`), sin
+  mencionar el RED de 1a ni marcas `xfail` por subfase. Si `pytest` queda sin
+  uso tras quitar `red()`, no tocar el import si otro uso existe.
+- Sin test RED (no cambia conducta). Sin cambios de aserciones.
+- Archivos: `tests/test_rate_limit_wait.py`.
+- Commit `test(spec-115): 5-fix-1 limpieza de test_rate_limit_wait.py`.
+- El Coverage mapping de la spec no cambia.
+
 ### 6 Verificacion — sesion interactiva, opcional
 
 - Forzar un 429 real exige agotar el TPM del deployment (costo y espera): no se
@@ -1293,6 +1322,11 @@ existentes ajustados: ninguno. Sin bloqueos.
   en todas las filas; spec y `specs/SPECS_REGISTRY.md` a `active`; deuda nueva
   (p. ej. H1 si queda como limite, winpty sin test, cooldown por rol y no por
   deployment, D5); plan marcado cerrado.
+- Pendientes anotados en la parada de 5: R3 (largo de `call_with_infra_retry`,
+  `_handle_rate_limit` y `tests/test_rate_limit_wait.py`) como deuda; R5 de la
+  revision de conformidad (Contexto a "Hechos de las librerias"); quitar
+  ", `draft`" de la referencia a SPEC-115 en SPEC-105; actualizar D-033 en
+  `historial/sdd.md` (429 cerrado por FR-011; siguen timeout y 5xx); R9 y F6.
 
 ## Lanzamiento por CLI (modo no interactivo)
 
@@ -1457,5 +1491,5 @@ Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`), 1b
 (`cfd8840`), 1c (`73f3830`), 1c-fix (`f3d543d`), 1d (`cc48a1f`) y 2a
 (`9e11929`); 2b (`3b93be5`); 3a (`2949fda`); 3b (`0ae679a`); 4a (`e0fc52b`);
 4a-fix (`0d2b8b1`); 4b (`5a09ca7`); 5 (`157041e`, hallazgos R1 a R3, todos
-BAJA). Parada obligatoria: el usuario decide R1 (enmienda de redaccion o
-`5-fix`), R2 (`5-fix-1`) y R3 (deuda del Cierre); despues 6 (opcional) y Cierre.
+BAJA). Resueltos por el usuario: R1 enmienda (spec iteracion 6), R2 `5-fix-1`,
+R3 deuda del Cierre. Sigue `5-fix-1`; despues 6 (opcional) y Cierre.

@@ -251,7 +251,8 @@ Como leer el conteo del aborto:
   llamada), por lo que `run.json["failures"]["counts"]` final puede superar
   `abort.conteo`. No es una inconsistencia: `counts` coincide con el log y
   `abort.conteo` es el valor que disparo el aborto.
-- En un aborto por `configuracion`, la capa de llamada fija el aborto y el
+- En un aborto por `configuracion` o por `insufficient_quota` (SPEC-115 FR-003
+  (ii)), la capa de llamada fija el aborto y el
   envoltorio cuenta la falla despues: el aborto queda pendiente hasta ese
   `record`, asi `abort.conteo` incluye la falla que lo disparo y la linea ERROR
   sale despues de su WARNING.

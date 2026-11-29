@@ -1,10 +1,13 @@
 # SPEC-115-limite-de-tasa-proveedor — Espera ante limite de tasa del proveedor (429)
 
 Estado: draft
-Iteracion: 5 (rev. 2026-11-29)
+Iteracion: 6 (rev. 2026-11-29)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (clasificador de la capa 1, FR-011 reintentos, contador y aborto FR-006), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico en `shared/llm/call.py`, reintentos FR-002 y FR-011, contratos de superficies de libreria FR-007), [[SPEC-106-roles-intercambiables]] (sonda de conexion FR-005)
 Relacionada con: [[SPEC-120-costo-real-por-resolucion]] (el tiempo de espera no entra en `usage`), docs/GEPA_MANEJO_ERRORES.md, docs/YAML_CONFIG_REFERENCE.md, docs/METADATA_REPRODUCIBILIDAD.md, docs/PROTOCOLO_N_SEEDS.md
 Plan: `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`
+Enmienda: [[SPEC-104-fallas-tecnicas-justas]] FR-006, FR-007, FR-011 y FR-015,
+[[SPEC-105-punto-llamada-desacoplado]] FR-002 y FR-011, [[SPEC-106-roles-intercambiables]]
+FR-005 (subfase 4b del plan, `historial/sdd.md` 2026-11-29)
 
 Origen: 2026-11-27, dos corridas de un batch abortaron por un 429 de Azure
 (`gpt-4.1-mini`, limite de tokens por minuto). SPEC-104 lo reintentaba con la
@@ -17,7 +20,7 @@ Como persona que lanza corridas largas o batch contra un deployment con cuota de
 tokens por minuto, quiero que el tiempo de espera ante un 429 sea el minimo que
 permite recuperar el error (esperar lo que el proveedor pide cuando la cuota
 reabre, no esperar nada cuando no va a reabrir, y nunca mas que un tope por
-llamada), de forma visible y sin cambiar el modelo medido, y que si la cuota no
+llamada en sus propias esperas), de forma visible y sin cambiar el modelo medido, y que si la cuota no
 se recupera la corrida y el batch se detengan de inmediato con una causa clara,
 para no perder corridas ni tiempo y no mezclar fallas de cuota con fallas del
 prompt.
@@ -78,8 +81,8 @@ suma los de cada una.
 | Contexto excedido, filtro de entrada, `request_too_large` (Anthropic 413) | `entrada` | 0 (1 llamada; +1 baseline si es tarea) | 0 s | 0 s |
 | `insufficient_quota` en `exc.body` | `infraestructura` | 0 (1 llamada) | 0 s | 0 s (aborta la corrida con 75) |
 | 429 no transitorio: "request too large" (sin distinguir mayusculas) en el mensaje, o `Retry-After` > `rate_limit_max_wait` | `infraestructura` | 0 (1 llamada) | 0 s | 0 s |
-| 429 transitorio CON cabecera | `infraestructura` | hasta `rate_limit_retries` (default 6) | Lo que pide la cabecera, sin jitter hacia abajo | Lo pedido, a lo sumo `rate_limit_max_wait` (default 120 s) acumulado por llamada (mas el jitter de FR-002) |
-| 429 transitorio SIN cabecera | `infraestructura` | hasta `rate_limit_retries` (default 6) | `min(5 * 2**n, 60)` s con jitter [0.8, 1.2], la ultima truncada al resto del tope | A lo sumo `rate_limit_max_wait` (default 120 s) por llamada |
+| 429 transitorio CON cabecera | `infraestructura` | hasta `rate_limit_retries` (default 6) | Lo que pide la cabecera, sin jitter hacia abajo | Lo pedido, a lo sumo `rate_limit_max_wait` (default 120 s) acumulado por llamada (mas el jitter de FR-002; sin contar el cooldown de FR-007) |
+| 429 transitorio SIN cabecera | `infraestructura` | hasta `rate_limit_retries` (default 6) | `min(5 * 2**n, 60)` s con jitter [0.8, 1.2], la ultima truncada al resto del tope | A lo sumo `rate_limit_max_wait` (default 120 s) por llamada (sin contar el cooldown de FR-007) |
 | Cualquier 429 transitorio con el rol en corte por limite persistente (FR-013) | `infraestructura` | 0 (1 llamada) | 0 s | Un solo tope por rol hasta que una llamada responda |
 | Resto de `infraestructura` (timeout, red, 408, 409, 500, 502, 503, 504, 529) | `infraestructura` | `infra_retries` (default 3) | 1, 2 y 4 s (SPEC-104 FR-011) | 7 s |
 
@@ -174,7 +177,12 @@ suma los de cada una.
   el rol en corte (FR-013). No es un control proactivo de tasa: solo propaga la
   espera reactiva ya recibida, para no disparar llamadas condenadas al 429
   durante la ventana. El estado MUST ser thread-safe y reiniciarse junto con el
-  contador (`FailureTracker.reset`).
+  contador (`FailureTracker.reset`). Las esperas de cooldown MUST NOT
+  descontarse del tope de FR-004 de la llamada que espera: el tope acota las
+  esperas propias de la llamada (cabecera y backoff, FR-002); las de cooldown
+  las pidio otro hilo y las acota el corte de FR-013, que limpia el cooldown.
+  Descontarlas haria fallar a un hilo por esperas ajenas, sin poder esperar ni
+  activar el corte.
 - FR-008 Ante limite de tasa el sistema MUST NOT sustituir el modelo ni el
   deployment del rol por otro. El modelo de cada rol es parte de la identidad del
   experimento (terna Tarea/Profesor/Juez de SPEC-100 y SPEC-106). Un fallback a
@@ -206,6 +214,9 @@ suma los de cada una.
   Ambos entry points (`dspy_gepa_poc.reflexio_declarativa`,
   `gepa_standalone.universal_optimizer`) MUST aplicarlo en su manejo de `RunAborted`
   y documentar el codigo en `docs/DEVELOPMENT.md`.
+  `dspy_gepa_poc.scripts.baseline_only` SHOULD aplicar la misma regla
+  (`exit_code_for`) a `RunAborted` y a `LLMConnectionError`, asi una sonda que
+  falla por limite de tasa sale con 75.
 - FR-011 La sonda de conexion (`probe_completion`, Paso 2 de SPEC-106 FR-005) MUST
   aplicar solo la espera de limite de tasa (FR-002 a FR-004) cuando la excepcion
   es un 429, y mantener 0 reintentos para toda otra clase (credencial, 404, red,

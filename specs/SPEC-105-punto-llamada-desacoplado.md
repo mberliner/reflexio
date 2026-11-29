@@ -2,8 +2,6 @@
 
 Estado: active
 Iteracion: 7 (rev. 2026-11-29)
-Enmendada por: [[SPEC-115-limite-de-tasa-proveedor]] (FR-002 y FR-011; iteracion 7,
-`historial/sdd.md` 2026-11-29)
 Origen: D-018 de `historial/sdd.md` (upgrade DSPy 3.2.1 -> 3.5.0 y GEPA 0.0.27 -> 0.1.4)
 Plan: `docs/plans/PLAN_SPEC-105_revision_conformidad.md` (revision de conformidad, iter 6)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (sus requisitos no cambian; cambia donde se implementan)

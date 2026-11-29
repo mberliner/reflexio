@@ -2,8 +2,6 @@
 
 Estado: active
 Iteracion: 5 (rev. 2026-11-29)
-Enmendada por: [[SPEC-115-limite-de-tasa-proveedor]] (FR-006, FR-007, FR-011 y
-FR-015; iteracion 5, `historial/sdd.md` 2026-11-29)
 Cierra: D-019 y D-021 (`historial/sdd.md`)
 Reemplaza: SPEC-103 FR-009 en los roles tarea y juez (la respuesta sin texto deja
 de puntuar 0.0 y pasa a clasificarse por su causa, ver "Clasificacion de
@@ -377,9 +375,10 @@ actualizacion de LiteLLM o del SDK (SC-009, D-023).
   llamada en los dos subproyectos. Si el `None` llegara igual, tambien es
   `configuracion`.
 - Un HTTP 413 generico (sin `request_too_large` en el cuerpo) se mapea distinto
-  por proveedor: `RateLimitError(429)` en OpenAI (cae en `infraestructura`, se
-  reintenta y queda NE), `APIError(413)` en Azure y `BadRequestError(400)` en
-  Anthropic (ambos `configuracion`, abortan). No se corrige por frase (FR-015).
+  por proveedor: `RateLimitError(429)` en OpenAI (`infraestructura`, queda NE; por la
+  excepcion de FR-015 y SPEC-115 FR-003 (iii) no se reintenta: 1 llamada, sin
+  espera, `es_limite_tasa=False`), `APIError(413)` en Azure y `BadRequestError(400)` en
+  Anthropic (ambos `configuracion`, abortan). Fuera de esa excepcion, no se corrige por frase (FR-015).
 
 ## Decisiones de diseno
 

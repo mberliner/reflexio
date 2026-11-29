@@ -2,8 +2,6 @@
 
 Estado: active
 Iteracion: 3 (rev. 2026-11-29)
-Enmendada por: [[SPEC-115-limite-de-tasa-proveedor]] (FR-005; iteracion 3,
-`historial/sdd.md` 2026-11-29)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (clasificacion de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada comun y sonda de conexion)
 Enmienda: [[SPEC-103-proveedor-anthropic]] FR-007 (FR-003 de esta spec), [[SPEC-100-veredicto-senal-ruido]] FR-007 y FR-008, [[SPEC-101-triaje-casos-nseeds]] FR-002 (FR-006 de esta spec)
 Relacionada con: [[SPEC-120-costo-real-por-resolucion]] (evaluacion economica de cada combinacion, separada en la iteracion 2), docs/LLM_CONFIG.md, docs/METADATA_REPRODUCIBILIDAD.md
