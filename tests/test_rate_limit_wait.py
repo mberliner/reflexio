@@ -1,15 +1,10 @@
 """
-Tests RED de SPEC-115 subfase 1a: espera ante limite de tasa del proveedor (429).
+Tests de SPEC-115: espera ante limite de tasa del proveedor (429).
 
 Sin red y sin dormir (D15): las respuestas HTTP se inyectan en `httpx.Client.send`
 (payloads de `tests/litellm_failure_payloads.py`) o se simula la excepcion con
 `litellm.RateLimitError`; el reloj es el `FakeClock` de `tests/conftest.py`, que avanza con
-`sleep`. Los simbolos que aun no existen
-(`shared.llm.rate_limit`, parametros nuevos de `call_with_infra_retry`) se
-importan dentro del test para que el RED sea `xfail` y no un error de coleccion.
-
-Marcas `xfail(strict=True)` por subfase que las cierra (plan SPEC-115, 1a):
-"1b" (funciones puras y estado), "1c" (punto de llamada), "1d" (cooldown).
+`sleep`.
 """
 
 from __future__ import annotations
@@ -56,11 +51,6 @@ from tests.test_litellm_failure_mapping import _call_completion, intercept_httpx
 LOGGER = "shared.llm.rate_limit"
 MODEL = "azure/gpt-4.1-mini"
 MAX_WAIT = 120.0
-
-
-def red(sub: str) -> pytest.MarkDecorator:
-    """Marca RED: la subfase `sub` la cierra (GREEN)."""
-    return pytest.mark.xfail(strict=True, reason=f"SPEC-115 {sub}")
 
 
 # ---- reloj simulado (D15): `FakeClock` vive en `tests/conftest.py` ----
