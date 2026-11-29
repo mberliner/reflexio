@@ -846,7 +846,8 @@ existentes ajustados. Desvios para 1c/1d:
 ### 1c Punto de llamada (GREEN "1c") — Opus 5.5
 
 - Implementa D3, D4, D6 (emision y `enable_rate_limit_console`, sin llamarla
-  desde entry points), D18 (bucle), C14, C16, D21 (orden) y D23 (corte). Quita las marcas "SPEC-115 1c". Corre la suite completa
+  desde entry points), D18 (bucle), C14 (con su precision sobre el jitter), C16,
+  D21 (orden) y D23 (corte). Quita las marcas "SPEC-115 1c". Corre la suite completa
   y ajusta los conteos de 429 de los tests de la lista "Tests existentes"
   (FR-004, FR-003 (iii)), listandolos.
 - Test extra (riesgo H3): con `enable_rate_limit_console()` instalado, una falla
@@ -1125,6 +1126,11 @@ CONFIRMADAS por el usuario el 2026-11-29 con el valor recomendado de cada una
   `Retry-After: 60` repetido, 2 esperas (antes 6 = 6 min); `0` = nunca esperar.
   Cubre dos ventanas de un limite por minuto. Recomendado: si. Alternativas:
   clave nueva para el tope (mas configuracion), o dejar C3 (sin tope).
+  Precision C14 con jitter (usuario, 2026-11-29, opcion a): el resto del tope
+  descuenta lo pedido por la cabecera, sin el jitter positivo de D1 (C7); el
+  backoff sin cabecera descuenta su valor ya truncado. `Retry-After: 60`
+  repetido = 2 esperas; lo dormido puede exceder el tope en a lo sumo 0.25 s
+  por espera. Alternativa descartada: descontar lo dormido (1 espera).
 - C15 (F5.1). Orden (ii), (iii), (i) en FR-003. Recomendado: si.
 - C16 (F4.2). `insufficient_quota` detectado por campo estructurado aborta la
   corrida de inmediato con 75 (el saldo no vuelve dentro de la corrida y seguir
