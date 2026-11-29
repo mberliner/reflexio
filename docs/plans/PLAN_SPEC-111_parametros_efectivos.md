@@ -65,7 +65,7 @@ Si una choca con el codigo, la sesion lo anota como bloqueo y no improvisa.
 |---|---|---|---|---|---|
 | 0 Spec y plan (interactiva) | SPEC-111, registro, este plan, indice | todos | todas | Opus 5.5 | hecho (ver `historial/sdd.md` 2026-11-29) |
 | 1 Comparabilidad | 1a Helpers de `run.json` en `metadata`, `migrate_metrics_csv` sobre ellos, `effective_reasoning` | FR-001, FR-005 (funcion), SC-003 | D1, D4 | Sonnet 5.5 | hecho (0bfa475) |
-| | 1b Clave de parametros, filtro y `[WARN]` en `seed_protocol`; objetivo, `diagnose` y `print_targets` en `seed_triage` | FR-002 a FR-008, SC-001, SC-002 | D2, D3, D5, D6 | Sonnet 5.5 | pendiente |
+| | 1b Clave de parametros, filtro y `[WARN]` en `seed_protocol`; objetivo, `diagnose` y `print_targets` en `seed_triage` | FR-002 a FR-008, SC-001, SC-002 | D2, D3, D5, D6 | Sonnet 5.5 | hecho (7e80f36) |
 | 2 Inferencia | 2 `models_overrides`, `compare_role_params`, verificacion y `--strict` en los tres entry points | FR-009 a FR-012, SC-004, SC-005 | D7, D8, D9, D10 | Sonnet 5.5 | pendiente |
 | 3 Docs | 3 Docs operativos | FR-013 (docs) | todas | Sonnet 5.5 | pendiente |
 | 4 Revision y cierre (interactiva) | Diff `3c55a86..HEAD` contra la spec, enmiendas a SPEC-100/101/103, `[SDD-Check]`, D-028/D-029/D-030 cerradas, spec a `active` | todos, SC-006 | todas | Opus 5.5 | pendiente |
@@ -470,7 +470,13 @@ el diff solo cuando un control falla.
 
 ## Proxima sesion
 
-Fases 0 y 1a hechas. Siguiente: 1b.
+Fases 0, 1a y 1b hechas. Siguiente: 2 (parada obligatoria tras 2: revision del usuario).
+
+Notas de 1b: ningun test existente se ajusto. Desvios menores respecto a D2-D6:
+`LLMConfigError` se importa de `shared.llm.errors` (no esta en `config.py`); el
+warning de objetivo invalido usa `exc.message` (una linea) en vez del formato
+multilinea de `str(exc)`; `diagnose` copia `target_params.key` a
+`Diagnosis.target_params`. `ParamResolver` es alias nuevo en `seed_protocol`.
 
 Notas de 1a: sin desvios ni bloqueos. Ningun test existente se ajusto. Se
 aplico `ruff format` a los bloques de codigo de este plan (solo espacios), porque
