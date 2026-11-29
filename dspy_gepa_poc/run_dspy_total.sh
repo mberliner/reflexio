@@ -37,6 +37,9 @@ source "$REPO_ROOT/shared/utils/keep_awake.sh"
 # Resuelve el python del .venv y verifica el entorno (aborta con exit 1 si no).
 source "$REPO_ROOT/shared/utils/python_env.sh"
 
+# Codigo 75 (limite del proveedor) y pausa BATCH_COOLDOWN entre pruebas.
+source "$REPO_ROOT/shared/utils/batch_control.sh"
+
 # Directorio de configuraciones
 CONFIGS_DIR="$SCRIPT_DIR/configs"
 
@@ -106,6 +109,7 @@ echo ""
 
 # Falla aqui (una sola vez, con causa) en lugar de en cada corrida del batch.
 python_env_require "$REPO_ROOT"
+batch_cooldown_require
 echo ""
 
 # Verificar que existe el directorio de configs
@@ -186,6 +190,7 @@ failed_list=()
 # "seguir con las demas".
 CONTINUE_ON_FAIL="${CONTINUE_ON_FAIL:-0}"
 aborted=0
+rate_limited=0
 
 echo "  Total de pruebas a ejecutar: $total_tests"
 echo ""
@@ -203,12 +208,23 @@ for ((run=1; run<=NUM_RUNS; run++)); do
         current_test=$((current_test + 1))
         config_name=$(basename "$config_file" .yaml)
 
-        if ejecutar_prueba "$config_file" "$run" "$NUM_RUNS" "$current_test" "$total_tests"; then
+        batch_cooldown_pause "$current_test"
+
+        rc=0
+        ejecutar_prueba "$config_file" "$run" "$NUM_RUNS" "$current_test" "$total_tests" || rc=$?
+        if [ "$rc" -eq 0 ]; then
             echo ">>> RESULTADO: OK"
         else
             echo ">>> RESULTADO: FALLO"
             failed_tests=$((failed_tests + 1))
             failed_list+=("$config_name (run $run)")
+            if [ "$rc" -eq "$EXIT_RATE_LIMIT" ]; then
+                # El limite del proveedor detiene siempre, aun con CONTINUE_ON_FAIL=1.
+                aborted=1
+                rate_limited=1
+                echo ">>> BATCH DETENIDO: limite del proveedor (codigo $EXIT_RATE_LIMIT)"
+                break 2
+            fi
             if [ "$CONTINUE_ON_FAIL" != "1" ]; then
                 aborted=1
                 echo ">>> BATCH DETENIDO en la primera falla (CONTINUE_ON_FAIL=1 para continuar)"
@@ -233,6 +249,9 @@ echo "  Fallidas:                    $failed_tests"
 if [ "$aborted" = "1" ]; then
     echo "  Estado:                      ABORTADO ($((total_tests - current_test)) sin ejecutar)"
 fi
+if [ "$rate_limited" = "1" ]; then
+    echo "  Causa:                       limite del proveedor (codigo $EXIT_RATE_LIMIT), $((total_tests - current_test)) sin ejecutar"
+fi
 echo ""
 
 if [ $failed_tests -gt 0 ]; then
@@ -241,6 +260,9 @@ if [ $failed_tests -gt 0 ]; then
         echo "    - $failed"
     done
     echo ""
+    if [ "$rate_limited" = "1" ]; then
+        exit "$EXIT_RATE_LIMIT"
+    fi
     exit 1
 else
     echo "  Todas las pruebas completadas exitosamente!"
