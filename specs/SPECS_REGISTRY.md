@@ -69,6 +69,7 @@ SSOTs de `00-INDEX.md`; NO se registran aqui (modelo del proyecto testigo
 | SPEC-105-punto-llamada-desacoplado | Punto de llamada propio, desacoplado de los internos de DSPy y GEPA | active | 5 | `SPEC-105-punto-llamada-desacoplado.md` |
 | SPEC-106-roles-intercambiables | Profesor, estudiante y juez intercambiables entre proveedores | active | 2 | `SPEC-106-roles-intercambiables.md` |
 | SPEC-110-filtros-modelos-analisis | Filtros combinables por caso, estudiante y profesor en el analisis | active | 1 | `SPEC-110-filtros-modelos-analisis.md` |
+| SPEC-111-parametros-efectivos-registrados | Parametros efectivos del run.json en la comparabilidad y en la inferencia | draft | 1 | `SPEC-111-parametros-efectivos-registrados.md` |
 | SPEC-115-limite-de-tasa-proveedor | Espera ante limite de tasa del proveedor (429) | draft | 3 | `SPEC-115-limite-de-tasa-proveedor.md` |
 | SPEC-120-costo-real-por-resolucion | Costo real de cada combinacion de roles | draft | 1 | `SPEC-120-costo-real-por-resolucion.md` |
 
