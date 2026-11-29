@@ -106,7 +106,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | | 1c-fix Correcciones de la revision de 1c: consola con stdout cerrado (A1), aborto inmediato en el punto de llamada (A2), test del tope con jitter (M1), corte consultado al terminar cada tramo (M2), `check_abort` antes de contar la espera (B1), lock de `FakeClock` (B2) | FR-002, FR-003 (ii), FR-005, FR-013, SC-004 | C14 (precision), C16, D4, D6, D19 | Opus 5.5 | hecho (f3d543d) |
 | | 1d Cooldown compartido por rol entre hilos y propagacion de `es_limite_tasa` y `aborto_inmediato` por la atribucion contra el baseline (GREEN de "1d") | FR-007, FR-001 (propagacion), SC-007 | D2, D5 | Opus 5.5 | hecho (cc48a1f) |
 | 2 Sonda y entry points | 2a Sonda con espera solo ante 429; `LLMConnectionError.rate_limited`; mensaje por causa | FR-011 (sonda), SC-009 (sonda) | D9 | Opus 5.5 | hecho (9e11929) |
-| | 2b Entry points: codigo 75, orden `configure_failure_tracker` antes de la sonda en GEPA, handler `INFO` acotado, claves nuevas del YAML; SC-006 visible en consola | FR-005 (consola), FR-010, FR-011 (orden), SC-006, SC-008, SC-009 | D6, D8, D10, D11, D17 | Sonnet 5.5 | pendiente |
+| | 2b Entry points: codigo 75, orden `configure_failure_tracker` antes de la sonda en GEPA, handler `INFO` acotado, claves nuevas del YAML; SC-006 visible en consola | FR-005 (consola), FR-010, FR-011 (orden), SC-006, SC-008, SC-009 | D6, D8, D10, D11, D17 | Sonnet 5.5 | hecho (3b93be5) |
 | 3 Runners | 3a `BATCH_COOLDOWN` y corte ante 75 en `run_dspy_total.sh` y `run_demos_gepa.sh` (helper comun), tests con python simulado | FR-012 (runners), SC-010 (runners) | D12, D13 | Sonnet 5.5 | pendiente |
 | | 3b `run_seeds`: corte ante 75 y `BATCH_COOLDOWN` con `--jobs 1` | FR-012 (`run_seeds`), SC-010 (`run_seeds`) | D14 | Sonnet 5.5 | pendiente |
 | 4 Docs y enmiendas | 4a Docs: `GEPA_MANEJO_ERRORES.md`, `LLM_CONFIG.md`, `YAML_CONFIG_REFERENCE.md`, `METADATA_REPRODUCIBILIDAD.md`, `DEVELOPMENT.md`, `PROTOCOLO_N_SEEDS.md` | FR-004, FR-005, FR-009, FR-010, FR-011, FR-012 (docs) | todas | Sonnet 5.5 | pendiente |
@@ -1062,6 +1062,19 @@ Sin bloqueos.
 - Puntos de entrada: `main` (DSPy ~L919, GEPA ~L737), `run` de GEPA (~L206),
   `configure_failure_tracker` (DSPy ~L151, GEPA ~L119).
 
+Nota 2b (hecho, `3b93be5`): `exit_code_for` en `errors.py` (reexportada);
+`abort_message` de ambos orquestadores pasa `rate_limited` a `format_abort_error`
+(D17); ambos `main()` llaman `enable_rate_limit_console()` tras `configure_stdio()`
+y salen con `exit_code_for(e)`; `baseline_only.py` (SHOULD de D6) la llama y
+devuelve `exit_code_for(e)`; en GEPA `configure_failure_tracker` va tras
+`build_llm_configs()` y se quito la llamada de despues del adapter (D10). Las claves
+`rate_limit_*` ya las validaba el validador; ahora las leen ambos
+`configure_failure_tracker`. Tests nuevos: `tests/test_rate_limit_exit.py` (31) y
+dos de consola en `tests/test_sc005_logs_vs_run_json.py` (SC-006, el handler se
+instala y retira en un fixture); `test_sc006_no_failure_regression.py` gana la
+asercion de ceros. Tests existentes ajustados: ninguno. Diff por entry point <= 15
+lineas netas (C12).
+
 ### 3a Runners — Sonnet 5.5
 
 - Tests primero (`tests/test_batch_runners.py`, D13): fallan hoy por la razon
@@ -1303,5 +1316,4 @@ Plan creado y aprobado el 2026-11-27 (C1 a C9 confirmadas); revisado el
 2026-11-29 (conformidad y revision funcional, C10 a C16 confirmadas).
 Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`), 1b
 (`cfd8840`), 1c (`73f3830`), 1c-fix (`f3d543d`), 1d (`cc48a1f`) y 2a
-(`9e11929`). Parada obligatoria: el usuario revisa la sonda antes de 2b (Sonnet
-5.5).
+(`9e11929`); 2b (`3b93be5`). Siguiente: 3a (Sonnet 5.5).

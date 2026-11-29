@@ -454,10 +454,16 @@ baseline (`shared/llm/attribution.py`, `tests/test_attribution.py`). Vigentes
 tras 2a (`9e11929`): FR-011 y SC-009 en la sonda (`shared/llm/call.py::probe_completion`
 espera solo ante 429 sin consultar aborto ni corte, `LLMConnectionError.rate_limited`
 y mensaje por causa en `shared/llm/config.py`; `tests/test_role_probe.py`,
-`tests/test_shared_llm.py`); la salida 75 de la sonda y el orden de
-`configure_failure_tracker` en GEPA quedan para 2b. Pendientes:
-los entry points (2b); runners y `run_seeds` (fase 3); docs y enmiendas de SPEC-104,
-SPEC-105 y SPEC-106 (fase 4).
+`tests/test_shared_llm.py`). Vigentes tras 2b (`3b93be5`): FR-010 y SC-008
+(`exit_code_for` en `shared/llm/errors.py`, salida 75 en ambos `main()` y en
+`baseline_only.py`, mensaje del aborto con `rate_limited`), SC-009 (salida 75 de la
+sonda), FR-011 (`configure_failure_tracker` una sola vez y antes de la sonda en
+GEPA; claves `rate_limit_*` leidas en ambos entry points), FR-005 consola y SC-006
+(`enable_rate_limit_console` en los `main()`; linea `INFO` en consola igual a las
+esperas de `run.json`) en `tests/test_rate_limit_exit.py`,
+`tests/test_sc005_logs_vs_run_json.py` y `tests/test_sc006_no_failure_regression.py`.
+Pendientes: runners y `run_seeds` (fase 3); docs y enmiendas de SPEC-104, SPEC-105 y
+SPEC-106 (fase 4).
 
 | Requisito | Derivado previsto (codigo/test/config) |
 |---|---|
