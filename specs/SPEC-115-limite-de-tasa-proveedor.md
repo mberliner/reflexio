@@ -465,8 +465,11 @@ esperas de `run.json`) en `tests/test_rate_limit_exit.py`,
 Vigentes tras 3a (`2949fda`): FR-012 y SC-010 en los runners
 (`shared/utils/batch_control.sh`, `dspy_gepa_poc/run_dspy_total.sh`,
 `gepa_standalone/run_demos_gepa.sh`; `BATCH_COOLDOWN`, corte y salida 75 aun con
-`CONTINUE_ON_FAIL=1`) en `tests/test_batch_runners.py`. Pendientes: `run_seeds`
-(3b); docs y enmiendas de SPEC-104, SPEC-105 y SPEC-106 (fase 4).
+`CONTINUE_ON_FAIL=1`) en `tests/test_batch_runners.py`. Vigentes tras 3b
+(`0ae679a`): FR-012 y SC-010 en `run_seeds` y `main` de
+`shared/utils/seed_protocol.py` (`SeedRunResult`, corte ante 75, `BATCH_COOLDOWN`
+con `--jobs 1`, `--config` restantes saltados, salida 75) en
+`tests/test_seed_protocol.py`. Pendientes: docs y enmiendas de SPEC-104, SPEC-105 y SPEC-106 (fase 4).
 
 | Requisito | Derivado previsto (codigo/test/config) |
 |---|---|

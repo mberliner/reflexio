@@ -108,7 +108,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 | 2 Sonda y entry points | 2a Sonda con espera solo ante 429; `LLMConnectionError.rate_limited`; mensaje por causa | FR-011 (sonda), SC-009 (sonda) | D9 | Opus 5.5 | hecho (9e11929) |
 | | 2b Entry points: codigo 75, orden `configure_failure_tracker` antes de la sonda en GEPA, handler `INFO` acotado, claves nuevas del YAML; SC-006 visible en consola | FR-005 (consola), FR-010, FR-011 (orden), SC-006, SC-008, SC-009 | D6, D8, D10, D11, D17 | Sonnet 5.5 | hecho (3b93be5) |
 | 3 Runners | 3a `BATCH_COOLDOWN` y corte ante 75 en `run_dspy_total.sh` y `run_demos_gepa.sh` (helper comun), tests con python simulado | FR-012 (runners), SC-010 (runners) | D12, D13 | Sonnet 5.5 | hecho (2949fda) |
-| | 3b `run_seeds`: corte ante 75 y `BATCH_COOLDOWN` con `--jobs 1` | FR-012 (`run_seeds`), SC-010 (`run_seeds`) | D14 | Sonnet 5.5 | pendiente |
+| | 3b `run_seeds`: corte ante 75 y `BATCH_COOLDOWN` con `--jobs 1` | FR-012 (`run_seeds`), SC-010 (`run_seeds`) | D14 | Sonnet 5.5 | hecho (0ae679a) |
 | 4 Docs y enmiendas | 4a Docs: `GEPA_MANEJO_ERRORES.md`, `LLM_CONFIG.md`, `YAML_CONFIG_REFERENCE.md`, `METADATA_REPRODUCIBILIDAD.md`, `DEVELOPMENT.md`, `PROTOCOLO_N_SEEDS.md` | FR-004, FR-005, FR-009, FR-010, FR-011, FR-012 (docs) | todas | Sonnet 5.5 | pendiente |
 | | 4b Enmiendas de SPEC-104 (FR-007, FR-011, FR-015), SPEC-105 (FR-002, FR-011; C10) y SPEC-106 (FR-005) con traza en `historial/sdd.md` | FR-003, FR-005, FR-011 | C10 | Opus 5.5 | pendiente |
 | 5 Revision | 5 Revision integral sin red contra la spec (diff `b2fbd54..HEAD`); hallazgos al plan | todos | todas | Opus 5.5 | pendiente |
@@ -1103,6 +1103,15 @@ existentes ajustados: ninguno. Sin bloqueos.
 
 ### 3b `run_seeds` — Sonnet 5.5
 
+Nota 3b (hecho, `0ae679a`): `SeedRunResult(failures, rate_limited, not_run)`;
+`run_seeds(..., *, cooldown, runner, popen, sleep)` corta ante 75 (con `--jobs > 1`
+espera los procesos en curso y no lanza mas) e imprime `[STOP] limite del
+proveedor`; `_read_cooldown` valida `BATCH_COOLDOWN` por regex (`parser.error`,
+sin tocar `--report-only`); con `--jobs > 1` avisa una vez y lo ignora; `main`
+pausa entre `--config`, salta los restantes con `[SKIP]` y devuelve 75. 16 tests
+nuevos en `tests/test_seed_protocol.py` (procesos y `sleep` falsos). Tests
+existentes ajustados: ninguno. Sin bloqueos.
+
 - Tests primero en `tests/test_seed_protocol.py` (sin procesos: `runner`/`popen`
   falsos con codigos de salida; `sleep` falso): `--jobs 1` corta ante 75 con N
   sin ejecutar y el texto "limite del proveedor"; `BATCH_COOLDOWN=N` -> K - 1
@@ -1332,4 +1341,4 @@ Plan creado y aprobado el 2026-11-27 (C1 a C9 confirmadas); revisado el
 2026-11-29 (conformidad y revision funcional, C10 a C16 confirmadas).
 Subfase 0 hecha (`b2fbd54`, spec en iteracion 4). 1a hecha (`a821458`), 1b
 (`cfd8840`), 1c (`73f3830`), 1c-fix (`f3d543d`), 1d (`cc48a1f`) y 2a
-(`9e11929`); 2b (`3b93be5`); 3a (`2949fda`). Siguiente: 3b (Sonnet 5.5).
+(`9e11929`); 2b (`3b93be5`); 3a (`2949fda`); 3b (`0ae679a`). Siguiente: 4a (Sonnet 5.5).
