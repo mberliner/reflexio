@@ -344,13 +344,12 @@ actualizacion de LiteLLM o del SDK (SC-009, D-023).
   content filtering policy" llega como `BadRequestError` sin `body` y cae en
   `configuracion`: aborta la corrida en vez de quedar como `entrada`. Es
   conservador y visible (el error muestra el mensaje original).
-- Con `openai/` y `drop_params=True`, un HTTP 422 hace que `litellm.completion`
-  devuelva `None` en vez de lanzar: se clasifica como `configuracion`. Con
-  `drop_params=False` (el LM de DSPy por defecto) lanza `BadRequestError(422)`, que
-  tambien es `configuracion`. `litellm.drop_params` es global y lo activan
-  `get_lm_function` y `LLMConfig.validate()`, asi que tras `validate()` el bug
-  puede alcanzar tambien a `dspy_gepa_poc` en el mismo proceso; en ambos casos
-  la clase es la misma.
+- Con `openai/` y el global `litellm.drop_params=True`, un HTTP 422 hace que
+  `litellm.completion` repita la llamada y devuelva `None` en vez de lanzar. El
+  repo no fija el global: pasa `drop_params=True` por llamada (SPEC-105 FR-014),
+  con lo que el 422 lanza `BadRequestError(422)`, `configuracion`, con una sola
+  llamada en los dos subproyectos. Si el `None` llegara igual, tambien es
+  `configuracion`.
 - Un HTTP 413 generico (sin `request_too_large` en el cuerpo) se mapea distinto
   por proveedor: `RateLimitError(429)` en OpenAI (cae en `infraestructura`, se
   reintenta y queda NE), `APIError(413)` en Azure y `BadRequestError(400)` en

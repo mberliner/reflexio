@@ -185,7 +185,7 @@ Verificados en dspy 3.5.0 y gepa 0.1.4 (relevamiento y codigo previo: D-018).
 
 ## Coverage mapping (requisito -> derivado)
 
-Completo salvo FR-014 (subfase 2c del plan): implementado sobre dspy 3.5.0 +
+Completo: implementado sobre dspy 3.5.0 +
 gepa 0.1.4 (D-018 b1 sobre 3.2.1, b2 sobre 3.4.1, b3 sobre 3.5.0), regresion
 paga (SC-002) en D-018 c2 y contratos con mutacion simulada por superficie
 (SC-006, 2026-11-26).
@@ -205,7 +205,7 @@ paga (SC-002) en D-018 c2 y contratos con mutacion simulada por superficie
 | FR-011 | hecho: `ReflectionGuard.run` (falla por iteracion); `tests/test_reflection_guard.py::TestReflectionProposer::test_retry_of_failed_iteration_does_not_call_again` y los e2e de umbral (3 llamadas, 4 intentos) |
 | FR-012 | hecho (D-018 b3): `shared/llm/dspy_lm.py::configure_dspy` en los entry points de `dspy_gepa_poc` (orquestadores, `run_inference`, scripts); `tests/test_dspy_engine.py::TestEntryPointsUseConfigureDspy`, `TestTaskPromptUnchanged`; `tests/conftest.py::repo_dspy_adapter` |
 | FR-013 | hecho (D-018 c2, iter 5): `shared/llm/dspy_lm.py::chain_of_thought` en `dspy_gepa_poc/dynamic_factory.py`; `tests/test_dspy_engine.py::TestEntryPointsUseConfigureDspy::test_no_bare_chain_of_thought_in_production`, `TestTaskPromptUnchanged::test_chain_of_thought_messages_match_dspy_3_4_1` |
-| FR-014 | pendiente (subfase 2c del plan): hoy `litellm.drop_params = True` global en `shared/llm/config.py` (`get_lm_function`, `validate_connection`), `gepa_standalone/core/llm_factory.py::call_llm` y `gepa_standalone/adapters/simple_rag_adapter.py`; el camino DSPy sin sonda (`run_inference`, `flujo_intents`, scripts) corre con `False` (medido sin red, 2026-11-29) |
+| FR-014 | hecho (subfase 2c del plan): `shared/llm/call.py::_raw_completion` pasa `drop_params=True` por llamada; eliminadas las cuatro asignaciones globales (`shared/llm/config.py` `get_lm_function` y `validate_connection`, `gepa_standalone/core/llm_factory.py::call_llm`, `gepa_standalone/adapters/simple_rag_adapter.py`), que dejaban al camino DSPy sin sonda (`run_inference`, `flujo_intents`, scripts) con `False`; `tests/test_single_call_point.py::TestDropParamsPerCall` (AST sin asignacion global y un test por camino: DSPy sin sonda, `get_lm_function`, `call_llm`, RAG tarea y juez, sonda); contrato `TestLitellmContracts::test_drop_params_kwarg` con su mutacion. Efecto: el 422 de OpenAI en `gepa_standalone` pasa de 2 llamadas HTTP a 1, misma clase y conteo |
 | SC-001 | `tests/test_lib_contracts.py` (`SURFACES` y contratos). Evidencia del paso 3.4.1 -> 3.5.0 (D-018 b3): fuera de `shared/llm/` y sus tests solo cambio la version fijada y la llamada a `dspy.configure` de los entry points (FR-012, hallazgo del upgrade) |
 | SC-002 | `seed_protocol.report(..., cross_versions=True)`; registro por upgrade en `historial/sdd.md`. Evidencia: D-018 c1 (gepa 0.0.27 -> 0.1.4, dspy 3.2.1 -> 3.4.1, RUIDO en los dos subproyectos) y c2 (dspy 3.4.1 -> 3.5.0, `CV Extraction v3` de `dspy_gepa_poc`, N=5: RUIDO, delta Rob -0,33) |
 | SC-003 | `tests/test_sc006_no_failure_regression.py` + `tests/orchestrator_e2e.py` (verde sobre 3.4.1 y 3.5.0); la regresion real es D-018 (c1) y (c2) |

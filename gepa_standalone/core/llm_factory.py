@@ -143,9 +143,6 @@ def call_llm(
     Returns:
         Respuesta del modelo como string.
     """
-    import litellm
-
-    litellm.drop_params = True
     config = LLMConfig.from_env(model_name)
 
     messages = []

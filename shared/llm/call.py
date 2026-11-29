@@ -212,11 +212,15 @@ def checked_response(
 def _raw_completion(kwargs: dict[str, Any], messages: list[dict[str, Any]]) -> Any:
     """
     Unico sitio de `litellm.completion` en produccion (SPEC-105 FR-001, SPEC-106
-    D5): un intento HTTP, sin reintento de LiteLLM (`num_retries=0`).
+    D5): un intento HTTP, sin reintento de LiteLLM (`num_retries=0`) y con
+    `drop_params=True` por llamada, igual en todos los caminos (SPEC-105 FR-014;
+    el global `litellm.drop_params` no se toca).
     """
     import litellm
 
-    return litellm.completion(messages=messages, **{**kwargs, "num_retries": 0})
+    return litellm.completion(
+        messages=messages, **{**kwargs, "num_retries": 0, "drop_params": True}
+    )
 
 
 PROBE_MESSAGES: list[dict[str, Any]] = [{"role": "user", "content": "Respond only 'OK'"}]

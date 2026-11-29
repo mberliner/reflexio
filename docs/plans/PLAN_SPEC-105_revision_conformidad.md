@@ -273,7 +273,20 @@ Orden lineal sugerido: 1, 2a, 2b, 2c, 3.
   `tests/test_single_call_point.py`, `tests/test_lib_contracts.py`,
   `specs/SPEC-105-punto-llamada-desacoplado.md` (fila FR-014 del coverage y su
   frase en el encabezado del coverage), los tests que fijan el global de
-  `drop_params` (lista en el resumen), este plan.
+  `drop_params` (lista en el resumen), este plan. Ampliada al ejecutar 2c:
+  `specs/SPEC-104-fallas-tecnicas-justas.md`, solo el limite conocido del 422 de
+  OpenAI (afirmaba que `get_lm_function` y `validate()` activan el global), y
+  `tests/test_reflection_guard.py` (fija el global y esperaba 2 llamadas en el 422).
+- Resultado de 2c: el camino DSPy sin sonda pasa a `drop_params=True`; la rareza
+  D-023 del 422 de OpenAI (2 llamadas y `None`) es solo del global, asi que con el
+  kwarg el 422 sale como `BadRequestError` en 1 llamada en los dos subproyectos
+  (misma clase `configuracion`, mismo conteo y aborto). Tests ajustados por FR-014:
+  `tests/test_single_call_point.py::TestPathsDelegate::test_get_lm_function_http_calls`,
+  `tests/test_reflection_guard.py::TestReflectionProposer::test_standalone_layer1_payload_counts_once_per_proposal`;
+  contrato `litellm.drop_params` de global a kwarg (`test_drop_params_kwarg`, mutacion
+  "LiteLLM deja de leer el kwarg"). `tests/test_anthropic_matrix.py`,
+  `tests/test_sc006_no_failure_regression.py` y `tests/orchestrator_e2e.py` verdes sin
+  cambios.
 - Commit: `fix(llm): 2c drop_params solo en el punto de llamada (SPEC-105)`.
 
 ### 3 Revision y cierre (Opus, interactiva)

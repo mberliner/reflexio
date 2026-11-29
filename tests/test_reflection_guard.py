@@ -242,14 +242,14 @@ class TestReflectionProposer:
     def test_standalone_layer1_payload_counts_once_per_proposal(
         self, case: FailurePayloadCase
     ) -> None:
-        # get_lm_function activa litellm.drop_params: el 422 de OpenAI da 2
-        # llamadas por intento y None (limite conocido), `configuracion`.
-        per_attempt = (case.expected_http_calls or {}).get("num_retries_0", 1)
+        # SPEC-105 FR-014: `drop_params=True` va por llamada y el global queda en
+        # False, asi el 422 de OpenAI no repite la llamada (la rareza D-023 es solo
+        # del global): una llamada por intento, como en el camino DSPy.
         proposer = _standalone_proposer(case.provider)
         with intercept_httpx(case) as calls, pytest.raises(LLMCallFailure) as exc_info:
             _propose(proposer)
         assert exc_info.value.failure.clase.value == case.spec104_class
-        assert len(calls) == _expected_calls(case) * per_attempt
+        assert len(calls) == _expected_calls(case)
         assert _attempts() == 1
         assert _counts() == {case.spec104_class: {"reflection": 1}}
         assert get_failure_tracker().aborted == (case.spec104_class == "configuracion")

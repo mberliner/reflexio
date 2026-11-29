@@ -11,6 +11,8 @@ SPEC-104 subfase 2a: punto unico de llamada a LiteLLM (D3, FR-001, FR-011, SC-00
   JSONAdapter activo) un error persistente produce exactamente 1 llamada HTTP si
   no es `infraestructura` y 1 + reintentos si lo es, con la clase esperada.
 - Con el contador abortado ningun camino llega al transporte HTTP.
+- SPEC-105 FR-014: `drop_params=True` por llamada en todos los caminos (con y sin
+  sonda) y ningun modulo de produccion asigna el global `litellm.drop_params`.
 
 Sin red: payloads de `tests/litellm_failure_payloads.py` inyectados en
 `httpx.Client.send` (`intercept_httpx`).
@@ -202,15 +204,14 @@ class TestPathsDelegate:
 
     @pytest.mark.parametrize("case", RETRY_CASES, ids=lambda c: c.id)
     def test_get_lm_function_http_calls(self, case: FailurePayloadCase) -> None:
-        # get_lm_function activa litellm.drop_params (como hoy): el 422 de OpenAI
-        # da 2 llamadas y None (limite conocido), clasificado `configuracion`.
-        assert case.expected_http_calls is not None
+        # SPEC-105 FR-014: `drop_params=True` por llamada con el global en False; el
+        # 422 de OpenAI no repite la llamada (la rareza D-023 es solo del global).
         lm_func = LLMConfig(**PROVIDER_KWARGS[case.provider], role="task").get_lm_function()
 
         with intercept_httpx(case) as calls, pytest.raises(LLMCallFailure) as exc_info:
             lm_func("hola")
 
-        assert len(calls) == _expected_calls(case, case.expected_http_calls["num_retries_0"])
+        assert len(calls) == _expected_calls(case)
         assert exc_info.value.failure.clase.value == case.spec104_class
 
 
@@ -307,3 +308,104 @@ class TestRunAbortedWithoutHttp:
             )
 
         assert completion.call_count == 0
+
+
+# ==================== SPEC-105 FR-014: drop_params por llamada ====================
+
+
+def _drop_params_assignments(path: Path) -> list[str]:
+    """Asignaciones al global `litellm.drop_params` (`=`, `+=`, `setattr`) en `path`."""
+    rel = path.relative_to(REPO_ROOT).as_posix()
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
+
+    def is_global(target: ast.expr) -> bool:
+        return (
+            isinstance(target, ast.Attribute)
+            and target.attr == "drop_params"
+            and isinstance(target.value, ast.Name)
+            and target.value.id == "litellm"
+        )
+
+    found: list[str] = []
+    for node in ast.walk(tree):
+        targets: list[ast.expr] = []
+        if isinstance(node, ast.Assign):
+            targets = list(node.targets)
+        elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
+            targets = [node.target]
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "setattr"
+            and len(node.args) >= 2
+            and isinstance(node.args[0], ast.Name)
+            and node.args[0].id == "litellm"
+            and isinstance(node.args[1], ast.Constant)
+            and node.args[1].value == "drop_params"
+        ):
+            found.append(f"{rel}:{node.lineno}")
+        found.extend(f"{rel}:{node.lineno}" for t in targets if is_global(t))
+    return found
+
+
+class TestDropParamsPerCall:
+    """FR-014: `drop_params=True` en cada llamada, sin tocar el global."""
+
+    def test_no_production_module_assigns_global(self) -> None:
+        offending = [s for p in _production_files() for s in _drop_params_assignments(p)]
+        assert offending == [], f"Asignacion global de litellm.drop_params (FR-014): {offending}"
+
+    def test_detector_finds_global_assignment(self) -> None:
+        # Control del detector, sobre un archivo dentro del repo para relative_to.
+        probe = REPO_ROOT / "tests" / "_tmp_drop_params_probe.py"
+        probe.write_text("import litellm\nlitellm.drop_params = True\n", encoding="utf-8")
+        try:
+            assert _drop_params_assignments(probe) == ["tests/_tmp_drop_params_probe.py:2"]
+        finally:
+            probe.unlink()
+
+    @staticmethod
+    def _capture(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+        completion = MagicMock(return_value=make_completion_response("ok"))
+        monkeypatch.setattr("litellm.completion", completion)
+        return completion
+
+    @staticmethod
+    def _assert_per_call(completion: MagicMock, expected_calls: int) -> None:
+        assert completion.call_count == expected_calls
+        assert all(c.kwargs["drop_params"] is True for c in completion.call_args_list)
+        # El global no cambia (el fixture lo fija en False).
+        assert litellm.drop_params is False
+
+    def test_dspy_engine_without_probe(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        completion = MagicMock(return_value=make_completion_response("[[ ## answer ## ]]\nok"))
+        monkeypatch.setattr("litellm.completion", completion)
+        lm = LLMConfig(**PROVIDER_KWARGS["openai"], role="task", cache=False).get_dspy_lm()
+
+        with dspy.context(lm=lm):
+            dspy.Predict("question -> answer")(question="hola")
+
+        self._assert_per_call(completion, 1)
+
+    def test_get_lm_function(self, mock_env, monkeypatch: pytest.MonkeyPatch) -> None:
+        completion = self._capture(monkeypatch)
+        LLMConfig.from_env("task").get_lm_function(role="task")("hola")
+        self._assert_per_call(completion, 1)
+
+    def test_call_llm(self, mock_env, monkeypatch: pytest.MonkeyPatch) -> None:
+        completion = self._capture(monkeypatch)
+        call_llm("hola", model_name="task")
+        self._assert_per_call(completion, 1)
+
+    def test_rag_adapter_task_and_judge(self, mock_env, monkeypatch: pytest.MonkeyPatch) -> None:
+        completion = self._capture(monkeypatch)
+        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        messages = [{"role": "user", "content": "hola"}]
+        adapter._complete(messages)
+        adapter._complete(messages, is_judge=True)
+        self._assert_per_call(completion, 2)
+
+    def test_probe(self, mock_env, monkeypatch: pytest.MonkeyPatch) -> None:
+        completion = self._capture(monkeypatch)
+        assert LLMConfig.from_env("task").validate_connection() is True
+        self._assert_per_call(completion, 1)

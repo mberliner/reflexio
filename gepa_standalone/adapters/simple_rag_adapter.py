@@ -12,7 +12,6 @@ import math
 from dataclasses import replace
 from typing import Any
 
-import litellm
 from gepa import EvaluationBatch
 
 from gepa_standalone.adapters.base_adapter import BaseAdapter
@@ -112,7 +111,6 @@ class SimpleRAGAdapter(BaseAdapter):
         """
         config = self._judge_config if is_judge else self._config
 
-        litellm.drop_params = True
         call_kwargs = config.to_kwargs()
         call_kwargs["max_tokens"] = max_tokens
         if not is_judge:

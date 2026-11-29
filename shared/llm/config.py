@@ -762,9 +762,6 @@ class LLMConfig:
         Returns:
             Function that takes a prompt string and returns the response string.
         """
-        import litellm
-
-        litellm.drop_params = True
         kwargs = self.to_kwargs()
 
         def lm_func(prompt: str) -> str:
@@ -835,7 +832,6 @@ class LLMConfig:
         Raises:
             LLMConnectionError: If connection fails with diagnostic info.
         """
-        import litellm
 
         from .call import probe_completion
         from .errors import LLMConnectionError
@@ -847,8 +843,6 @@ class LLMConfig:
         base["max_tokens"] = 5
         kwargs = self.apply_constraints(base)
 
-        # Usar kwargs sin None para evitar romper el logger de litellm
-        litellm.drop_params = True
         try:
             # SPEC-106 D5: por el punto de llamada comun, un intento, sin uso ni aborto.
             probe_completion(kwargs, self.role)

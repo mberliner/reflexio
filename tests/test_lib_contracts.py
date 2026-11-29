@@ -217,7 +217,7 @@ SURFACES: dict[str, str] = {
     "litellm.exceptions": "clase, `status_code` y `body` de las excepciones (SPEC-104 SC-009)",
     "litellm.response": "`finish_reason`, `content`, `refusal` de la respuesta 200 (SPEC-104)",
     "litellm.capabilities": "`supports_*` y `get_supported_openai_params` (pistas del engine)",
-    "litellm.drop_params": "global `litellm.drop_params` (`get_lm_function`)",
+    "litellm.drop_params": "kwarg `drop_params` de `completion` (`_raw_completion`, FR-014)",
 }
 
 # D6: cada nombre publico de `LIBS` que usa produccion MUST mapear a una clave de `SURFACES`.
@@ -250,7 +250,6 @@ USED_NAME_TO_SURFACE: dict[str, str] = {
     "gepa.EvaluationBatch": "gepa.EvaluationBatch",
     "gepa.optimize": "gepa.optimize",
     "litellm.completion": "litellm.completion",
-    "litellm.drop_params": "litellm.drop_params",
     "litellm.get_supported_openai_params": "litellm.capabilities",
     "litellm.supports_function_calling": "litellm.capabilities",
     "litellm.supports_reasoning": "litellm.capabilities",
@@ -507,8 +506,22 @@ class TestLitellmContracts:
         supported = litellm.get_supported_openai_params(model=MODEL, custom_llm_provider="openai")
         assert "response_format" in supported
 
-    def test_drop_params_global(self) -> None:
-        assert isinstance(litellm.drop_params, bool)
+    def test_drop_params_kwarg(self, capture_anthropic_post: dict, monkeypatch) -> None:
+        # FR-014: `_raw_completion` pasa `drop_params=True` por llamada con el global
+        # en False. Con True un parametro no soportado (temperature en Claude 5.5) se
+        # descarta; con False falla. Sin red (`capture_anthropic_post`).
+        monkeypatch.setattr(litellm, "drop_params", False)
+        call = {
+            "model": "anthropic/claude-sonnet-5-5",
+            "messages": [{"role": "user", "content": "hi"}],
+            "api_key": "x",
+            "max_tokens": 100,
+            "temperature": 0.1,
+        }
+        litellm.completion(**call, drop_params=True)
+        assert "temperature" not in capture_anthropic_post["body"]
+        with pytest.raises(litellm.UnsupportedParamsError):
+            litellm.completion(**call, drop_params=False)
 
 
 # ==================== SC-006: el contrato se pone rojo ====================
@@ -824,8 +837,21 @@ def _production_gains_unmapped_import(mp: pytest.MonkeyPatch) -> None:
     mp.setitem(globals(), "_production_sources", lambda: sources)
 
 
-def _drop_params_removed(mp: pytest.MonkeyPatch) -> None:
-    mp.delattr(litellm, "drop_params")
+def _drop_params_kwarg_ignored(mp: pytest.MonkeyPatch) -> None:
+    """LiteLLM deja de leer el kwarg `drop_params` (solo rige el global)."""
+    original = litellm.completion
+
+    def completion(*args: Any, **kwargs: Any) -> Any:
+        kwargs.pop("drop_params", None)
+        return original(*args, **kwargs)
+
+    mp.setattr(litellm, "completion", completion)
+
+
+def _drop_params_contract(request: pytest.FixtureRequest) -> None:
+    TestLitellmContracts().test_drop_params_kwarg(
+        request.getfixturevalue("capture_anthropic_post"), _mp(request)
+    )
 
 
 # ---- contratos que se ponen rojos ----
@@ -1102,10 +1128,10 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "litellm.drop_params",
-        "LiteLLM quita el global drop_params",
-        _drop_params_removed,
-        _own(TestLitellmContracts, "test_drop_params_global"),
-        AttributeError,
+        "LiteLLM deja de leer el kwarg drop_params",
+        _drop_params_kwarg_ignored,
+        _drop_params_contract,
+        litellm.UnsupportedParamsError,
     ),
 )
 
