@@ -1,7 +1,9 @@
 # SPEC-106-roles-intercambiables — Profesor, estudiante y juez intercambiables entre proveedores
 
 Estado: active
-Iteracion: 2 (rev. 2026-11-27)
+Iteracion: 3 (rev. 2026-11-29)
+Enmendada por: [[SPEC-115-limite-de-tasa-proveedor]] (FR-005; iteracion 3,
+`historial/sdd.md` 2026-11-29)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (clasificacion de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada comun y sonda de conexion)
 Enmienda: [[SPEC-103-proveedor-anthropic]] FR-007 (FR-003 de esta spec), [[SPEC-100-veredicto-senal-ruido]] FR-007 y FR-008, [[SPEC-101-triaje-casos-nseeds]] FR-002 (FR-006 de esta spec)
 Relacionada con: [[SPEC-120-costo-real-por-resolucion]] (evaluacion economica de cada combinacion, separada en la iteracion 2), docs/LLM_CONFIG.md, docs/METADATA_REPRODUCIBILIDAD.md
@@ -138,6 +140,11 @@ Deuda a revisar (`historial/sdd.md`):
   tarea y profesor, mas el juez en RAG; `baseline_only.py` usa solo tarea. Ademas:
   - La sonda de conexion MUST pasar por el punto de llamada comun de SPEC-105
     (sin la excepcion de `test_single_call_point.py`), con `num_retries=0`.
+    Enmienda de SPEC-115 FR-011: ante un 429 la sonda MUST aplicar la espera de
+    limite de tasa (SPEC-115 FR-002 a FR-004), sin consultar ni fijar el aborto
+    del contador ni el corte por rol; toda otra clase sigue con 0 reintentos.
+    Un 429 por limite de tasa que persiste o es no transitorio sale con 75 y un
+    mensaje que nombra el limite de tasa y su causa, no la credencial.
   - Su falla MUST clasificarse con las reglas de SPEC-104 (capa 1, sin depender
     del texto del mensaje, SPEC-104 FR-015): credencial o modelo invalido es
     `configuracion`; 429 o timeout es `infraestructura`.

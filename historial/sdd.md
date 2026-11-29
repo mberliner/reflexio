@@ -62,6 +62,38 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-11-29 (cont. 5) — SPEC-115 subfase 4b: enmiendas de SPEC-104, SPEC-105 y SPEC-106 (active)
+
+- Origen: subfase 4b de `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`,
+  con la conducta ya implementada (1a a 4a-fix, hasta `0d2b8b1`). Enmiendas
+  aprobadas por el usuario el 2026-11-29 (parada "antes de 4b" del Seguimiento).
+- SPEC-104 iteracion 5: FR-006 (C16: `insufficient_quota` en `exc.body` aborta
+  la corrida en el acto con 75, unica excepcion a los umbrales; Azure sigue el
+  corte de SPEC-115 FR-013), FR-007 (el aviso `INFO` de espera y del corte es la
+  unica excepcion a "intentos intermedios a `DEBUG`"), FR-011 (el 429 tiene
+  presupuesto y espera propios, SPEC-115 FR-002 y FR-004; el resto de
+  `infraestructura` sin cambios) y FR-015 (excepcion textual "request too large"
+  en el 429, justificada por el enrutado de LiteLLM; campos estructurados
+  primero).
+- SPEC-105 iteracion 7 (C10, dueno unico): FR-002 y FR-011 dicen "los unicos
+  reintentos son los del punto de llamada: SPEC-104 FR-011 y, para el 429,
+  SPEC-115 FR-004".
+- SPEC-106 iteracion 3: FR-005 (la sonda espera ante 429 sin consultar aborto ni
+  corte; el limite de tasa persistente o no transitorio sale con 75 y nombra la
+  causa, no la credencial).
+- Las tres specs siguen `active`; SPEC-115 sigue `draft` hasta su Cierre.
+
+```
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-115-limite-de-tasa-proveedor.md (it. 5), docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md (reglas, consumo, C10, C16, 4b), specs/SPEC-104 (FR-006, FR-007, FR-011, FR-015), specs/SPEC-105 (FR-002, FR-011), specs/SPEC-106 (FR-005), specs/SPECS_REGISTRY.md
+- Incluye/Excluye verificado: incluye texto de los FR enmendados, cabecera "Enmendada por" e iteracion de cada spec y su fila en el registro; excluye codigo, tests, docs (4a y 4a-fix) y el estado de SPEC-115
+- Validaciones aplicadas: texto de cada enmienda contrastado con SPEC-115 FR-003, FR-004, FR-005, FR-010, FR-011 y FR-013, ./shared/utils/ci_local.sh verde, sin emoticones
+- SSOT afectado: specs/SPEC-104 (active, it. 5), specs/SPEC-105 (active, it. 7), specs/SPEC-106 (active, it. 3), specs/SPECS_REGISTRY.md, historial/sdd.md
+- Derivados a revisar: revision integral (fase 5 del plan de SPEC-115)
+- Deuda arrastrada: ninguna nueva
+- Riesgos/reservas: las specs active citan a SPEC-115 en draft hasta su Cierre
+```
+
 ### 2026-11-29 (cont. 4) — SPEC-115 iteracion 5: precision del tope y del corte tras la revision de 1c (draft)
 
 - Origen: revision externa del diff de la subfase 1c (`73f3830`), verificada

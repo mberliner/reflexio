@@ -1,7 +1,9 @@
 # SPEC-104-fallas-tecnicas-justas — Fallas tecnicas visibles y medicion justa
 
 Estado: active
-Iteracion: 4 (rev. 2026-11-26)
+Iteracion: 5 (rev. 2026-11-29)
+Enmendada por: [[SPEC-115-limite-de-tasa-proveedor]] (FR-006, FR-007, FR-011 y
+FR-015; iteracion 5, `historial/sdd.md` 2026-11-29)
 Cierra: D-019 y D-021 (`historial/sdd.md`)
 Reemplaza: SPEC-103 FR-009 en los roles tarea y juez (la respuesta sin texto deja
 de puntuar 0.0 y pasa a clasificarse por su causa, ver "Clasificacion de
@@ -258,11 +260,22 @@ excluyen siempre.
   (`docs/LLM_CONFIG.md`). Los umbrales MUST ser configurables en el YAML en una
   seccion opcional comun a ambos subproyectos, validada en `BaseConfigValidator`
   antes de gastar tokens; un YAML sin la seccion MUST usar los defaults.
+  Enmienda de SPEC-115 FR-003 (ii): un 429 con `insufficient_quota` en el campo
+  estructurado `exc.body` (o `exc.body["error"]`) MUST fijar el aborto de la
+  corrida en el acto, sin esperar el umbral ni el minimo de intentos (el saldo
+  no se recupera dentro de la corrida), y sale con 75 (SPEC-115 FR-010). Es la
+  unica excepcion a los umbrales; el `insufficient_quota` de Azure, que no llega
+  a `exc.body`, sigue los umbrales y el corte de SPEC-115 FR-013.
 - FR-007 Cada falla MUST registrarse con `logger` (no `print`) una sola vez por
   caso, con rol, clase, atribucion si aplica, causa (`finish_reason` o tipo de
   error) e identificador del caso. Los intentos intermedios (reintentos de red,
   fallback de `ChatAdapter` a `JSONAdapter`, reintentos del juez) MUST
-  registrarse a nivel `DEBUG` y MUST NOT sumar al contador.
+  registrarse a nivel `DEBUG` y MUST NOT sumar al contador. Enmienda de
+  SPEC-115 FR-005 y FR-013: la unica excepcion a "intentos intermedios a
+  `DEBUG`" es el aviso `INFO` de cada espera por limite de tasa (y de cada
+  activacion o levantamiento del corte por rol), en el logger
+  `shared.llm.rate_limit`; no es una falla y MUST NOT sumar al contador ni a
+  `usage`.
 - FR-008 `run.json` (via `MetadataManager`) MUST guardar: estado de la corrida
   (`completed` o `aborted`, con clase, rol y causa del aborto), conteos por
   (clase, rol), lista de casos `entrada_dato`, `n_evaluados / n_total` de cada
@@ -292,6 +305,14 @@ excluyen siempre.
     de llamada que usa el engine propio, SPEC-105). Numero de reintentos configurable, default 3 (4 intentos), el
     mismo para los 3 proveedores. Los intentos intermedios van a `DEBUG`
     (FR-007); solo el resultado final se clasifica y se cuenta.
+  - Enmienda de SPEC-115 FR-001, FR-002 y FR-004: dentro de `infraestructura`,
+    el limite de tasa (`RateLimitError` o `status_code` 429) MUST tener
+    presupuesto y espera propios (`failures.rate_limit_retries`, default 6, y
+    `failures.rate_limit_max_wait`, default 120 s, tope de espera acumulada por
+    llamada), con la espera que pide la cabecera del proveedor o un backoff
+    propio, y sin espera ante un 429 no transitorio (SPEC-115 FR-003). La clase
+    sigue siendo `infraestructura`. El resto de `infraestructura` conserva
+    `failures.infra_retries` y la espera de 1, 2 y 4 s de este FR.
   - Las demas clases MUST NOT reintentarse. El reintento actual de
     `SimpleRAGAdapter` ante `content_filter` MUST eliminarse: un filtro no es
     transitorio y pasa a ser `entrada` o `filtro_salida`.
@@ -308,7 +329,12 @@ excluyen siempre.
   `finish_reason`, `message.refusal`, los tipos de error normalizados de LiteLLM
   y `exc.body`, segun las reglas de la capa 1 (verificadas para Azure, OpenAI y
   Anthropic). MUST NOT depender de frases del mensaje de error, salvo
-  `request_too_large` (Anthropic, sin `body`). Las reglas MUST quedar cubiertas
+  `request_too_large` (Anthropic, sin `body`) y, por enmienda de SPEC-115
+  FR-003 (iii), "request too large" (sin distinguir mayusculas) en el mensaje
+  de un 429, que lo marca no transitorio y sin espera: es el criterio con el que
+  LiteLLM mismo enruta ese error a `RateLimitError` en la rama de OpenAI, y no
+  hay campo estructurado que lo distinga. Los campos estructurados se evaluan
+  primero. Las reglas MUST quedar cubiertas
   por tests con payloads HTTP de los tres proveedores interceptando el
   transporte (SC-009), para que una actualizacion de LiteLLM o del SDK de
   openai que cambie el mapeo falle en CI.

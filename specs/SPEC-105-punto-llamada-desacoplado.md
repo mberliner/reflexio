@@ -1,7 +1,9 @@
 # SPEC-105-punto-llamada-desacoplado — Punto de llamada propio, desacoplado de los internos de DSPy y GEPA
 
 Estado: active
-Iteracion: 6 (rev. 2026-11-29)
+Iteracion: 7 (rev. 2026-11-29)
+Enmendada por: [[SPEC-115-limite-de-tasa-proveedor]] (FR-002 y FR-011; iteracion 7,
+`historial/sdd.md` 2026-11-29)
 Origen: D-018 de `historial/sdd.md` (upgrade DSPy 3.2.1 -> 3.5.0 y GEPA 0.0.27 -> 0.1.4)
 Plan: `docs/plans/PLAN_SPEC-105_revision_conformidad.md` (revision de conformidad, iter 6)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (sus requisitos no cambian; cambia donde se implementan)
@@ -58,7 +60,8 @@ Verificados en dspy 3.5.0 y gepa 0.1.4 (relevamiento y codigo previo: D-018).
 - FR-002 En `dspy_gepa_poc`, el punto de llamada MUST conectarse a DSPy mediante
   un engine propio pasado a `dspy.LM(engine=...)` (contrato publico
   `complete(Request) -> Response`), con los reintentos de DSPy desactivados
-  (`num_retries=0`): el unico reintento es el de infraestructura de SPEC-104.
+  (`num_retries=0`): los unicos reintentos son los del punto de llamada:
+  SPEC-104 FR-011 y, para el 429, SPEC-115 FR-004.
   El engine MUST ser dueno de la conexion y de los parametros de generacion de
   la config (ya restringidos por `LLMConfig.apply_constraints`); `dspy.LM` MUST
   NOT recibirlos. La traduccion `Request` -> Chat Completions MUST ser del repo,
@@ -107,7 +110,8 @@ Verificados en dspy 3.5.0 y gepa 0.1.4 (relevamiento y codigo previo: D-018).
 - FR-011 El reintento de la reflexion fallida que agrega GEPA 0.1.4 MUST NOT
   llamar de nuevo al LLM ni registrar otra falla: con la iteracion conocida,
   el guard relanza la falla ya registrada (SPEC-104: una propuesta, un intento,
-  una falla; el unico reintento es el de `infraestructura`).
+  una falla; los unicos reintentos son los del punto de llamada: SPEC-104
+  FR-011 y, para el 429, SPEC-115 FR-004).
 - FR-012 El adapter de la tarea en `dspy_gepa_poc` MUST ser del repo: los entry
   points MUST configurar dspy solo con `shared/llm/dspy_lm.py::configure_dspy`,
   que fija `dspy.ChatAdapter()`. MUST NOT depender del adapter por defecto de
