@@ -67,7 +67,7 @@ Si una choca con el codigo, la sesion lo anota como bloqueo y no improvisa.
 | 1 Comparabilidad | 1a Helpers de `run.json` en `metadata`, `migrate_metrics_csv` sobre ellos, `effective_reasoning` | FR-001, FR-005 (funcion), SC-003 | D1, D4 | Sonnet 5.5 | hecho (0bfa475) |
 | | 1b Clave de parametros, filtro y `[WARN]` en `seed_protocol`; objetivo, `diagnose` y `print_targets` en `seed_triage` | FR-002 a FR-008, SC-001, SC-002 | D2, D3, D5, D6 | Sonnet 5.5 | hecho (7e80f36) |
 | 2 Inferencia | 2 `models_overrides`, `compare_role_params`, verificacion y `--strict` en los tres entry points | FR-009 a FR-012, SC-004, SC-005 | D7, D8, D9, D10 | Sonnet 5.5 | hecho (144efd3) |
-| 2 (correcciones) | 4-fix-1 Hallazgos R1 a R7 y R9 de la revision tras 2 (codigo y tests) | FR-005, FR-006, FR-010, FR-011, SC-002, SC-003 | D11 | Sonnet 5.5 | pendiente |
+| 2 (correcciones) | 4-fix-1 Hallazgos R1 a R7 y R9 de la revision tras 2 (codigo y tests) | FR-005, FR-006, FR-010, FR-011, SC-002, SC-003 | D11 | Sonnet 5.5 | hecho (a8ac941) |
 | 3 Docs | 3 Docs operativos | FR-013 (docs) | todas | Sonnet 5.5 | pendiente |
 | 4 Revision y cierre (interactiva) | Diff `3c55a86..HEAD` contra la spec, enmiendas a SPEC-100/101/103, `[SDD-Check]`, D-028/D-029/D-030 cerradas, spec a `active` | todos, SC-006 | todas | Opus 5.5 | pendiente |
 
@@ -554,7 +554,14 @@ el diff solo cuando un control falla.
 
 ## Proxima sesion
 
-Fases 0, 1a, 1b y 2 hechas; revision tras 2 hecha (ver Hallazgos). Siguiente: 4-fix-1, despues 3.
+Fases 0, 1a, 1b, 2 y 4-fix-1 hechas; revision tras 2 hecha (ver Hallazgos). Siguiente: 3.
+
+Notas de 4-fix-1: ningun test existente se ajusto; sin bloqueos. R1 a R4, R6, R7 y R9
+segun D11; R5 con tests nuevos (SC-003 sobre todos los alias y snapshots, paridad
+SC-002 en `seed_triage`, FR-003 a `SIN REFERENCIA`, `run_dir=None` en
+`diagnose_fast_gate_rule`, caso limpio de `run_production_inference`). Desvio
+menor: en el test de R1, el `run.json` sintetico solo trae `model`, `temperature`
+y `max_tokens`; el unico `[WARN]` es el de campos no verificables.
 
 Notas de 2: ningun test existente se ajusto; sin bloqueos. Desvios menores:
 `verify_task_config` imprime la linea `run.json ausente en {run_dir}` (texto de

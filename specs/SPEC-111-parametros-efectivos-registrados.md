@@ -274,17 +274,17 @@ nuevas en el CSV (SPEC-100 FR-007).
 
 | Requisito | Derivado (codigo/test/config) |
 |---|---|
-| FR-001 | `shared/logging/metadata.py` (`resolve_run_dir`, `load_run_json`); `shared/utils/migrate_metrics_csv.py` sin `_run_json`; tests en `tests/test_shared_metadata.py` y `tests/test_migrate_metrics_csv.py` |
-| FR-002 | `shared/utils/seed_protocol.py` (`param_key`, `make_param_resolver`, `ROLE_COLUMNS`); tests en `tests/test_seed_protocol.py` (`TestParamKey`, `TestMakeParamResolver`) |
-| FR-003 | `shared/utils/seed_protocol.py` (`filter_reference_by_params`, `report`); tests en `tests/test_seed_protocol.py` (`TestFilterByParams`, `TestReportParams`) |
+| FR-001 | `shared/logging/metadata.py` (`resolve_run_dir`, `load_run_json`); `shared/utils/migrate_metrics_csv.py` sin `_run_json`; tests en `tests/test_shared_metadata.py` (`test_resolve_run_dir_aplica_strip_al_valor`) y `tests/test_migrate_metrics_csv.py` (`test_is_rag_run_usa_resolve_run_dir_con_strip`) |
+| FR-002 | `shared/utils/seed_protocol.py` (`param_key`, `make_param_resolver`, `ROLE_COLUMNS`); tests en `tests/test_seed_protocol.py` (`TestParamKey`, `TestMakeParamResolver`, incluido `test_fila_azure_no_lee_disco`) |
+| FR-003 | `shared/utils/seed_protocol.py` (`filter_reference_by_params`, `report`); tests en `tests/test_seed_protocol.py` (`TestFilterByParams`, `TestReportParams`, incluido `test_referencia_vacia_por_effort_da_sin_referencia`) |
 | FR-004 | `shared/utils/seed_protocol.py` (`mixed_param_keys`, `report`); tests en `tests/test_seed_protocol.py` (`TestReportParams`) |
-| FR-005 | `shared/llm/config.py` (`effective_reasoning`, exportada en `shared/llm/__init__.py`); `shared/utils/seed_triage.py` (`target_params`, `ParamTarget`); tests en `tests/test_shared_llm.py` y `tests/test_seed_triage.py` (`TestTargetParams`) |
-| FR-006 | `shared/utils/seed_triage.py` (`diagnose`, `_params_match`); tests en `tests/test_seed_triage.py` (`TestDiagnoseParams`) |
-| FR-007 | `shared/utils/seed_protocol.py` (`ConfigInfo.results_dir`, resolvedor inyectado); `shared/utils/seed_triage.py` (`collect_diagnoses`); tests de compatibilidad sin resolvedor en `tests/test_seed_protocol.py` y `tests/test_seed_triage.py` |
-| FR-008 | `shared/utils/seed_triage.py` (`print_targets`); tests en `tests/test_seed_triage.py` (`TestPrintTargets`) |
+| FR-005 | `shared/llm/config.py` (`effective_reasoning`, exportada en `shared/llm/__init__.py`); `shared/utils/seed_triage.py` (`target_params`, `ParamTarget`); tests en `tests/test_shared_llm.py` (`test_sc003_*`) y `tests/test_seed_triage.py` (`TestTargetParams`, `TestTargetParamsRolDelNombre`) |
+| FR-006 | `shared/utils/seed_triage.py` (`diagnose`, `_params_match`); tests en `tests/test_seed_triage.py` (`TestDiagnoseParams`, incluida la clave objetivo vacia) |
+| FR-007 | `shared/utils/seed_protocol.py` (`ConfigInfo.results_dir`, resolvedor inyectado); `shared/utils/seed_triage.py` (`collect_diagnoses`, un resolvedor por `results_dir`); tests de compatibilidad sin resolvedor en `tests/test_seed_protocol.py` y `tests/test_seed_triage.py` (`TestCollectDiagnosesResolvedor`, `test_sc002_solo_azure_igual_con_y_sin_resolvedor`) |
+| FR-008 | `shared/utils/seed_triage.py` (`print_targets`); tests en `tests/test_seed_triage.py` (`TestPrintTargets`, `TestPrintLegend`) |
 | FR-009 | `dspy_gepa_poc/config.py` (`models_overrides`, `MODEL_OVERRIDE_KEYS`); usada en `reflexio_declarativa.py` (`setup_models`), `scripts/diagnose_rule_baseline.py` y los tres entry points; tests en `tests/test_inference_run_check.py` (`TestModelsOverrides`) |
-| FR-010 | `shared/logging/metadata.py` (`compare_role_params`, `ParamDiff`, `COMPARED_PARAM_FIELDS`); tests en `tests/test_shared_metadata.py` (`TestCompareRoleParams`) |
+| FR-010 | `shared/logging/metadata.py` (`compare_role_params`, `ParamDiff`, `COMPARED_PARAM_FIELDS`); tests en `tests/test_shared_metadata.py` (`TestCompareRoleParams`, `TestCompareRoleParamsLegacyRequested`) |
 | FR-011 | `dspy_gepa_poc/config.py` (`verify_task_config`), `format_param_diff` en `shared/logging/metadata.py`; `run_inference.py`, `scripts/per_field_accuracy.py`, `scripts/diagnose_fast_gate_rule.py`; tests en `tests/test_inference_run_check.py` (`TestVerifyTaskConfig`, `TestRunInferenceStrict`, `TestScripts`) y `tests/test_shared_metadata.py` (`TestFormatParamDiff`) |
 | FR-012 | `--strict` en los tres entry points y `verify_task_config(strict=...)`; tests en `tests/test_inference_run_check.py` (`TestVerifyTaskConfig`, `TestRunInferenceStrict`, `TestScripts`) |
 | FR-013 | pendiente |
-| SC-001..SC-006 | parcial (1a, 1b, 2): SC-004 en `tests/test_shared_metadata.py` (`test_sc004_*`), SC-005 en `tests/test_inference_run_check.py` (`test_strict_*`); SC-003 en `tests/test_shared_llm.py` (`TestEffectiveReasoning`); SC-001 y SC-002 en `tests/test_seed_protocol.py` (`test_sc001_*`, `test_sc002_*`); SC-006 pendiente hasta el cierre |
+| SC-001..SC-006 | parcial (1a, 1b, 2, 4-fix-1): SC-004 en `tests/test_shared_metadata.py` (`test_sc004_*`), SC-005 en `tests/test_inference_run_check.py` (`test_strict_*`); SC-003 en `tests/test_shared_llm.py` (`TestEffectiveReasoning`, `test_sc003_todos_los_alias_y_snapshots`); SC-001 y SC-002 en `tests/test_seed_protocol.py` (`test_sc001_*`, `test_sc002_*`) y paridad de SC-002 en `tests/test_seed_triage.py`; SC-006 pendiente hasta el cierre |
