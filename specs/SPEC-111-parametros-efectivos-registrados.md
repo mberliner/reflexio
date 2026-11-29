@@ -264,11 +264,11 @@ nuevas en el CSV (SPEC-100 FR-007).
 
 | Requisito | Derivado (codigo/test/config) |
 |---|---|
-| FR-001 | pendiente |
+| FR-001 | `shared/logging/metadata.py` (`resolve_run_dir`, `load_run_json`); `shared/utils/migrate_metrics_csv.py` sin `_run_json`; tests en `tests/test_shared_metadata.py` y `tests/test_migrate_metrics_csv.py` |
 | FR-002 | pendiente |
 | FR-003 | pendiente |
 | FR-004 | pendiente |
-| FR-005 | pendiente |
+| FR-005 | parcial (1a): `shared/llm/config.py` (`effective_reasoning`, exportada en `shared/llm/__init__.py`); tests en `tests/test_shared_llm.py`. Falta el objetivo del triaje (1b) |
 | FR-006 | pendiente |
 | FR-007 | pendiente |
 | FR-008 | pendiente |
@@ -277,4 +277,4 @@ nuevas en el CSV (SPEC-100 FR-007).
 | FR-011 | pendiente |
 | FR-012 | pendiente |
 | FR-013 | pendiente |
-| SC-001..SC-006 | pendiente |
+| SC-001..SC-006 | parcial (1a): SC-003 en `tests/test_shared_llm.py` (`TestEffectiveReasoning`); resto pendiente |

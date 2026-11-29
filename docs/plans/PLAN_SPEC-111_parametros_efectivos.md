@@ -64,7 +64,7 @@ Si una choca con el codigo, la sesion lo anota como bloqueo y no improvisa.
 | Fase | Subfase | Requisitos | Decisiones | Modelo | Estado |
 |---|---|---|---|---|---|
 | 0 Spec y plan (interactiva) | SPEC-111, registro, este plan, indice | todos | todas | Opus 5.5 | hecho (ver `historial/sdd.md` 2026-11-29) |
-| 1 Comparabilidad | 1a Helpers de `run.json` en `metadata`, `migrate_metrics_csv` sobre ellos, `effective_reasoning` | FR-001, FR-005 (funcion), SC-003 | D1, D4 | Sonnet 5.5 | pendiente |
+| 1 Comparabilidad | 1a Helpers de `run.json` en `metadata`, `migrate_metrics_csv` sobre ellos, `effective_reasoning` | FR-001, FR-005 (funcion), SC-003 | D1, D4 | Sonnet 5.5 | hecho (0bfa475) |
 | | 1b Clave de parametros, filtro y `[WARN]` en `seed_protocol`; objetivo, `diagnose` y `print_targets` en `seed_triage` | FR-002 a FR-008, SC-001, SC-002 | D2, D3, D5, D6 | Sonnet 5.5 | pendiente |
 | 2 Inferencia | 2 `models_overrides`, `compare_role_params`, verificacion y `--strict` en los tres entry points | FR-009 a FR-012, SC-004, SC-005 | D7, D8, D9, D10 | Sonnet 5.5 | pendiente |
 | 3 Docs | 3 Docs operativos | FR-013 (docs) | todas | Sonnet 5.5 | pendiente |
@@ -95,8 +95,15 @@ tocarlos).
 D2. Clave de parametros (FR-002), en `shared/utils/seed_protocol.py`:
 
 ```python
-ParamKey = tuple[tuple[str, str | None, str | None], ...]  # ((rol, effort, thinking), ...) ordenado por rol
-ROLE_COLUMNS = (("task", COL_MODELO_TASK), ("reflection", COL_MODELO_PROF), ("judge", COL_MODELO_JUEZ))
+ParamKey = tuple[
+    tuple[str, str | None, str | None], ...
+]  # ((rol, effort, thinking), ...) ordenado por rol
+ROLE_COLUMNS = (
+    ("task", COL_MODELO_TASK),
+    ("reflection", COL_MODELO_PROF),
+    ("judge", COL_MODELO_JUEZ),
+)
+
 
 def param_key(row: dict[str, str], run_json: dict | None) -> ParamKey | None:
     """Pura. None = desconocida. () = sin roles anthropic/."""
@@ -121,8 +128,11 @@ class ParamFilter:
     excluded: int = 0
     unknown: int = 0
 
+
 def filter_reference_by_params(before, new_rows, resolver=None) -> ParamFilter: ...
-def _describe_key(key: ParamKey) -> str: ...  # "reflection effort=medium thinking=adaptive"; "" si ()
+def _describe_key(
+    key: ParamKey,
+) -> str: ...  # "reflection effort=medium thinking=adaptive"; "" si ()
 ```
 
 - `resolver=None` -> `ParamFilter(rows=list(before))` (compatibilidad, FR-007).
@@ -149,9 +159,12 @@ D4. `effective_reasoning` (FR-005), en `shared/llm/config.py`, junto a
 
 ```python
 def effective_reasoning(model, effort, thinking, role) -> tuple[str | None, str | None]:
-    cfg = LLMConfig(model=model, role=role.lower(),
-                    effort=(effort or "").strip().lower() or None,
-                    thinking=(thinking or "").strip().lower() or "default")
+    cfg = LLMConfig(
+        model=model,
+        role=role.lower(),
+        effort=(effort or "").strip().lower() or None,
+        thinking=(thinking or "").strip().lower() or "default",
+    )
     p = cfg.effective_params()
     return p["effort"], p["thinking"]
 ```
@@ -174,6 +187,7 @@ D5. Objetivo del triaje (FR-005, FR-006), en `shared/utils/seed_triage.py`:
 class ParamTarget:
     key: dict[str, tuple[str | None, str | None] | None]  # rol anthropic -> par; None = desconocido
     warnings: list[str]
+
 
 def target_params(framework: str, adapter_type: str = "") -> ParamTarget: ...
 ```
@@ -218,6 +232,8 @@ D7. `models_overrides` (FR-009), en `dspy_gepa_poc/config.py`:
 
 ```python
 MODEL_OVERRIDE_KEYS = ("temperature", "max_tokens", "cache")
+
+
 def models_overrides(raw_config: dict) -> dict: ...
 ```
 
@@ -231,8 +247,16 @@ def models_overrides(raw_config: dict) -> dict: ...
 D8. `compare_role_params` (FR-010), en `shared/logging/metadata.py`:
 
 ```python
-COMPARED_PARAM_FIELDS = ("model", "provider", "endpoint_host", "temperature",
-                         "effort", "thinking", "max_tokens")
+COMPARED_PARAM_FIELDS = (
+    "model",
+    "provider",
+    "endpoint_host",
+    "temperature",
+    "effort",
+    "thinking",
+    "max_tokens",
+)
+
 
 @dataclass(frozen=True)
 class ParamDiff:
@@ -242,6 +266,7 @@ class ParamDiff:
 
     @property
     def clean(self) -> bool: ...
+
 
 def compare_role_params(current: dict, recorded: dict | None) -> ParamDiff: ...
 def format_param_diff(diff: ParamDiff, role: str = "task") -> list[str]: ...  # lineas [WARN]
@@ -445,4 +470,8 @@ el diff solo cuando un control falla.
 
 ## Proxima sesion
 
-Fase 0 hecha. Siguiente: aprobacion del usuario y despues 1a.
+Fases 0 y 1a hechas. Siguiente: 1b.
+
+Notas de 1a: sin desvios ni bloqueos. Ningun test existente se ajusto. Se
+aplico `ruff format` a los bloques de codigo de este plan (solo espacios), porque
+el paso `ruff format` de `ci_local.sh` fallaba en HEAD por ellos.
