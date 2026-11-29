@@ -69,7 +69,7 @@ Si una choca con el codigo, la sesion lo anota como bloqueo y no improvisa.
 | 2 Inferencia | 2 `models_overrides`, `compare_role_params`, verificacion y `--strict` en los tres entry points | FR-009 a FR-012, SC-004, SC-005 | D7, D8, D9, D10 | Sonnet 5.5 | hecho (144efd3) |
 | 2 (correcciones) | 4-fix-1 Hallazgos R1 a R7 y R9 de la revision tras 2 (codigo y tests) | FR-005, FR-006, FR-010, FR-011, SC-002, SC-003 | D11 | Sonnet 5.5 | hecho (a8ac941) |
 | 3 Docs | 3 Docs operativos | FR-013 (docs) | todas | Sonnet 5.5 | hecho (4c7898f) |
-| 4 Revision y cierre (interactiva) | Diff `3c55a86..HEAD` contra la spec, enmiendas a SPEC-100/101/103, `[SDD-Check]`, D-028/D-029/D-030 cerradas, spec a `active` | todos, SC-006 | todas | Opus 5.5 | pendiente |
+| 4 Revision y cierre (interactiva) | Diff `3c55a86..HEAD` contra la spec, enmiendas a SPEC-100/101/103, `[SDD-Check]`, D-028/D-029/D-030 cerradas, spec a `active` | todos, SC-006 | todas | Opus 5.5 | hecho (2026-11-29; ver `historial/sdd.md`) |
 
 ## Dependencias
 
@@ -553,6 +553,8 @@ el diff solo cuando un control falla.
 (ninguno)
 
 ## Proxima sesion
+
+Plan CERRADO el 2026-11-29: SPEC-111 `active`; D-028, D-029 y D-030 resueltas.
 
 Fases 0, 1a, 1b, 2, 4-fix-1 y 3 hechas. Siguiente: 4 (revision y cierre, interactiva).
 

@@ -1,6 +1,6 @@
 # SPEC-111-parametros-efectivos-registrados — Parametros efectivos del run.json en la comparabilidad y en la inferencia
 
-Estado: draft
+Estado: active
 Iteracion: 2 (rev. 2026-11-29: hallazgos de la revision tras la subfase 2)
 Depende de: [[SPEC-103-proveedor-anthropic]] (FR-012: parametros efectivos por rol en `run.json`), [[SPEC-106-roles-intercambiables]] (FR-006: proveedor y host por rol; D13: juez heredado)
 Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (FR-008, FR-009), [[SPEC-101-triaje-casos-nseeds]] (FR-002, FR-005), docs/PROTOCOLO_N_SEEDS.md, docs/METADATA_REPRODUCIBILIDAD.md, docs/GEPA_STANDALONE_EN_DSPY_ANALISIS.md
@@ -286,5 +286,5 @@ nuevas en el CSV (SPEC-100 FR-007).
 | FR-010 | `shared/logging/metadata.py` (`compare_role_params`, `ParamDiff`, `COMPARED_PARAM_FIELDS`); tests en `tests/test_shared_metadata.py` (`TestCompareRoleParams`, `TestCompareRoleParamsLegacyRequested`) |
 | FR-011 | `dspy_gepa_poc/config.py` (`verify_task_config`), `format_param_diff` en `shared/logging/metadata.py`; `run_inference.py`, `scripts/per_field_accuracy.py`, `scripts/diagnose_fast_gate_rule.py`; tests en `tests/test_inference_run_check.py` (`TestVerifyTaskConfig`, `TestRunInferenceStrict`, `TestScripts`) y `tests/test_shared_metadata.py` (`TestFormatParamDiff`) |
 | FR-012 | `--strict` en los tres entry points y `verify_task_config(strict=...)`; tests en `tests/test_inference_run_check.py` (`TestVerifyTaskConfig`, `TestRunInferenceStrict`, `TestScripts`) |
-| FR-013 | parcial (3): `docs/PROTOCOLO_N_SEEDS.md`, `docs/GEPA_STANDALONE_EN_DSPY_ANALISIS.md` (seccion 8), `docs/METADATA_REPRODUCIBILIDAD.md` y `docs/LLM_CONFIG.md`; las enmiendas a SPEC-100 FR-008, SPEC-101 FR-002 y SPEC-103 FR-012 quedan para la fase 4 |
-| SC-001..SC-006 | parcial (1a, 1b, 2, 4-fix-1): SC-004 en `tests/test_shared_metadata.py` (`test_sc004_*`), SC-005 en `tests/test_inference_run_check.py` (`test_strict_*`); SC-003 en `tests/test_shared_llm.py` (`TestEffectiveReasoning`, `test_sc003_todos_los_alias_y_snapshots`); SC-001 y SC-002 en `tests/test_seed_protocol.py` (`test_sc001_*`, `test_sc002_*`) y paridad de SC-002 en `tests/test_seed_triage.py`; SC-006 pendiente hasta el cierre |
+| FR-013 | `docs/PROTOCOLO_N_SEEDS.md`, `docs/GEPA_STANDALONE_EN_DSPY_ANALISIS.md` (seccion 8), `docs/METADATA_REPRODUCIBILIDAD.md`, `docs/LLM_CONFIG.md` (fase 3); enmiendas en SPEC-100 FR-008, SPEC-101 FR-002 y SPEC-103 FR-012 y Decisiones (fase 4) |
+| SC-001..SC-006 | SC-001 y SC-002 en `tests/test_seed_protocol.py` (`test_sc001_*`, `test_sc002_*`) y paridad de SC-002 en `tests/test_seed_triage.py`; SC-003 en `tests/test_shared_llm.py` (`TestEffectiveReasoning`, `test_sc003_todos_los_alias_y_snapshots`); SC-004 en `tests/test_shared_metadata.py` (`test_sc004_*`); SC-005 en `tests/test_inference_run_check.py` (`test_strict_*`); SC-006: `./shared/utils/ci_local.sh` en verde al cierre (2918 tests, cobertura 98,5%) |

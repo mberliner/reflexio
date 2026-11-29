@@ -61,15 +61,15 @@ SSOTs de `00-INDEX.md`; NO se registran aqui (modelo del proyecto testigo
 
 | ID | Titulo | Estado | Iter | Archivo |
 |---|---|---|---|---|
-| SPEC-100-veredicto-senal-ruido | Veredicto senal-vs-ruido del protocolo de N seeds | active | 3 | `SPEC-100-veredicto-senal-ruido.md` |
-| SPEC-101-triaje-casos-nseeds | Triaje de casos para el protocolo de N seeds | active | 1 | `SPEC-101-triaje-casos-nseeds.md` |
+| SPEC-100-veredicto-senal-ruido | Veredicto senal-vs-ruido del protocolo de N seeds | active | 4 | `SPEC-100-veredicto-senal-ruido.md` |
+| SPEC-101-triaje-casos-nseeds | Triaje de casos para el protocolo de N seeds | active | 2 | `SPEC-101-triaje-casos-nseeds.md` |
 | SPEC-102-flujo-intents | Atencion multipaso de intents (Marco de Gobierno IA) | draft | 1 | `SPEC-102-flujo-intents.md` |
-| SPEC-103-proveedor-anthropic | Anthropic como proveedor verificado (Haiku 4.5 a Opus 5.5 / Fable) | active | 4 | `SPEC-103-proveedor-anthropic.md` |
+| SPEC-103-proveedor-anthropic | Anthropic como proveedor verificado (Haiku 4.5 a Opus 5.5 / Fable) | active | 5 | `SPEC-103-proveedor-anthropic.md` |
 | SPEC-104-fallas-tecnicas-justas | Fallas tecnicas visibles y medicion justa | active | 4 | `SPEC-104-fallas-tecnicas-justas.md` |
 | SPEC-105-punto-llamada-desacoplado | Punto de llamada propio, desacoplado de los internos de DSPy y GEPA | active | 5 | `SPEC-105-punto-llamada-desacoplado.md` |
 | SPEC-106-roles-intercambiables | Profesor, estudiante y juez intercambiables entre proveedores | active | 2 | `SPEC-106-roles-intercambiables.md` |
 | SPEC-110-filtros-modelos-analisis | Filtros combinables por caso, estudiante y profesor en el analisis | active | 1 | `SPEC-110-filtros-modelos-analisis.md` |
-| SPEC-111-parametros-efectivos-registrados | Parametros efectivos del run.json en la comparabilidad y en la inferencia | draft | 1 | `SPEC-111-parametros-efectivos-registrados.md` |
+| SPEC-111-parametros-efectivos-registrados | Parametros efectivos del run.json en la comparabilidad y en la inferencia | active | 2 | `SPEC-111-parametros-efectivos-registrados.md` |
 | SPEC-115-limite-de-tasa-proveedor | Espera ante limite de tasa del proveedor (429) | draft | 3 | `SPEC-115-limite-de-tasa-proveedor.md` |
 | SPEC-120-costo-real-por-resolucion | Costo real de cada combinacion de roles | draft | 1 | `SPEC-120-costo-real-por-resolucion.md` |
 

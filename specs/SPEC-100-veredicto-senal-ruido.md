@@ -1,8 +1,8 @@
 # SPEC-100-veredicto-senal-ruido — Veredicto senal-vs-ruido del protocolo de N seeds
 
 Estado: active
-Iteracion: 3 (rev. 2026-11-25)
-Relacionada con: docs/PROTOCOLO_N_SEEDS.md (SSOT del protocolo y sus umbrales);
+Iteracion: 4 (rev. 2026-11-29)
+Relacionada con: docs/PROTOCOLO_N_SEEDS.md (SSOT del protocolo y sus umbrales); [[SPEC-111-parametros-efectivos-registrados]] (FR-008: effort/thinking);
 D-018 de `historial/sdd.md` (upgrade DSPy/GEPA: origen de FR-009)
 
 ## User Story (prioridad)
@@ -45,6 +45,9 @@ Prioridad: P1
   modelos invalida la conclusion: baseline confound, leccion 10). Cuando se
   excluyan filas, el protocolo MUST advertirlo (`[WARN]`) indicando cuantas. Si
   no queda ninguna fila comparable, el primario MUST ser `SIN REFERENCIA`.
+  Enmendado por [[SPEC-111-parametros-efectivos-registrados]] FR-002 a FR-004 (2026-11-29): con la misma terna, en los
+  roles `anthropic/` la referencia iguala ademas effort y thinking leidos del
+  `run.json`.
 - FR-009 Cada corrida completada MUST registrar las versiones instaladas de las
   librerias que deciden la comparabilidad (`dspy`, `gepa`, `litellm`, `openai`)
   en su `run.json` (clave `frameworks`) y en la columna `Versiones Librerias` del
@@ -107,7 +110,7 @@ Prioridad: P1
 | FR-005 | `verdict` es funcion pura; toda `TestPrimario`/`TestFlags` corre sin LLM ni subprocess |
 | FR-006 | `GAP_OVERFIT_PTS`/`CEILING_BASELINE_PTS`/`NOISE_EPS_PTS` en `seed_protocol.py`; tabla en `docs/PROTOCOLO_N_SEEDS.md` (seccion "Veredicto automatico") |
 | FR-007 | `report()` solo agrega salida; `run_seeds`/CSV intactos (entrada de fase 2026-06-03 en `historial/sdd.md`) |
-| FR-008 | `filter_reference_by_models` + WARN en `report()`; `tests/test_seed_protocol.py::TestComparabilidadModelos` |
+| FR-008 | `filter_reference_by_models` + WARN en `report()`; `tests/test_seed_protocol.py::TestComparabilidadModelos`; effort/thinking: `filter_reference_by_params` (SPEC-111) |
 | SC-001 | `report()` llama a `verdict` una vez por caso con lote nuevo |
 | SC-002 | `TestFlags::test_no_techo_si_hay_gradiente` |
 | SC-003 | `TestEscalaYRender::test_scale_lleva_gepa_0_1_a_0_100` |

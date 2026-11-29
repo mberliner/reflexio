@@ -1,8 +1,8 @@
 # SPEC-103-proveedor-anthropic — Anthropic como proveedor verificado
 
 Estado: active
-Iteracion: 4 (rev. 2026-11-26)
-Relacionada con: [[SPEC-104-fallas-tecnicas-justas]] (reemplaza FR-009 en los roles tarea y juez y cubre los cortes de SC-004), [[SPEC-106-roles-intercambiables]], [[SPEC-100-veredicto-senal-ruido]],
+Iteracion: 5 (rev. 2026-11-29)
+Relacionada con: [[SPEC-104-fallas-tecnicas-justas]] (reemplaza FR-009 en los roles tarea y juez y cubre los cortes de SC-004), [[SPEC-106-roles-intercambiables]], [[SPEC-100-veredicto-senal-ruido]], [[SPEC-111-parametros-efectivos-registrados]],
 [[SPEC-101-triaje-casos-nseeds]], docs/LLM_CONFIG.md, docs/METADATA_REPRODUCIBILIDAD.md,
 docs/ANALISIS_UTILIDADES.md, docs/GEPA_MANEJO_ERRORES.md, docs/PROTOCOLO_N_SEEDS.md
 Plan de implementacion: docs/plans/PLAN_SPEC-103_proveedor_anthropic.md
@@ -194,11 +194,9 @@ Notas de la matriz:
   razonamiento, `max_tokens`), tomados de las configuraciones realmente usadas
   (no recreadas con defaults al guardar). MUST NOT alterarse el formato de
   `metricas_optimizacion.csv` ([[SPEC-100-veredicto-senal-ruido]] FR-007).
-  El criterio de comparabilidad de SPEC-100 (FR-008 modelos, FR-009 versiones
-  de librerias) y de [[SPEC-101-triaje-casos-nseeds]] no ve estos parametros
-  (deuda D-028 en `historial/sdd.md`). Mientras D-028 este abierta,
-  `docs/PROTOCOLO_N_SEEDS.md` MUST advertir que corridas Claude con distinto
-  effort/razonamiento no deben mezclarse en un mismo lote de referencia.
+  La comparabilidad de SPEC-100 y de [[SPEC-101-triaje-casos-nseeds]] usa
+  effort y modo de razonamiento de estos registros segun [[SPEC-111-parametros-efectivos-registrados]]
+  (FR-002 a FR-008; cerro D-028 el 2026-11-29).
 - FR-013 `docs/LLM_CONFIG.md` MUST documentar el formato, las variables
   `LLM_EFFORT_<ROL>` y `LLM_THINKING_<ROL>` con IDs vigentes y el tratamiento de
   `LLM_API_BASE` para `anthropic/`, y MUST enlazar a la matriz de esta spec en
@@ -210,9 +208,10 @@ Notas de la matriz:
   modelo y del rol, que ya viven en `.env`, y la User Story pide comparar modelos
   cambiando solo el `.env`. Esto se aparta de `docs/LECCIONES_APRENDIDAS.md` §4
   (parametros de comportamiento en YAML); la reproducibilidad se cubre
-  registrando los valores efectivos en `run.json` (FR-012). Si `models:` del
-  YAML puede sobreescribirlos, y que la inferencia los tome del `run.json` en
-  lugar del `.env` vigente, quedan en la deuda D-029 (`historial/sdd.md`).
+  registrando los valores efectivos en `run.json` (FR-012). `models:` del YAML
+  no los sobreescribe, y la inferencia no los toma del `run.json`: los verifica
+  contra el y avisa o aborta con `--strict` ([[SPEC-111-parametros-efectivos-registrados]], Decisiones y FR-010 a
+  FR-012; cerro D-029 el 2026-11-29).
 - Esta spec no define un `api_base` propio para `anthropic/` (FR-007: el
   `LLM_API_BASE` global no se envia). Si hace falta uno (proxy, gateway), el
   mecanismo es la conexion por rol de [[SPEC-106-roles-intercambiables]]

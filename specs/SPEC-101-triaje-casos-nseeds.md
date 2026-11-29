@@ -1,9 +1,9 @@
 # SPEC-101-triaje-casos-nseeds — Triaje de casos para el protocolo de N seeds
 
 Estado: active
-Iteracion: 1 (rev. 2026-06-03)
+Iteracion: 2 (rev. 2026-11-29)
 Depende de: [[SPEC-100-veredicto-senal-ruido]]
-Relacionada con: docs/PROTOCOLO_N_SEEDS.md
+Relacionada con: docs/PROTOCOLO_N_SEEDS.md, [[SPEC-111-parametros-efectivos-registrados]] (FR-002: effort/thinking)
 
 ## User Story (prioridad)
 
@@ -24,6 +24,9 @@ Prioridad: P2
   Enmendado por [[SPEC-106-roles-intercambiables]] FR-006 (2026-11-27): la clave
   es la terna (`Modelo Tarea`, `Modelo Profesor`, `Modelo Juez`) y
   `target_models` incluye el juez en casos RAG.
+  Enmendado por [[SPEC-111-parametros-efectivos-registrados]] FR-005 a FR-008 (2026-11-29): con la misma terna, en los
+  roles `anthropic/` el objetivo y las filas comparables igualan ademas effort
+  y thinking.
 - FR-003 Un caso MUST clasificarse `DUDOSO` cuando se cumpla alguno de:
   - mejora sin confirmar: `media Rob < CEILING_BASELINE_PTS` y `Opt - Base > NOISE_EPS_PTS`;
   - alta varianza: `rango Rob > TRIAGE_VARIANCE_RANGE_PTS`, o poca evidencia
@@ -69,7 +72,7 @@ Prioridad: P2
 | Requisito | Derivado (codigo/test/config) |
 |---|---|
 | FR-001 | `shared/utils/seed_triage.py::collect_diagnoses` (+ `CONFIG_DIRS`) |
-| FR-002 | `diagnose` + `_matches` + `target_models`; `tests/test_seed_triage.py::TestStatus`, `TestMatches` |
+| FR-002 | `diagnose` + `_matches` + `target_models`; `tests/test_seed_triage.py::TestStatus`, `TestMatches`; effort/thinking: `target_params` y `_params_match` (SPEC-111) |
 | FR-003 | `diagnose` (umbrales `TRIAGE_*`); `TestStatus::test_dudoso_*`, `test_resuelto_*`, `test_sin_datos_*` |
 | FR-004 | `diagnose` (blockers/warnings) + `gold_is_unverified`; `TestPrerequisitos`, `TestGoldDetection` |
 | FR-005 | `diagnose` es funcion pura; toda `TestStatus`/`TestPrerequisitos` corre sin LLM ni subprocess |
