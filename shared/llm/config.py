@@ -849,13 +849,26 @@ class LLMConfig:
             return True
         except LLMCallFailure as failure_exc:
             clase = failure_exc.failure.clase
+            rate_limited = failure_exc.failure.es_limite_tasa
             cause = failure_exc.__cause__
             key_var = self._source_variable("api_key", "API_KEY")
             base_var = self._source_variable("api_base", "API_BASE")
             model_var = self._source_variable("model", "MODEL")
 
             # Mensaje por clase de SPEC-104 (capa 1), sin leer el texto del error.
-            if clase == FailureClass.configuracion:
+            if rate_limited:
+                # SPEC-115 FR-011, D22: la causa sale de la falla (persistente tras N
+                # esperas, espera pedida mayor que el tope o insufficient_quota); la
+                # credencial no es la causa y no se nombra su variable.
+                message = (
+                    f"limite de tasa del proveedor (429), class infraestructura: {failure_exc}"
+                )
+                suggestions = [
+                    "Wait for the provider quota window to reopen before retrying",
+                    "Check quotas and limits (TPM/RPM, balance) of the deployment",
+                    "Review failures.rate_limit_retries and failures.rate_limit_max_wait",
+                ]
+            elif clase == FailureClass.configuracion:
                 message = "Invalid credential, endpoint or model (class configuracion)"
                 suggestions = [
                     f"Verify the API key in {key_var}",
@@ -889,7 +902,8 @@ class LLMConfig:
                 suggestions=suggestions,
                 role=self.role,
                 failure_class=clase.value,
-                variable=key_var,
+                variable=None if rate_limited else key_var,
+                rate_limited=rate_limited,
             ) from failure_exc
 
     def _source_variable(self, field_name: str, suffix: str) -> str:

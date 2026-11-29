@@ -11,33 +11,52 @@ SPEC-106 subfase 2a: sonda de conexion por el punto de llamada comun (FR-005, D5
   rol (`LLM_API_KEY_REFLECTION` cuando la credencial salio de ella).
 - La sonda no registra uso ni fija el aborto del contador (no hay corrida).
 - Una respuesta sin texto cuenta como conexion valida con `[WARN]`.
+- SPEC-115 subfase 2a (FR-011, SC-009, D9, D22): ante un 429 la sonda espera
+  segun FR-002 a FR-004 (aviso `INFO`, cuenta en `rate_limit_waits`), sin
+  consultar el aborto ni el corte del contador; si el limite persiste o es no
+  transitorio, `LLMConnectionError.rate_limited` y un mensaje con la causa que
+  no senala la credencial. Las demas clases siguen sin reintento.
 
-Sin red: payloads de `tests/litellm_failure_payloads.py` inyectados en
-`httpx.Client.send` (`intercept_httpx`) y respuestas con el helper de
-`tests/conftest.py`.
+Sin red ni esperas reales: payloads de `tests/litellm_failure_payloads.py`
+inyectados en `httpx.Client.send` (`intercept_httpx`), respuestas con el helper
+de `tests/conftest.py` y el reloj simulado autouse (`fake_clock`, D15).
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Iterator
+from dataclasses import replace
+from typing import Any
+from unittest import mock
 
+import httpx
 import litellm
 import pytest
 
 from shared.llm import LLMConfig, get_failure_tracker
 from shared.llm.errors import LLMConnectionError
-from shared.llm.failures import LLMCallFailure
+from shared.llm.failures import FailureClass, LLMCallFailure, LLMFailure
 from shared.llm.usage import get_tracker as get_usage_tracker
-from tests.conftest import make_completion_response, patch_litellm_completion
-from tests.litellm_failure_payloads import PROVIDER_KWARGS, RETRY_CASES, FailurePayloadCase
+from tests.conftest import FakeClock, make_completion_response, patch_litellm_completion
+from tests.litellm_failure_payloads import (
+    PROVIDER_KWARGS,
+    RATE_LIMIT_CASES,
+    RETRY_CASES,
+    FailurePayloadCase,
+    _oai_200_body,
+)
 from tests.test_litellm_failure_mapping import intercept_httpx
 
 _CASES = {c.id: c for c in RETRY_CASES}
+_RL = {c.id: c for c in RATE_LIMIT_CASES}
 
-# (caso, clase esperada): 401 y 404 son configuracion; 429 y timeout, infraestructura.
+# (caso, clase esperada): 401 y 404 son configuracion; 5xx y timeout, infraestructura.
+# El 429 ya no es "un intento": espera segun SPEC-115 FR-011 (TestProbeRateLimit).
 CONFIG_CASES = ("azure_retry_401_auth", "anthropic_retry_401_auth", "azure_retry_404_not_found")
-INFRA_CASES = ("azure_retry_429_rate_limit", "anthropic_retry_read_timeout")
+INFRA_CASES = ("azure_retry_500_internal", "anthropic_retry_read_timeout")
+
+RATE_LIMIT_LOGGER = "shared.llm.rate_limit"
 
 
 @pytest.fixture(autouse=True)
@@ -98,12 +117,13 @@ class TestProbeClassification:
 
         assert err.failure_class == "configuracion"
         assert calls == 1
+        assert err.rate_limited is False
         assert err.role == "task"
         assert err.provider == case.provider
         assert err.model == case.model
 
     @pytest.mark.parametrize("case_id", INFRA_CASES)
-    def test_rate_limit_or_timeout_is_infraestructura(self, case_id: str) -> None:
+    def test_server_error_or_timeout_is_infraestructura(self, case_id: str) -> None:
         case = _CASES[case_id]
         err, calls = _probe(_config_for(case), case)
 
@@ -252,12 +272,19 @@ class TestProbeSideEffects:
         assert not tracker.aborted
         tracker.check_abort()  # no lanza RunAborted
 
-    def test_infraestructura_is_not_retried(self) -> None:
-        # El reintento propio de infraestructura de la corrida no aplica a la sonda.
-        case = _CASES["azure_retry_429_rate_limit"]
-        _, calls = _probe(_config_for(case), case)
+    @pytest.mark.parametrize(
+        "case_id",
+        ["azure_retry_500_internal", "azure_retry_503_unavailable", "anthropic_retry_read_timeout"],
+    )
+    def test_infraestructura_is_not_retried(self, case_id: str, fake_clock: FakeClock) -> None:
+        # El reintento propio de infraestructura de la corrida no aplica a la sonda;
+        # el 429 si espera (SPEC-115 FR-011), el resto sigue sin reintento.
+        case = _CASES[case_id]
+        err, calls = _probe(_config_for(case), case)
 
         assert calls == 1
+        assert fake_clock.sleeps == []
+        assert err.rate_limited is False
         assert not get_failure_tracker().aborted
 
 
@@ -286,3 +313,193 @@ class TestProbeEmptyResponse:
         warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
         assert any("[WARN]" in m and "reflection" in m for m in warnings), warnings
         assert not get_failure_tracker().aborted
+
+
+# ==================== SPEC-115: la sonda espera ante 429 (FR-011, SC-009) ====================
+
+_OK_BODY = _oai_200_body({"role": "assistant", "content": "OK"}, "stop")
+_AZURE_429 = _RL["azure_429_retry_after_only"]
+
+
+def _http_429(headers: dict[str, str]) -> tuple[int, dict[str, str], Any]:
+    return 429, {"content-type": "application/json", **headers}, _AZURE_429.body
+
+
+def _http_ok() -> tuple[int, dict[str, str], Any]:
+    return 200, {"content-type": "application/json"}, _OK_BODY
+
+
+def _probe_sequence(
+    responses: list[tuple[int, dict[str, str], Any]],
+) -> tuple[bool | LLMConnectionError, int]:
+    """Sonda Azure con respuestas HTTP en secuencia (la ultima se repite)."""
+    calls: list[str] = []
+
+    def fake_send(self: httpx.Client, request: httpx.Request, *args: Any, **kw: Any):
+        calls.append(str(request.url))
+        status, headers, body = responses[min(len(calls) - 1, len(responses) - 1)]
+        return httpx.Response(status, headers=headers, json=body, request=request)
+
+    cfg = _config_for(_AZURE_429)
+    with intercept_httpx(_AZURE_429), mock.patch.object(httpx.Client, "send", fake_send):
+        try:
+            return cfg.validate_connection(), len(calls)
+        except LLMConnectionError as err:
+            return err, len(calls)
+
+
+def _wait_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    infos = [
+        r.getMessage()
+        for r in caplog.records
+        if r.name == RATE_LIMIT_LOGGER and r.levelno == logging.INFO
+    ]
+    return [m for m in infos if " espera " in m]
+
+
+def _waits(rol: str = "task") -> dict[str, Any]:
+    return get_failure_tracker().snapshot()["rate_limit_waits"][rol]
+
+
+def _no_credential_blame(err: LLMConnectionError) -> None:
+    text = " ".join([err.message, *err.suggestions]).lower()
+    for word in ("credential", "credencial", "api key", "api_key"):
+        assert word not in text, text
+    assert err.variable is None
+
+
+class TestProbeRateLimit:
+    def test_retry_after_then_ok_is_a_valid_connection_after_waiting(
+        self, fake_clock: FakeClock, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        caplog.set_level(logging.INFO, logger=RATE_LIMIT_LOGGER)
+        get_usage_tracker().reset()
+        before = get_usage_tracker().snapshot()
+
+        out, calls = _probe_sequence([_http_429({"retry-after": "2"}), _http_ok()])
+
+        assert out is True
+        assert calls == 2
+        assert fake_clock.total >= 2.0
+        lines = _wait_lines(caplog)
+        assert len(lines) == 1
+        assert "rol=task" in lines[0]
+        assert f"modelo={PROVIDER_KWARGS['azure']['model']}" in lines[0]
+        # C5: las esperas de la sonda cuentan en rate_limit_waits; sin uso ni fallas.
+        assert _waits()["waits"] == 1
+        assert _waits()["seconds"] >= 2.0
+        assert get_failure_tracker().snapshot()["counts"] == {}
+        assert get_usage_tracker().snapshot() == before
+        assert not get_failure_tracker().aborted
+
+    def test_persistent_429_is_rate_limited_after_the_budget(
+        self, fake_clock: FakeClock, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        caplog.set_level(logging.INFO, logger=RATE_LIMIT_LOGGER)
+        get_failure_tracker().configure(rate_limit_retries=2)
+
+        err, calls = _probe(_config_for(_AZURE_429), _AZURE_429)
+
+        assert err.rate_limited is True
+        assert err.failure_class == "infraestructura"
+        assert calls == 1 + 2
+        assert len(_wait_lines(caplog)) == 2
+        assert _waits()["waits"] == 2
+        assert "limite de tasa" in err.message.lower()
+        assert "persistente tras 2 esperas" in err.message
+        _no_credential_blame(err)
+        assert not get_failure_tracker().aborted
+
+    def test_persistent_429_without_header_waits_at_most_the_cap(
+        self, fake_clock: FakeClock
+    ) -> None:
+        case = _RL["anthropic_429_no_header"]
+        err, calls = _probe(_config_for(case), case)
+
+        assert err.rate_limited is True
+        assert 1 < calls <= 1 + get_failure_tracker().rate_limit_retries
+        assert fake_clock.total <= get_failure_tracker().rate_limit_max_wait + 1e-6
+        # La sonda no consulta ni activa el corte de FR-013.
+        assert _waits()["cortes"] == 0
+        assert not get_failure_tracker().rate_limit_cut("task")
+
+    def test_rate_limit_max_wait_zero_never_waits(self, fake_clock: FakeClock) -> None:
+        get_failure_tracker().configure(rate_limit_max_wait=0)
+
+        err, calls = _probe(_config_for(_AZURE_429), _AZURE_429)
+
+        assert err.rate_limited is True
+        assert calls == 1
+        assert fake_clock.sleeps == []
+
+    def test_retry_after_above_the_cap_fails_without_waiting(self, fake_clock: FakeClock) -> None:
+        case = replace(_AZURE_429, headers={**_AZURE_429.headers, "retry-after": "3600"})
+        err, calls = _probe(_config_for(case), case)
+
+        assert calls == 1
+        assert fake_clock.sleeps == []
+        assert _waits()["waits"] == 0
+        assert err.rate_limited is True
+        assert "3600" in err.message
+        _no_credential_blame(err)
+
+    def test_insufficient_quota_fails_without_waiting_and_without_abort(
+        self, fake_clock: FakeClock
+    ) -> None:
+        case = _RL["openai_429_insufficient_quota"]
+        err, calls = _probe(_config_for(case), case)
+
+        assert calls == 1
+        assert fake_clock.sleeps == []
+        assert err.rate_limited is True
+        assert "insufficient_quota" in err.message
+        _no_credential_blame(err)
+        # La sonda MUST NOT fijar el aborto (no hay corrida), ni siquiera por C16.
+        assert not get_failure_tracker().aborted
+        get_failure_tracker().check_abort()
+
+    def test_request_too_large_is_not_rate_limited(self, fake_clock: FakeClock) -> None:
+        case = _RL["openai_429_request_too_large"]
+        err, calls = _probe(_config_for(case), case)
+
+        assert calls == 1
+        assert fake_clock.sleeps == []
+        assert err.rate_limited is False
+        assert err.failure_class == "infraestructura"
+
+    def test_probe_does_not_consult_the_abort_of_the_tracker(self, fake_clock: FakeClock) -> None:
+        tracker = get_failure_tracker()
+        tracker.abort(LLMFailure(FailureClass.configuracion, "judge", "AuthenticationError"), "x")
+
+        out, calls = _probe_sequence([_http_429({"retry-after": "2"}), _http_ok()])
+
+        assert out is True
+        assert calls == 2
+        assert fake_clock.total >= 2.0
+
+    def test_probe_does_not_consult_the_cut_of_the_role(self, fake_clock: FakeClock) -> None:
+        tracker = get_failure_tracker()
+        assert tracker.activate_rate_limit_cut("task")
+
+        out, calls = _probe_sequence([_http_429({"retry-after": "2"}), _http_ok()])
+
+        assert out is True
+        assert calls == 2
+        assert fake_clock.total >= 2.0
+        # Ni lo consulta ni lo levanta: el corte es de la corrida (FR-013).
+        assert tracker.rate_limit_cut("task")
+
+    def test_probe_completion_marks_es_limite_tasa(self, fake_clock: FakeClock) -> None:
+        from shared.llm.call import probe_completion
+
+        get_failure_tracker().configure(rate_limit_retries=1)
+        kwargs = _config_for(_AZURE_429).to_kwargs()
+
+        with intercept_httpx(_AZURE_429) as calls, pytest.raises(LLMCallFailure) as exc_info:
+            probe_completion(kwargs, "judge")
+
+        assert len(calls) == 2
+        failure = exc_info.value.failure
+        assert failure.es_limite_tasa is True
+        assert failure.rol == "judge"
+        assert _waits("judge")["waits"] == 1

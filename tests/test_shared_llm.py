@@ -394,15 +394,84 @@ class TestLLMConfigValidateConnection:
         assert exc_info.value.failure_class == "configuracion"
         assert any("azure/gpt-4" in s for s in exc_info.value.suggestions)
 
+    # SPEC-115 FR-011 (D9, D22): ante un 429 la sonda espera (reloj simulado autouse)
+    # y, si el limite persiste o es no transitorio, el mensaje nombra el limite de
+    # tasa y su causa, sin senalar la credencial ni la variable de la clave.
+
+    @staticmethod
+    def _rate_limit_error(body=None, message="Rate limit"):
+        exc = litellm.RateLimitError(message=message, llm_provider="azure", model="gpt-4")
+        exc.body = body
+        return exc
+
+    @staticmethod
+    def _assert_no_credential_blame(err):
+        text = " ".join([err.message, *err.suggestions]).lower()
+        assert "credential" not in text
+        assert "api key" not in text
+        assert err.variable is None
+
     def test_error_429(self, monkeypatch):
-        exc = litellm.RateLimitError(message="Rate limit", llm_provider="azure", model="gpt-4")
-        monkeypatch.setattr("litellm.completion", MagicMock(side_effect=exc))
+        completion = MagicMock(side_effect=self._rate_limit_error())
+        monkeypatch.setattr("litellm.completion", completion)
 
         config = LLMConfig(model="azure/gpt-4", api_key="key", api_base="https://base.com")
         with pytest.raises(LLMConnectionError) as exc_info:
             config.validate_connection()
-        assert exc_info.value.failure_class == "infraestructura"
+        err = exc_info.value
+        assert err.failure_class == "infraestructura"
+        assert err.rate_limited is True
+        assert completion.call_count > 1
+        assert "limite de tasa del proveedor (429)" in err.message
+        assert "persistente tras" in err.message
+        self._assert_no_credential_blame(err)
+
+    def test_error_429_insufficient_quota_message(self, monkeypatch):
+        body = {"type": "insufficient_quota", "code": "insufficient_quota"}
+        completion = MagicMock(side_effect=self._rate_limit_error(body=body))
+        monkeypatch.setattr("litellm.completion", completion)
+
+        config = LLMConfig(model="azure/gpt-4", api_key="key", api_base="https://base.com")
+        with pytest.raises(LLMConnectionError) as exc_info:
+            config.validate_connection()
+        err = exc_info.value
+        assert completion.call_count == 1
+        assert err.rate_limited is True
+        assert "limite de tasa del proveedor (429)" in err.message
+        assert "insufficient_quota" in err.message
+        self._assert_no_credential_blame(err)
+
+    def test_error_429_request_too_large_is_not_rate_limited(self, monkeypatch):
+        exc = self._rate_limit_error(message="Request too large for gpt-4 on tokens per min")
+        completion = MagicMock(side_effect=exc)
+        monkeypatch.setattr("litellm.completion", completion)
+
+        config = LLMConfig(model="azure/gpt-4", api_key="key", api_base="https://base.com")
+        with pytest.raises(LLMConnectionError) as exc_info:
+            config.validate_connection()
+        err = exc_info.value
+        assert completion.call_count == 1
+        assert err.rate_limited is False
+        assert err.failure_class == "infraestructura"
+
+    def test_error_5xx_is_not_rate_limited(self, monkeypatch):
+        exc = litellm.InternalServerError(message="boom", llm_provider="azure", model="gpt-4")
+        completion = MagicMock(side_effect=exc)
+        monkeypatch.setattr("litellm.completion", completion)
+
+        config = LLMConfig(model="azure/gpt-4", api_key="key", api_base="https://base.com")
+        with pytest.raises(LLMConnectionError) as exc_info:
+            config.validate_connection()
+        assert completion.call_count == 1
+        assert exc_info.value.rate_limited is False
         assert "retry later" in exc_info.value.message
+
+    def test_connection_error_rate_limited_defaults_to_false(self):
+        err = LLMConnectionError(message="x", provider="azure", model="gpt-4")
+        assert err.rate_limited is False
+        assert LLMConnectionError(
+            message="x", provider="azure", model="gpt-4", rate_limited=True
+        ).rate_limited
 
     def test_message_text_does_not_drive_class(self, monkeypatch):
         # Un texto con "429" en una excepcion sin tipo de API no es infraestructura.

@@ -31,6 +31,7 @@ class LLMConnectionError(Exception):
         role: str | None = None,
         failure_class: str | None = None,
         variable: str | None = None,
+        rate_limited: bool = False,
     ):
         """
         Initialize LLMConnectionError.
@@ -45,7 +46,10 @@ class LLMConnectionError(Exception):
             role: Rol afectado (task, reflection, judge, ...), SPEC-106 D4.
             failure_class: Clase de falla de SPEC-104, si aplica.
             variable: Variable de entorno esperada para el rol.
+            rate_limited: La sonda fallo por limite de tasa del proveedor
+                (SPEC-115 FR-011, `es_limite_tasa`): el entry point sale con 75.
         """
+        self.rate_limited = rate_limited
         self.role = role
         self.failure_class = failure_class
         self.variable = variable

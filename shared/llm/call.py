@@ -7,8 +7,9 @@ excepciones son `configuracion` y el 429 `insufficient_quota` (SPEC-115 C16), qu
 fijan el estado de aborto (pendiente) antes de lanzar.
 
 La sonda de conexion (`probe_completion`, SPEC-106 D5) comparte el sitio unico
-de `litellm.completion` (`_raw_completion`) pero no reintenta, no registra uso
-ni toca el contador.
+de `litellm.completion` (`_raw_completion`) pero no registra uso ni fija el
+aborto; solo reintenta el 429 de limite de tasa (SPEC-115 FR-011), con sus
+esperas contadas en `rate_limit_waits`.
 """
 
 from __future__ import annotations
@@ -208,11 +209,7 @@ def _handle_rate_limit(
                 model,
                 budget.attempt + 1,
             )
-        raise LLMCallFailure(
-            marked,
-            f"{prefix}: limite de tasa persistente tras {budget.attempt} esperas "
-            f"({budget.consumed:g} s de failures.rate_limit_max_wait={budget.max_wait:g} s): {exc}",
-        ) from exc
+        raise LLMCallFailure(marked, f"{prefix}: {_persistent_cause(budget)}: {exc}") from exc
     seconds, discount, fuente = planned
     budget.attempt += 1
     budget.consumed += discount
@@ -264,6 +261,14 @@ def _non_transient_cause(decision: RateLimitDecision, budget: _RateLimitBudget) 
     return "request too large (el request excede el limite del modelo, sin espera)"
 
 
+def _persistent_cause(budget: _RateLimitBudget) -> str:
+    """Causa de un 429 transitorio con el presupuesto agotado (FR-004) para el mensaje."""
+    return (
+        f"limite de tasa persistente tras {budget.attempt} esperas "
+        f"({budget.consumed:g} s de failures.rate_limit_max_wait={budget.max_wait:g} s)"
+    )
+
+
 def _planned_wait(
     decision: RateLimitDecision, budget: _RateLimitBudget, clock: Clock
 ) -> tuple[float, float, str] | None:
@@ -286,7 +291,14 @@ def _planned_wait(
 
 
 def _rate_limit_wait(
-    role: str, model: str, seconds: float, intento: int, total: int, fuente: str
+    role: str,
+    model: str,
+    seconds: float,
+    intento: int,
+    total: int,
+    fuente: str,
+    *,
+    in_run: bool = True,
 ) -> bool:
     """
     Espera interrumpible (D4, FR-005, FR-006, FR-009): una linea `INFO`, tramos de
@@ -296,11 +308,14 @@ def _rate_limit_wait(
     `check_abort` va tambien antes de contar la espera (sin espera fantasma si el
     aborto llego con la llamada en vuelo). Devuelve `False` si el corte del rol se
     activo durante la espera (FR-013, D19): se consulta al terminar cada tramo y la
-    llamada falla sin reintentar.
+    llamada falla sin reintentar. Con `in_run=False` (sonda, FR-011, D22) no
+    consulta ni el aborto ni el corte: todavia no hay corrida; la espera cuenta
+    igual en `rate_limit_waits` (C5).
     """
     tracker = get_failure_tracker()
     clock = get_clock()
-    tracker.check_abort()
+    if in_run:
+        tracker.check_abort()
     tracker.start_rate_limit_wait(role)
     rate_limit_logger.info(
         "Limite de tasa: rol=%s modelo=%s intento %d/%d espera %.1fs fuente=%s",
@@ -313,7 +328,8 @@ def _rate_limit_wait(
     )
     left = seconds
     while left > _EPS:
-        tracker.check_abort()
+        if in_run:
+            tracker.check_abort()
         chunk = min(RATE_LIMIT_CHUNK_S, left)
         start = clock.monotonic()
         try:
@@ -321,7 +337,7 @@ def _rate_limit_wait(
         finally:
             tracker.add_rate_limit_seconds(role, clock.monotonic() - start)
         left -= chunk
-        if tracker.rate_limit_cut(role):
+        if in_run and tracker.rate_limit_cut(role):
             return False
     return True
 
@@ -451,25 +467,42 @@ PROBE_MESSAGES: list[dict[str, Any]] = [{"role": "user", "content": "Respond onl
 
 def probe_completion(kwargs: dict[str, Any], role: str) -> None:
     """
-    Sonda de conexion de un rol (SPEC-106 FR-005, D5): un intento, sin reintento.
+    Sonda de conexion de un rol (SPEC-106 FR-005, D5; SPEC-115 FR-011, D9, D22).
 
-    No registra uso (no es uso de la corrida) ni toca el contador de fallas (no
-    fija aborto: todavia no hay corrida). Una excepcion se clasifica con la capa 1
-    de SPEC-104 sin leer el texto y sale como `LLMCallFailure`; una respuesta
-    `None` es `configuracion`. Una respuesta sin texto es conexion valida: el
-    endpoint y la credencial respondieron; se avisa con `[WARN]`.
+    Solo el 429 de limite de tasa reintenta, con la espera y el presupuesto de la
+    corrida (FR-002 a FR-004, configuracion del contador): aviso `INFO` y esperas
+    en `rate_limit_waits`, sin consultar el aborto ni el corte del contador. Toda
+    otra clase sale en el primer intento (credencial, 404, red, 5xx). No registra
+    uso (no es uso de la corrida) ni fija aborto (todavia no hay corrida). Una
+    excepcion se clasifica con la capa 1 de SPEC-104 sin leer el texto y sale como
+    `LLMCallFailure` (con `es_limite_tasa` si el limite persiste o es no
+    transitorio); una respuesta `None` es `configuracion`. Una respuesta sin texto
+    es conexion valida: el endpoint y la credencial respondieron; se avisa con
+    `[WARN]`.
     """
-    try:
-        response = _raw_completion(kwargs, PROBE_MESSAGES)
-    except Exception as exc:
-        clase = classify_exception(exc)
-        failure = LLMFailure(
-            clase=clase, rol=role, causa=type(root_exception(exc)).__name__, finish_reason=None
-        )
-        raise LLMCallFailure(
-            failure,
-            f"Sonda de conexion fallida (rol={role}, clase={clase.value}, causa={failure.causa})",
-        ) from exc
+    tracker = get_failure_tracker()
+    budget = _RateLimitBudget(
+        retries=tracker.rate_limit_retries, max_wait=tracker.rate_limit_max_wait
+    )
+    model_name = kwargs.get("model") or "(sin modelo)"
+    while True:
+        try:
+            response = _raw_completion(kwargs, PROBE_MESSAGES)
+            break
+        except Exception as exc:
+            clase = classify_exception(exc)
+            root = root_exception(exc)
+            failure = LLMFailure(
+                clase=clase, rol=role, causa=type(root).__name__, finish_reason=None
+            )
+            prefix = (
+                f"Sonda de conexion fallida (rol={role}, clase={clase.value}, "
+                f"causa={failure.causa})"
+            )
+            if clase == FailureClass.infraestructura and is_rate_limit(root):
+                _probe_rate_limit(exc, root, failure, budget, model_name, prefix)
+                continue
+            raise LLMCallFailure(failure, prefix) from exc
     clase = classify_response(response)
     if clase is None:
         return
@@ -484,6 +517,38 @@ def probe_completion(kwargs: dict[str, Any], role: str) -> None:
         role,
         clase.value,
         getattr(choice, "finish_reason", None),
+    )
+
+
+def _probe_rate_limit(
+    exc: Exception,
+    root: BaseException,
+    failure: LLMFailure,
+    budget: _RateLimitBudget,
+    model: str,
+    prefix: str,
+) -> None:
+    """
+    Un 429 en la sonda (FR-011, D9): espera y vuelve para reintentar, o lanza.
+
+    Misma decision, espera y tope que la corrida (FR-002 a FR-004), sin cooldown,
+    sin corte (FR-013) y sin aborto: no transitorio (FR-003) o presupuesto agotado
+    lanzan `LLMCallFailure` con `es_limite_tasa` de la decision; `insufficient_quota`
+    no fija el aborto (no hay corrida, la salida 75 la decide el entry point).
+    """
+    clock = get_clock()
+    decision = decide(root, budget.max_wait, clock.time())
+    marked = replace(failure, es_limite_tasa=decision.es_limite_tasa)
+    if not decision.transitorio:
+        raise LLMCallFailure(marked, f"{prefix}: {_non_transient_cause(decision, budget)}") from exc
+    planned = _planned_wait(decision, budget, clock) if budget.attempt < budget.retries else None
+    if planned is None:
+        raise LLMCallFailure(marked, f"{prefix}: {_persistent_cause(budget)}") from exc
+    seconds, discount, fuente = planned
+    budget.attempt += 1
+    budget.consumed += discount
+    _rate_limit_wait(
+        failure.rol, model, seconds, budget.attempt + 1, budget.retries + 1, fuente, in_run=False
     )
 
 
