@@ -45,7 +45,8 @@ def verify_task_config(task_config: LLMConfig, run_dir: Path, strict: bool) -> b
     print(f"Conexion: {task_config.connection_summary()}")
 
     run_json = load_run_json(run_dir)
-    recorded = ((run_json or {}).get("models") or {}).get("task") if run_json else None
+    models = run_json.get("models") if run_json else None
+    recorded = models.get("task") if isinstance(models, dict) else None
     diff = compare_role_params(task_config.effective_params(), recorded)
     if run_json is None:
         lines = [f"[WARN] task: run.json ausente en {run_dir}; configuracion no verificable"]

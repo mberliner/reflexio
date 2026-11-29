@@ -565,3 +565,53 @@ class TestFormatParamDiff:
         changed = _pcfg(**base, **kw)
         lines = format_param_diff(compare_role_params(changed.effective_params(), recorded))
         assert len(lines) == 1 and f"task.{field}" in lines[0]
+
+
+# --- SPEC-111 4-fix-1: R1 (run.json anterior a SPEC-103) y R6 (strip) --------
+
+
+class TestCompareRoleParamsLegacyRequested:
+    """FR-010: sin `temperature_requested`, el run guardo los valores pedidos."""
+
+    @staticmethod
+    def _current():
+        return _pcfg(model="azure/gpt-5-mini", temperature=0.1, max_tokens=4000).effective_params()
+
+    def _legacy(self, **over):
+        cur = self._current()
+        rec = {
+            "model": "azure/gpt-5-mini",
+            "provider": cur["provider"],
+            "endpoint_host": cur["endpoint_host"],
+            "temperature": 0.1,
+            "max_tokens": 4000,
+            "effort": cur["effort"],
+            "thinking": cur["thinking"],
+        }
+        rec.update(over)
+        return rec
+
+    def test_reasoning_azure_no_da_falsa_diferencia(self):
+        from shared.logging.metadata import compare_role_params
+
+        cur = self._current()
+        assert cur["temperature"] == 1.0 and cur["max_tokens"] == 16000  # lo enviado
+        assert compare_role_params(cur, self._legacy()).differences == ()
+
+    def test_pedido_distinto_difiere_y_muestra_el_pedido(self):
+        from shared.logging.metadata import compare_role_params
+
+        cur = self._current()
+        diff = compare_role_params(cur, self._legacy(temperature=0.5, max_tokens=2000))
+        assert diff.differences == (("temperature", 0.5, 0.1), ("max_tokens", 2000, 4000))
+
+    def test_formato_nuevo_sigue_comparando_lo_enviado(self):
+        from shared.logging.metadata import compare_role_params
+
+        cur = self._current()
+        recorded = {**cur, "temperature": 0.1}  # trae temperature_requested
+        assert compare_role_params(cur, recorded).differences == (("temperature", 0.1, 1.0),)
+
+
+def test_resolve_run_dir_aplica_strip_al_valor(tmp_path):
+    assert resolve_run_dir(tmp_path, "  runs/demo/r1  ") == tmp_path / "runs" / "demo" / "r1"

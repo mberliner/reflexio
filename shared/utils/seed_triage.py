@@ -33,6 +33,7 @@ from shared.utils.seed_protocol import (
     NOISE_EPS_PTS,
     ConfigInfo,
     ParamKey,
+    ParamResolver,
     _models,
     aggregate,
     make_param_resolver,
@@ -182,7 +183,10 @@ def target_params(framework: str, adapter_type: str = "") -> ParamTarget:
             continue
         try:
             key[role] = effective_reasoning(
-                model, get(f"LLM_EFFORT_{suffix}"), get(f"LLM_THINKING_{suffix}"), role
+                model,
+                get(f"LLM_EFFORT_{suffix}"),
+                get(f"LLM_THINKING_{suffix}"),
+                suffix.lower(),
             )
         except LLMConfigError as exc:
             key[role] = None
@@ -232,7 +236,7 @@ def diagnose(
     if gold_unverified:
         warnings.append("gold_verificado=no (D-001): conclusion no confiable hasta revisar")
 
-    use_params = target_params is not None and row_key is not None
+    use_params = target_params is not None and row_key is not None and bool(target_params.key)
     comparable: list[dict[str, str]] = []
     n_other = n_other_params = n_unknown = 0
     for r in rows:
@@ -368,6 +372,7 @@ def diagnose(
 def collect_diagnoses() -> list[Diagnosis]:
     """Recorre los configs de ambos engines y diagnostica cada caso."""
     out: list[Diagnosis] = []
+    resolvers: dict[Path, ParamResolver] = {}
     for cfg_dir in CONFIG_DIRS.values():
         if not cfg_dir.exists():
             continue
@@ -380,6 +385,9 @@ def collect_diagnoses() -> list[Diagnosis]:
             rows = read_rows(info.summary_csv, info.case_names)
             target = target_models(info.framework, info.adapter_type)
             tparams = target_params(info.framework, info.adapter_type)
+            if info.results_dir not in resolvers:
+                resolvers[info.results_dir] = make_param_resolver(info.results_dir)
+            resolver = resolvers[info.results_dir]
             dataset_exists = info.dataset_path is None or info.dataset_path.exists()
             gold_unv = gold_is_unverified(info.dataset_path)
             out.append(
@@ -392,7 +400,7 @@ def collect_diagnoses() -> list[Diagnosis]:
                     dataset_exists=dataset_exists,
                     gold_unverified=gold_unv,
                     target_params=tparams,
-                    row_key=make_param_resolver(info.results_dir),
+                    row_key=resolver,
                 )
             )
     return out
@@ -429,7 +437,8 @@ def print_legend() -> None:
     print("  x  bloqueante: impide correr (dataset ausente -> la corrida haria [SKIP])")
     print()
     print("Columna N = nro de filas previas COMPARABLES (misma terna Modelo Tarea/Profesor/Juez")
-    print("que usaria una corrida nueva); las de otro modelo no cuentan como referencia.")
+    print("que usaria una corrida nueva y, en roles Claude, el mismo effort/thinking); las de")
+    print("otro modelo u otro effort/thinking no cuentan como referencia.")
     print()
 
 

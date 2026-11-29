@@ -243,6 +243,8 @@ def make_param_resolver(results_dir: Path) -> ParamResolver:
     cache: dict[str, dict | None] = {}
 
     def resolver(row: dict[str, str]) -> ParamKey | None:
+        if param_key(row, None) == ():  # sin roles anthropic/: nada que leer
+            return ()
         value = row.get(COL_RUN_DIR) or ""
         if value not in cache:
             cache[value] = load_run_json(resolve_run_dir(results_dir, value))

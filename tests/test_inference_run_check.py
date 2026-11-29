@@ -36,6 +36,10 @@ def _boom(*_a, **_k):
     raise AssertionError("no debe llamarse a configure_dspy")
 
 
+class _StopError(Exception):
+    """Corta el flujo justo despues de `configure_dspy` en los tests."""
+
+
 class TestModelsOverrides:
     def test_solo_presentes(self):
         from dspy_gepa_poc.config import models_overrides
@@ -130,6 +134,33 @@ class TestVerifyTaskConfig:
         assert f"run.json ausente en {run}" in capsys.readouterr().out
         assert verify_task_config(_cfg(), run, strict=False) is True
 
+    @pytest.mark.parametrize("models", ["x", ["task"], {"task": "x"}, {"task": ["x"]}])
+    def test_models_o_task_que_no_es_objeto_es_no_verificable(self, tmp_path, capsys, models):
+        """R3 (FR-011): un `run.json` con forma inesperada no lanza; es no verificable."""
+        from dspy_gepa_poc.config import verify_task_config
+
+        run = tmp_path / "run"
+        run.mkdir()
+        (run / "run.json").write_text(json.dumps({"models": models}), encoding="utf-8")
+        assert verify_task_config(_cfg(), run, strict=False) is True
+        assert "[WARN] task: run.json sin models.task" in capsys.readouterr().out
+        assert verify_task_config(_cfg(), run, strict=True) is False
+
+    def test_r1_run_json_anterior_a_spec_103_solo_avisa_no_verificables(self, tmp_path, capsys):
+        """R1: copia del `run.json` de Fast_Gate_v1_20260523 (azure/gpt-5-mini, 0.1, 4000)."""
+        from dspy_gepa_poc.config import verify_task_config
+
+        cfg = _cfg(model="azure/gpt-5-mini", temperature=0.1, max_tokens=4000)
+        old = {"model": "azure/gpt-5-mini", "temperature": 0.1, "max_tokens": 4000}
+        run = tmp_path / "run"
+        run.mkdir()
+        (run / "run.json").write_text(json.dumps({"models": {"task": old}}), encoding="utf-8")
+        assert verify_task_config(cfg, run, strict=False) is True
+        out = capsys.readouterr().out
+        warns = [ln for ln in out.splitlines() if ln.startswith("[WARN]")]
+        assert len(warns) == 1 and "campos no verificables" in warns[0]
+        assert "temperature" not in warns[0] and "max_tokens" not in warns[0]
+
     def test_valida_antes_de_comparar(self, tmp_path):
         from dspy_gepa_poc.config import verify_task_config
 
@@ -162,6 +193,35 @@ class TestRunInferenceStrict:
         assert ri.run_production_inference(str(run), strict=True) == 2
         assert "task.model" in capsys.readouterr().out
         assert seen["overrides"] == {"temperature": 0.1}
+
+    def test_caso_limpio_sin_warn_y_lm_con_los_models_del_snapshot(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        import dspy_gepa_poc.run_inference as ri
+
+        run = tmp_path / "run"
+        _write_run(run, _cfg(temperature=0.1, max_tokens=4000))
+        snapshot = {"models": {"temperature": 0.1, "max_tokens": 4000}}
+        (run / "config_snapshot.yaml").write_text(yaml.safe_dump(snapshot), encoding="utf-8")
+        monkeypatch.setenv("LLM_MODEL_TASK", "azure/gpt-4.1-mini")
+        monkeypatch.setenv("LLM_API_KEY", "secret-key-123")
+        monkeypatch.setenv("LLM_API_BASE", "https://x.openai.azure.com")
+        monkeypatch.setattr(ri, "load_dotenv", lambda *a, **k: None)
+        received: list = []
+
+        def fake_configure(lm):
+            received.append(lm)
+            raise _StopError
+
+        monkeypatch.setattr(ri, "configure_dspy", fake_configure)
+        with pytest.raises(_StopError):
+            ri.run_production_inference(str(run), strict=True)
+        out = capsys.readouterr().out
+        assert "[WARN]" not in out and "[ERROR]" not in out
+        assert len(received) == 1
+        params = received[0].engine.params
+        assert params["temperature"] == 0.1
+        assert 4000 in (params.get("max_tokens"), params.get("max_completion_tokens"))
 
     def test_config_invalida_devuelve_1(self, tmp_path, monkeypatch):
         ri, run, _ = self._prepare(tmp_path, monkeypatch, _cfg(api_key=None), _cfg())
@@ -207,6 +267,33 @@ class TestScripts:
         assert m.evaluate(run, strict=True) == 2
         assert order == [("verify", True)]
         assert seen == {"max_tokens": 777}
+
+    def test_fast_gate_sin_run_dir_no_verifica_y_aplica_overrides(self, tmp_path, monkeypatch):
+        """Sin `--run-dir`: no llama a `verify_task_config` y usa `models_overrides`."""
+        from dspy_gepa_poc.scripts import diagnose_fast_gate_rule as m
+
+        cfg_file = tmp_path / "fg.yaml"
+        cfg_file.write_text("models: {temperature: 0.2, max_tokens: 999}\n", encoding="utf-8")
+        seen: dict = {}
+
+        def fake_from_env(role, **overrides):
+            seen.update(overrides)
+            return _cfg()
+
+        def fake_configure(lm):
+            raise _StopError
+
+        def fail_verify(*_a, **_k):
+            raise AssertionError("no debe verificar sin --run-dir")
+
+        monkeypatch.setattr(m, "_CONFIG", cfg_file)
+        monkeypatch.setattr(m.LLMConfig, "from_env", staticmethod(fake_from_env))
+        monkeypatch.setattr(m, "load_dotenv", lambda *a, **k: None)
+        monkeypatch.setattr(m, "verify_task_config", fail_verify)
+        monkeypatch.setattr(m, "configure_dspy", fake_configure)
+        with pytest.raises(_StopError):
+            m.run(run_dir=None)
+        assert seen == {"temperature": 0.2, "max_tokens": 999}
 
     def test_fast_gate_verifica_solo_con_run_dir(self, tmp_path, monkeypatch):
         from dspy_gepa_poc.scripts import diagnose_fast_gate_rule as m

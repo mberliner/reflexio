@@ -319,6 +319,74 @@ class TestTargetParams:
         assert "effort/thinking no se filtra para ese rol" in pt.warnings[0]
 
 
+class TestTargetParamsRolDelNombre:
+    """R2 (FR-005, SPEC-106 FR-004): el error nombra la variable que el usuario edita."""
+
+    @staticmethod
+    def _env(monkeypatch, tmp_path, **env):
+        TestTargetParams._env(monkeypatch, tmp_path, **env)
+
+    def test_juez_heredado_nombra_la_variable_del_profesor(self, monkeypatch, tmp_path):
+        self._env(monkeypatch, tmp_path, LLM_MODEL_REFLECTION=CL, LLM_EFFORT_REFLECTION="turbo")
+        pt = st.target_params("dspy", "rag")
+        judge = next(w for w in pt.warnings if w.startswith("objetivo judge: "))
+        assert "LLM_EFFORT_REFLECTION" in judge
+        assert "LLM_EFFORT_JUDGE" not in judge
+        assert pt.key["judge"] is None
+
+    def test_juez_propio_nombra_su_variable(self, monkeypatch, tmp_path):
+        self._env(
+            monkeypatch,
+            tmp_path,
+            LLM_MODEL_REFLECTION=CL,
+            LLM_MODEL_JUDGE=CL,
+            LLM_EFFORT_JUDGE="turbo",
+        )
+        pt = st.target_params("dspy", "rag")
+        assert len(pt.warnings) == 1
+        assert pt.warnings[0].startswith("objetivo judge: ")
+        assert "LLM_EFFORT_JUDGE" in pt.warnings[0]
+
+    def test_valor_invalido_nombra_la_variable_del_rol(self, monkeypatch, tmp_path):
+        self._env(monkeypatch, tmp_path, LLM_MODEL_REFLECTION=CL, LLM_EFFORT_REFLECTION="turbo")
+        pt = st.target_params("dspy")
+        assert "LLM_EFFORT_REFLECTION" in pt.warnings[0]
+
+
+class TestCollectDiagnosesResolvedor:
+    def test_un_resolvedor_por_results_dir(self, monkeypatch, tmp_path):
+        """R7: dos YAML con el mismo `results_dir` comparten resolvedor (y su cache)."""
+        cfg_dir = tmp_path / "cfg"
+        cfg_dir.mkdir()
+        for n in ("a", "b", "c"):
+            (cfg_dir / f"{n}.yaml").write_text("x: 1\n", encoding="utf-8")
+
+        class FakeInfo:
+            framework = "dspy"
+            adapter_type = ""
+            summary_csv = tmp_path / "s.csv"
+            case_names: list = []
+            dataset_path = None
+
+            def __init__(self, path):
+                self.results_dir = tmp_path / ("r2" if path.endswith("c.yaml") else "r1")
+
+        made = []
+
+        def fake_make(results_dir):
+            made.append(results_dir)
+            return lambda row: ()
+
+        monkeypatch.setattr(st, "CONFIG_DIRS", {"dspy": cfg_dir})
+        monkeypatch.setattr(st, "ConfigInfo", FakeInfo)
+        monkeypatch.setattr(st, "read_rows", lambda *a, **k: [])
+        monkeypatch.setattr(st, "target_models", lambda *a, **k: ("", "", ""))
+        monkeypatch.setattr(st, "target_params", lambda *a, **k: st.ParamTarget({}, []))
+        monkeypatch.setattr(st, "make_param_resolver", fake_make)
+        assert len(st.collect_diagnoses()) == 3
+        assert sorted(made) == [tmp_path / "r1", tmp_path / "r2"]
+
+
 class TestDiagnoseParams:
     def test_misma_terna_otro_par_es_dudoso_con_texto_nuevo(self):
         rows = [_crow(H_PAIR) for _ in range(3)]
@@ -350,6 +418,53 @@ class TestDiagnoseParams:
             in d.warnings
         )
 
+    def test_clave_objetivo_vacia_no_advierte_por_filas_desconocidas(self):
+        """R4 (FR-006): sin roles anthropic/ en el objetivo no hay nada que verificar."""
+        rows = [_crow(None) for _ in range(3)]
+        d = _pdiag(rows, {})
+        assert d.n_comparable == 3
+        assert not any("verificable" in w for w in d.warnings)
+
+    def test_sc002_solo_azure_igual_con_y_sin_resolvedor(self, tmp_path):
+        """SC-002: filas solo Azure, con y sin `run.json`, dan el mismo diagnostico."""
+        target = ("azure/a", "azure/p", "")
+        con_json = tmp_path / "runs" / "r1"
+        con_json.mkdir(parents=True)
+        (con_json / "run.json").write_text("{}", encoding="utf-8")
+        rows = []
+        for run_dir in ("runs/r1", "runs/no_existe", ""):
+            row = _row(*target, 60, 80, 90)
+            row["Run Directory"] = run_dir
+            rows.append(row)
+
+        def go(**extra):
+            return st.diagnose(
+                name="c",
+                framework="dspy",
+                config_path="x.yaml",
+                rows=rows,
+                target=target,
+                dataset_exists=True,
+                gold_unverified=False,
+                **extra,
+            )
+
+        from shared.utils.seed_protocol import make_param_resolver
+
+        sin = go()
+        con = go(
+            target_params=st.ParamTarget(key={}, warnings=[]),
+            row_key=make_param_resolver(tmp_path),
+        )
+        assert (sin.status, sin.n_comparable, sin.reasons, sin.warnings, sin.blockers) == (
+            con.status,
+            con.n_comparable,
+            con.reasons,
+            con.warnings,
+            con.blockers,
+        )
+        assert not any("effort" in t for t in [*con.reasons, *con.warnings])
+
     def test_objetivo_desconocido_no_filtra(self):
         rows = [_crow(H_PAIR) for _ in range(3)]
         d = _pdiag(rows, {"reflection": None}, warnings=["objetivo reflection: x"])
@@ -368,6 +483,15 @@ class TestDiagnoseParams:
         d = _diag(rows, target=CL_TARGET)
         assert d.n_comparable == 3
         assert not any("effort" in w for w in d.warnings)
+
+
+class TestPrintLegend:
+    def test_columna_n_menciona_effort_thinking(self, capsys):
+        """R9: N cuenta filas con la misma terna y, en roles Claude, el mismo effort/thinking."""
+        st.print_legend()
+        out = " ".join(capsys.readouterr().out.split())
+        assert "misma terna" in out
+        assert "effort/thinking" in out.split("Columna N")[1]
 
 
 class TestPrintTargets:

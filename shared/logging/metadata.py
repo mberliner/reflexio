@@ -30,7 +30,7 @@ def resolve_run_dir(results_dir: Path, run_dir_value: str | None) -> Path | None
     """
     if not run_dir_value or run_dir_value.strip() in ("", "N/A"):
         return None
-    return results_dir / run_dir_value.replace("\\", "/")
+    return results_dir / run_dir_value.strip().replace("\\", "/")
 
 
 def load_run_json(run_dir: Path | None) -> dict | None:
@@ -121,16 +121,24 @@ def compare_role_params(current: dict, recorded: dict | None) -> ParamDiff:
     """Compara `effective_params()` vigente contra `run.json["models"][rol]` (FR-010).
 
     Clave ausente en `recorded` es no verificable, no `null` (misma regla que FR-002).
+    Sin `temperature_requested` (run.json anterior a SPEC-103) se comparan los
+    valores pedidos y el `[WARN]` muestra el pedido vigente.
     """
     if not isinstance(recorded, dict):
         return ParamDiff(missing=True)
+    # Un run.json anterior a SPEC-103 guarda temperatura y max_tokens pedidos, no
+    # los enviados: se comparan contra el valor pedido vigente.
+    legacy = "temperature_requested" not in recorded
+    requested = {"temperature": "temperature_requested", "max_tokens": "max_tokens_requested"}
     differences = []
     unverifiable = []
     for name in COMPARED_PARAM_FIELDS:
         if name not in recorded:
             unverifiable.append(name)
-        elif recorded[name] != current.get(name):
-            differences.append((name, recorded[name], current.get(name)))
+            continue
+        key = requested[name] if legacy and name in requested else name
+        if recorded[name] != current.get(key):
+            differences.append((name, recorded[name], current.get(key)))
     return ParamDiff(
         missing=False, differences=tuple(differences), unverifiable=tuple(unverifiable)
     )

@@ -49,6 +49,22 @@ def test_agrega_columna_de_versiones_y_la_rellena_desde_run_json(tmp_path):
     assert rows[1]["Robustez Score"] == "79"
 
 
+def test_is_rag_run_usa_resolve_run_dir_con_strip(tmp_path):
+    """FR-001: `_is_rag_run` toma el directorio de `resolve_run_dir` (R6)."""
+    import yaml
+
+    from shared.utils.migrate_metrics_csv import _is_rag_run
+
+    run_dir = tmp_path / "runs" / "demo" / "r1"
+    run_dir.mkdir(parents=True)
+    (run_dir / "config_snapshot.yaml").write_text(
+        yaml.safe_dump({"adapter": {"type": "rag"}}), encoding="utf-8"
+    )
+    assert _is_rag_run(tmp_path, " runs/demo/r1 ") is True
+    assert _is_rag_run(tmp_path, "N/A") is None
+    assert _is_rag_run(tmp_path, "") is None
+
+
 def test_idempotente_si_ya_esta_en_schema_actual(tmp_path):
     csv_path = _write_legacy(tmp_path, [])
     migrate_csv(csv_path)

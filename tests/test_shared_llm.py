@@ -9,7 +9,12 @@ from unittest.mock import MagicMock
 import litellm
 import pytest
 
-from shared.llm.config import LLMConfig, effective_reasoning
+from shared.llm.config import (
+    ANTHROPIC_FAMILIES,
+    LLMConfig,
+    effective_reasoning,
+    resolve_anthropic_family,
+)
 from shared.llm.errors import LLMConnectionError
 
 # ==================== LLMConnectionError ====================
@@ -444,6 +449,14 @@ _REASONING_MODELS = [
 ]
 
 
+_ALL_MODEL_IDS = [
+    f"anthropic/{alias}{suffix}"
+    for family in ANTHROPIC_FAMILIES
+    for alias in family.aliases
+    for suffix in ("", "-20260101")
+]
+
+
 def _expected_pair(model, effort, thinking, role):
     cfg = LLMConfig(
         model=model,
@@ -471,6 +484,27 @@ class TestEffectiveReasoning:
     def test_defined_effort_matches_effective_params(self, model):
         got = effective_reasoning(model, "medium", None, "task")
         assert got == _expected_pair(model, "medium", None, "task")
+
+    @pytest.mark.parametrize("model", _ALL_MODEL_IDS)
+    @pytest.mark.parametrize("combo", ["none", "effort", "off"])
+    def test_sc003_todos_los_alias_y_snapshots(self, model, combo):
+        """SC-003: igual que `effective_params()` en toda la matriz, o mismo error."""
+        from shared.llm.errors import LLMConfigError
+
+        family = resolve_anthropic_family(model)
+        effort = "low" if combo == "effort" and family.efforts else None
+        thinking = "off" if combo == "off" else None
+        try:
+            expected = _expected_pair(model, effort, thinking, "task")
+        except LLMConfigError:
+            with pytest.raises(LLMConfigError):
+                effective_reasoning(model, effort, thinking, "task")
+            return
+        assert effective_reasoning(model, effort, thinking, "task") == expected
+
+    def test_matriz_cubre_alias_y_snapshots(self):
+        assert len(_ALL_MODEL_IDS) == 2 * sum(len(f.aliases) for f in ANTHROPIC_FAMILIES)
+        assert any(m.endswith("-20260101") for m in _ALL_MODEL_IDS)
 
     def test_normalizes_case_and_spaces(self):
         model = "anthropic/claude-sonnet-5-5"

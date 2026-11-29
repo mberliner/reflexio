@@ -65,11 +65,14 @@ def _is_rag_run(results_dir: Path, run_dir_value: str) -> bool | None:
     (SPEC-106 D10). A snapshot with a ``module`` section and no ``adapter.type``
     is a DSPy run (``module`` exists only in DSPy, which has no RAG): not RAG.
     """
-    data = load_run_json(resolve_run_dir(results_dir, run_dir_value))
+    run_dir = resolve_run_dir(results_dir, run_dir_value)
+    data = load_run_json(run_dir)
     models = data.get("models") if data else None
     if isinstance(models, dict) and "judge" in models:
         return True
-    snapshot = results_dir / run_dir_value.replace("\\", "/") / "config_snapshot.yaml"
+    if run_dir is None:
+        return None
+    snapshot = run_dir / "config_snapshot.yaml"
     if not snapshot.exists():
         return None
     try:

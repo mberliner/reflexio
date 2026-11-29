@@ -287,6 +287,15 @@ class TestMakeParamResolver:
     def test_sin_run_dir_es_desconocida(self, tmp_path):
         assert sp.make_param_resolver(tmp_path)(_prow("a", run_dir="")) is None
 
+    def test_fila_azure_no_lee_disco(self, tmp_path, monkeypatch):
+        """R7: sin roles anthropic/ devuelve () sin tocar `run.json`."""
+        calls = []
+        monkeypatch.setattr(sp, "load_run_json", lambda d: calls.append(d))
+        resolver = sp.make_param_resolver(tmp_path / "no_existe")
+        row = _prow("a", prof="azure/gpt-5", run_dir="runs/r1")
+        assert resolver(row) == ()
+        assert calls == []
+
 
 def _by_id(mapping):
     return lambda r: mapping[r["Run ID"]]
@@ -361,6 +370,17 @@ class TestReportParams:
             "terna; sin lote nuevo no se filtra." in out
         )
         assert "Referencia previa (N=2)" in out
+
+    def test_referencia_vacia_por_effort_da_sin_referencia(self, capsys):
+        """FR-003: si el filtro por effort vacia la referencia, el veredicto es SIN REFERENCIA."""
+        before = [_prow("h1"), _prow("h2")]
+        after = [*before, _prow("n1")]
+        keys = {"h1": H_KEY, "h2": H_KEY, "n1": M_KEY}
+        sp.report(_PInfo(), before, after, resolver=_by_id(keys))
+        out = capsys.readouterr().out
+        assert "2 fila(s) excluidas: misma terna de modelos pero otro effort/thinking" in out
+        assert "Referencia previa" not in out
+        assert "SIN REFERENCIA" in out
 
     def test_sc002_solo_azure_identico_con_y_sin_resolvedor(self, tmp_path, capsys):
         before = [
