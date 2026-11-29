@@ -157,6 +157,23 @@ los roles son de proveedores distintos (`docs/LLM_CONFIG.md`). El arranque impri
 la misma terna por rol (rol, proveedor, modelo, host). `run.json` anteriores no
 las tienen.
 
+**Consumidores de `run.json` (SPEC-111).** La lectura es comun, en
+`shared/logging/metadata.py`: `resolve_run_dir(results_dir, run_dir_value)` arma
+la ruta desde la columna `Run Directory` (None si esta vacia o es `N/A`) y
+`load_run_json(run_dir)` devuelve el dict o None si falta, esta corrupto o no es
+un objeto. Ninguno lanza por un archivo ausente. La usan:
+
+- `shared/utils/migrate_metrics_csv.py`: completa columnas del CSV.
+- `shared/utils/seed_protocol.py` y `shared/utils/seed_triage.py`: leen effort y
+  thinking por rol `anthropic/` para la comparabilidad (`docs/PROTOCOLO_N_SEEDS.md`).
+  Una clave ausente es "desconocida", no `null`.
+- `dspy_gepa_poc/run_inference.py`, `scripts/per_field_accuracy.py` y
+  `scripts/diagnose_fast_gate_rule.py` (con `--run-dir`): comparan la
+  configuracion vigente con `models.task` mediante `compare_role_params`
+  (`docs/GEPA_STANDALONE_EN_DSPY_ANALISIS.md`, seccion 8). En `run.json`
+  anteriores a SPEC-103, `temperature` y `max_tokens` son los valores pedidos y
+  se comparan contra los pedidos vigentes.
+
 **Uso por bucket (SPEC-106 FR-004):** `usage` separa `task`, `reflection` y
 `judge`. El juez (solo RAG) tiene su propio bucket y se tarifa con el modelo del
 juez; la columna `Tokens Reflection` del CSV sigue mostrando reflexion + juez.
@@ -332,8 +349,8 @@ no candidatas a re-correr.
 
 **Nota de portabilidad:** parte del CSV restaurado desde otra maquina guarda
 `Run Directory` con separador Windows (`\`). Cualquier tooling que resuelva la
-ruta de forma literal en Linux (incl. `seed_protocol.py` si une rutas) debe
-normalizar `\`->`/` o matchear por basename. Ver `shared/utils/seed_protocol.py`.
+ruta de forma literal en Linux debe normalizar `\`->`/` o matchear por basename.
+Usar `resolve_run_dir` de `shared/logging/metadata.py`, que ya lo hace.
 
 ## Casos de Uso
 

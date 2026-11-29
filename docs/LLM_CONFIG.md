@@ -224,6 +224,8 @@ Se configuran por rol (`TASK`, `REFLECTION`, ...) en el `.env`, no en el YAML.
 - Con razonamiento activo, `max_tokens` se eleva a un minimo de 16000.
 - `describe()` y `run.json` muestran los valores efectivos enviados
   (ver `docs/METADATA_REPRODUCIBILIDAD.md`).
+- Para comparar corridas Claude con distinto effort o thinking en el protocolo de
+  N seeds, ver la comparabilidad de effort y thinking en `docs/PROTOCOLO_N_SEEDS.md`.
 - Con modelos `azure/` u `openai/`, `LLM_EFFORT_<ROL>` y `LLM_THINKING_<ROL>`
   no se envian: un valor valido se ignora sin aviso. Solo un valor fuera de la
   lista de la tabla produce error.

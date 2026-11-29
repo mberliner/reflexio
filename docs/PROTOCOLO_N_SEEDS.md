@@ -73,7 +73,8 @@ COMANDO: python -m shared.utils.seed_protocol --config ... --seeds 5
    COMPARABILIDAD: la referencia previa se filtra para conservar solo las filas
      con la misma terna (Modelo Tarea, Modelo Profesor, Modelo Juez) que el lote nuevo; las demas
      se excluyen con [WARN] (comparar robustez entre modelos invalida la
-     conclusion -> baseline confound, leccion 10). Ademas iguala las versiones
+     conclusion -> baseline confound, leccion 10). Con la misma terna, en los
+     roles anthropic/ iguala tambien effort y thinking (SPEC-111). Iguala las versiones
      de librerias (columna Versiones Librerias, SPEC-100 FR-009): otras
      versiones se excluyen con [WARN] salvo --cross-versions; filas sin
      versiones (legacy) se conservan con [WARN].
@@ -170,6 +171,38 @@ ver `LECCIONES_APRENDIDAS.md` seccion 10). El modelo lo fija el `.env`
 `docs/LLM_CONFIG.md`); para reproducir una referencia hay que correr con su misma
 terna (se puede forzar por variable de entorno, que gana sobre el `.env`).
 
+**Comparabilidad de effort y thinking (SPEC-111).** Con la misma terna, dos
+corridas Claude pueden diferir en `LLM_EFFORT_<ROL>` o `LLM_THINKING_<ROL>`
+(`docs/LLM_CONFIG.md`), y eso cambia el resultado. Despues de igualar la terna y
+antes de igualar versiones, el protocolo filtra la referencia previa por el par
+(effort, thinking) que cada fila registro en `run.json["models"][<rol>]`:
+
+- Solo cuentan los roles con modelo `anthropic/` (task, reflection y judge si hay
+  `Modelo Juez`). En los demas proveedores esos valores los fija el modelo y ya
+  estan cubiertos por la terna; una fila sin roles `anthropic/` es comparable con
+  cualquier otra de su terna.
+- El lote nuevo fija los valores de referencia. Sin claves conocidas en el lote
+  nuevo no se filtra. Una fila previa con otro par conocido se excluye.
+- Una fila cuyo par no se puede leer (sin `run.json`, sin `models.<rol>`, o
+  anterior a SPEC-103 sin las claves `effort`/`thinking`) se conserva y se avisa:
+  el protocolo no infiere valores ausentes. Una clave presente con `null` es un
+  valor conocido.
+- No hay `--cross-params`: effort y thinking son configuracion del modelo, igual
+  que la terna, que tampoco tiene `--cross-models`. `temperature` y `max_tokens`
+  no entran en este filtro: viven en el YAML y son intervenciones a medir.
+
+Avisos nuevos de `report()`:
+
+- `[WARN] referencia previa: N fila(s) excluidas: misma terna de modelos pero otro
+  effort/thinking (lote nuevo: ...); no son comparables.` Nombra los valores del
+  lote nuevo por rol, p. ej. `reflection effort=medium thinking=adaptive`.
+- `[WARN] referencia previa: N fila(s) Claude sin effort/thinking verificable (sin
+  run.json o anterior a SPEC-103); se conservan.`
+- Sin lote nuevo (`--report-only` o `[SKIP]`): `[WARN] la referencia previa mezcla
+  effort/thinking distintos con la misma terna; sin lote nuevo no se filtra.`
+
+Si tras el filtro no queda referencia, el veredicto es `SIN REFERENCIA`.
+
 **Comparabilidad de librerias (SPEC-100 FR-009).** Igual que los modelos, un
 cambio de `dspy`, `gepa`, `litellm` u `openai` cambia el optimizador, la
 evaluacion o el transporte. Cada corrida registra sus versiones (`run.json`
@@ -227,7 +260,16 @@ python -m shared.utils.seed_triage --list        # equivalente sin wrapper
 ```
 
 Clasifica cada caso usando solo la referencia COMPARABLE (mismo modelo que usaria
-una corrida nueva; el modelo objetivo sale del `.env`, y una env var lo fuerza):
+una corrida nueva; el modelo objetivo sale del `.env`, y una env var lo fuerza).
+En los roles `anthropic/`, el objetivo incluye ademas effort y thinking
+(`LLM_EFFORT_<ROL>`, `LLM_THINKING_<ROL>`, con la misma precedencia: entorno
+sobre `.env`), resueltos con la matriz de `effective_reasoning`; en RAG, un juez
+sin `LLM_MODEL_JUDGE` hereda los del profesor. El tablero imprime una linea de
+objetivo por cada valor distinto de cada engine, con ` | <rol>: effort=<e>
+thinking=<t>` o `(desconocido)` si el valor del `.env` es invalido (el triaje
+advierte la variable y no filtra ese rol). Una fila con la misma terna y otro par
+cuenta aparte ("otro effort/thinking") de las de otro modelo, y las filas Claude
+sin par verificable se cuentan como comparables con una advertencia (`!`):
 
 | Estado | Cuando | Accion |
 |---|---|---|
@@ -243,13 +285,8 @@ veredicto de `SPEC-100`). Umbrales: `TRIAGE_VARIANCE_RANGE_PTS=5`,
 
 ## Limitaciones conocidas
 
-- No mezclar en un mismo lote de referencia corridas Claude con distinto
-  `LLM_EFFORT_<ROL>` o `LLM_THINKING_<ROL>` (SPEC-103 FR-012, D-028). El criterio de
-  comparabilidad de SPEC-100 solo ve la terna de modelos y las versiones de
-  librerias, no esa diferencia; los valores efectivos de cada corrida estan en
-  su `run.json`.
-- El triaje (`seed_triage`, SPEC-101) filtra solo por modelos, no por versiones
-  de librerias: tras un upgrade puede dar por `RESUELTO` un caso medido con las
+- El triaje (`seed_triage`, SPEC-101) filtra por modelos y por effort/thinking,
+  no por versiones de librerias: tras un upgrade puede dar por `RESUELTO` un caso medido con las
   versiones anteriores.
 - El seed es trazable pero no reproducible (ver arriba).
 - El val sigue chico (triage 12, extraction 10): la senal de optimizacion de

@@ -160,12 +160,17 @@ Este script es **completamente agnóstico a la tarea** y reconstruye el entorno 
 ```bash
 # Desde la raíz del repo
 python -m dspy_gepa_poc.run_inference dspy_gepa_poc/results/runs/<NOMBRE_DEL_RUN>/
+
+# Abortar si la configuracion vigente no coincide con la del run
+python -m dspy_gepa_poc.run_inference dspy_gepa_poc/results/runs/<NOMBRE_DEL_RUN>/ --strict
 ```
 
 ### Características del Motor de Inferencia
 - **Carga Dinámica:** Lee el `config_snapshot.yaml` para reconstruir la `Signature` y la arquitectura del módulo DSPy automáticamente.
 - **Inyección de Pesos:** Carga el `optimized_program.json` (que contiene los prompts refinados y los mejores ejemplos few-shot encontrados) sobre el modelo estudiante.
 - **Eficiencia de Costos:** Solo requiere configurar el `LLM_MODEL_TASK`. No utiliza el modelo de reflexión, lo que reduce drásticamente el consumo de tokens y la latencia.
+- **Configuracion aplicada y verificada (SPEC-111):** antes de llamar al LLM, el motor construye la configuracion de `task` con `LLMConfig.from_env("task")` mas los overrides de `models:` del `config_snapshot.yaml` (`temperature`, `max_tokens`, `cache`; funcion `models_overrides`), llama a `validate()` (error local con rol y variable), imprime la linea `Conexion: ...` (nunca la credencial) y la compara con `models.task` del `run.json`. Cada diferencia (campo, valor del run, valor vigente), cada campo no verificable (run anterior a SPEC-103/106) y un `run.json` o `models.task` faltante producen un `[WARN]`; sin diferencias no se imprime ninguno. Effort y thinking salen solo del `.env`, no de `models:`.
+- **`--strict`:** con `--strict`, cualquier diferencia, campo no verificable o `run.json` faltante aborta con codigo 2 antes de configurar DSPy, sin llamar al LLM. Codigos de salida: 0 ok, 1 error de artefactos o de configuracion, 2 `--strict` no verificado. Aplica tambien a `dspy_gepa_poc/scripts/per_field_accuracy.py` y, con `--run-dir`, a `dspy_gepa_poc/scripts/diagnose_fast_gate_rule.py` (`--strict` sin `--run-dir` es error de argumentos).
 - **Interfaz Adaptable:** Detecta automáticamente los campos de entrada y salida definidos en el YAML original para presentarlos en un loop interactivo de consola.
 
 ### Flujo de Integración Externa
