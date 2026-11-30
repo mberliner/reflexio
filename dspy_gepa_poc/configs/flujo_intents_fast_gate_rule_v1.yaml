@@ -85,6 +85,12 @@ signature:
     - name: "clasificacion"
       desc: "Color derivado por la regla a partir de las respuestas (no lo decidis vos)."
 
+# Prueba de la opcion 1 (2026-11-30): el Retry-After de Azure (gpt-4.1-mini, TPM)
+# es < 1 s y 6 reintentos se agotan en ~4 s, activando el corte de SPEC-115
+# FR-013. Mas reintentos; el tope de espera acumulada sigue acotando por tiempo.
+failures:
+  rate_limit_retries: 30
+
 data:
   csv_filename: "flujo_intents_fast_gate.csv"
   input_columns:
