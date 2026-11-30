@@ -161,6 +161,25 @@ def response_headers(root: Any) -> Mapping[str, str]:
     return merged
 
 
+def quota_summary(root: Any) -> str:
+    """
+    Diagnostico de cuota para la linea `INFO` de espera, de las cabeceras
+    `x-ratelimit-*` del 429 (limite efectivo vs restante de tokens y peticiones).
+
+    Cadena vacia si el proveedor no las envia. Solo informa: no interviene en la
+    decision ni en la espera. Nunca lanza.
+    """
+    headers = response_headers(root)
+    parts: list[str] = []
+    for etiqueta, remaining, limit in (
+        ("tokens", "x-ratelimit-remaining-tokens", "x-ratelimit-limit-tokens"),
+        ("req", "x-ratelimit-remaining-requests", "x-ratelimit-limit-requests"),
+    ):
+        if remaining in headers or limit in headers:
+            parts.append(f"{etiqueta}={headers.get(remaining, '?')}/{headers.get(limit, '?')}")
+    return f" cuota[{' '.join(parts)}]" if parts else ""
+
+
 def _parse_header(name: str, divisor: float, raw: Any, now_wall: float) -> float | None:
     text = str(raw).strip()
     if not text:

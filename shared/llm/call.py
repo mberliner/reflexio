@@ -46,6 +46,7 @@ from .rate_limit import (
     get_clock,
     header_wait,
     is_rate_limit,
+    quota_summary,
 )
 from .usage import record_usage
 
@@ -208,10 +209,11 @@ def _handle_rate_limit(
     if planned is None:
         if budget.attempt > 0 and tracker.activate_rate_limit_cut(role):
             rate_limit_logger.info(
-                "Limite de tasa: rol=%s modelo=%s corte activado tras %d intentos",
+                "Limite de tasa: rol=%s modelo=%s corte activado tras %d intentos%s",
                 role,
                 model,
                 budget.attempt + 1,
+                quota_summary(root),
             )
         raise LLMCallFailure(marked, f"{prefix}: {_persistent_cause(budget)}: {exc}") from exc
     seconds, discount, fuente = planned
@@ -220,7 +222,15 @@ def _handle_rate_limit(
     budget.last_failure, budget.last_exc = marked, exc
     until = clock.monotonic() + seconds
     tracker.extend_cooldown(role, until)
-    if not _rate_limit_wait(role, model, seconds, budget.attempt + 1, budget.retries + 1, fuente):
+    if not _rate_limit_wait(
+        role,
+        model,
+        seconds,
+        budget.attempt + 1,
+        budget.retries + 1,
+        fuente,
+        cuota=quota_summary(root),
+    ):
         raise LLMCallFailure(
             marked, f"{cut_message} (espera interrumpida, sin reintento): {exc}"
         ) from exc
@@ -320,6 +330,7 @@ def _rate_limit_wait(
     fuente: str,
     *,
     in_run: bool = True,
+    cuota: str = "",
 ) -> bool:
     """
     Espera interrumpible (D4, FR-005, FR-006, FR-009): una linea `INFO`, tramos de
@@ -339,13 +350,14 @@ def _rate_limit_wait(
         tracker.check_abort()
     tracker.start_rate_limit_wait(role)
     rate_limit_logger.info(
-        "Limite de tasa: rol=%s modelo=%s intento %d/%d espera %.1fs fuente=%s",
+        "Limite de tasa: rol=%s modelo=%s intento %d/%d espera %.1fs fuente=%s%s",
         role,
         model,
         intento,
         total,
         seconds,
         fuente,
+        cuota,
     )
     left = seconds
     while left > _EPS:

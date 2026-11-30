@@ -66,6 +66,43 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-11-30 — SPEC-115 FR-005: diagnostico de cuota en la linea de espera
+
+Origen: un batch de 20 pruebas abortó con 75 (17/161 429 de `azure/gpt-4.1-mini`,
+umbral 0.10). `run.json` mostro 162 esperas de ~0.7 s y 2 cortes: con
+`Retry-After` < 1 s, los 6 reintentos por defecto se agotan en ~4 s y el corte
+(FR-013) hace fallar en rafaga los casos siguientes. Con `rate_limit_retries: 30`
+la corrida completo (4 de 31 intentos como maximo). Para distinguir saturacion de
+TPM de rafagas por ventana de 1 o 10 s se agrego un sufijo opcional
+` cuota[tokens=<restante>/<limite> req=<restante>/<limite>]` a la linea `INFO`
+de espera y a la de activacion del corte (`quota_summary`).
+
+- Hallazgo: limite efectivo 150 000 TPM y 150 RPM; `tokens` restante negativo
+  (-65 a -3 239) con `req` holgado (135 a 148 de 150). La espera pedida coincide
+  con deficit / 2 500 tokens/s: el `Retry-After` es exacto y el cuello es el TPM
+  sostenido, no las rafagas. La documentacion actual de Azure OpenAI indica que el
+  TPM usa tokens reales, no `max_tokens`. Con la cuota ampliada la misma corrida
+  no emitio ninguna espera.
+- Spec: FR-005 acepta el sufijo (solo diagnostico, sin decision ni espera, sin
+  lineas ni claves nuevas); Coverage mapping de FR-005 con `quota_summary` y su
+  test. Sin cambio de comportamiento ni de `run.json`.
+- El `failures.rate_limit_retries: 30` de `flujo_intents_fast_gate_rule_v1.yaml`
+  se commitea aparte (config de esa prueba).
+
+[SDD-Check]
+- Spec leida: SPEC-115 FR-005, FR-013.
+- Includes: `quota_summary`, sufijo opcional en dos lineas `INFO`, 3 tests.
+  Excludes: piso de backoff, pacing proactivo y cambio del corte (no necesarios
+  con la cuota actual; opciones abiertas en la investigacion).
+- Validaciones: `./shared/utils/ci_local.sh` OK (3266 tests, cobertura 98.5%);
+  corrida real con 429 (sufijo visible) y sin 429 (sin sufijo).
+- SSOT afectado: `specs/SPEC-115-limite-de-tasa-proveedor.md` (FR-005, Coverage).
+- Derivados: `shared/llm/rate_limit.py`, `shared/llm/call.py`,
+  `tests/test_rate_limit_quota_summary.py`.
+- Deuda arrastrada: ninguna nueva.
+- Riesgos: el formato del sufijo no esta fijado por tests de consola; si un
+  proveedor cambia los nombres `x-ratelimit-*` el sufijo desaparece sin error.
+
 ### 2026-11-29 (cont. 7) — Cierre de SPEC-115 (active)
 
 - SPEC-115 pasa a `active` (iteracion 7). Implementada en las subfases 1a a

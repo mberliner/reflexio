@@ -146,6 +146,13 @@ suma los de cada una.
   contador). `call_with_infra_retry` MUST recibir el modelo (`checked_response`
   lo pasa desde `kwargs`). Enmienda SPEC-104 FR-007 solo para este aviso: no es
   una falla y MUST NOT sumar a `failures.counts` ni a `usage`.
+  La linea de espera y la de activacion del corte (FR-013) MAY llevar al final el
+  sufijo ` cuota[tokens=<restante>/<limite> req=<restante>/<limite>]`, armado con
+  `x-ratelimit-remaining-*` y `x-ratelimit-limit-*` de la respuesta 429 (el valor
+  que falte se muestra como `?`; sin ninguna de esas cabeceras no hay sufijo).
+  Es solo diagnostico (permite ver si el limite efectivo del deployment esta por
+  debajo del TPM configurado): MUST NOT intervenir en la decision ni en la espera,
+  ni anadir lineas `INFO` ni claves a `rate_limit_waits`.
 - FR-006 La espera MUST ser interrumpible: MUST dormirse en tramos de a lo sumo
   5 s y entre tramos MUST verificarse el estado de aborto del contador
   (`check_abort`) y el corte del rol (FR-013). Un `RunAborted`, un corte activado
@@ -432,7 +439,7 @@ y SPEC-106 FR-005 estan en esas specs (subfase 4b).
 | FR-002 | `shared/llm/rate_limit.py` (lectura de cabeceras, espera, tope acumulado, reloj inyectable), `shared/llm/call.py`; `tests/test_rate_limit_wait.py`; `tests/test_lib_contracts.py` (superficie `litellm_response_headers`) |
 | FR-003 | `shared/llm/rate_limit.py` (decision), `shared/llm/call.py`, `shared/llm/failures.py` (aborto por `insufficient_quota`); `tests/test_rate_limit_wait.py`, `tests/test_litellm_failure_mapping.py`, `tests/test_lib_contracts.py` (Azure `body is None`) |
 | FR-004 | `shared/llm/failures.py` (`FailureTracker.configure`, defaults), `shared/validation/base_validator.py` (`FAILURES_KEYS`); `docs/YAML_CONFIG_REFERENCE.md` |
-| FR-005 | `shared/llm/call.py` (aviso `INFO`, parametro `model`), `shared/llm/rate_limit.py` (`enable_rate_limit_console`, logger `shared.llm.rate_limit`), llamada en los entry points; `tests/test_sc005_logs_vs_run_json.py` |
+| FR-005 | `shared/llm/call.py` (aviso `INFO`, parametro `model`), `shared/llm/rate_limit.py` (`enable_rate_limit_console`, logger `shared.llm.rate_limit`, `quota_summary`), llamada en los entry points; `tests/test_sc005_logs_vs_run_json.py`, `tests/test_rate_limit_quota_summary.py` |
 | FR-006 | `shared/llm/call.py` (espera en tramos con `check_abort` y corte); `tests/test_rate_limit_wait.py` |
 | FR-007 | `shared/llm/call.py` (cooldown por rol), `shared/llm/rate_limit.py` (`RateLimitState`), `FailureTracker.reset`; `tests/test_rate_limit_wait.py` |
 | FR-008 | `tests/test_rate_limit_wait.py` (el modelo del rol no cambia entre intentos) |
