@@ -161,6 +161,37 @@ class TestFailuresSectionWiringGepa:
         opt.initialize_adapter()
         assert opt.adapter.judge_retries == DEFAULT_JUDGE_RETRIES
 
+    def test_judge_max_tokens_from_yaml_reaches_the_rag_judge_and_run_models(self, mock_env):
+        opt = self._opt(
+            case={"name": "rag"},
+            adapter={"type": "rag", "judge_max_tokens": 850},
+            models={},
+        )
+        opt.build_llm_configs()
+        opt.initialize_adapter()
+        assert opt.adapter.judge_max_tokens == 850
+        assert opt._run_models()["judge"]["max_tokens"] == 850
+        assert opt._run_models()["judge"]["max_tokens_requested"] == 850
+
+    def test_judge_max_tokens_default_and_thinking_off_in_run_models(self, mock_env, monkeypatch):
+        from gepa_standalone.adapters.simple_rag_adapter import DEFAULT_JUDGE_MAX_TOKENS
+
+        monkeypatch.setenv("LLM_MODEL_JUDGE", "anthropic/claude-sonnet-5-5")
+        monkeypatch.setenv("LLM_API_KEY_JUDGE", "anthropic-key")
+        monkeypatch.setenv("LLM_THINKING_JUDGE", "off")
+        monkeypatch.delenv("LLM_EFFORT_JUDGE", raising=False)
+
+        opt = self._opt(case={"name": "rag"}, adapter={"type": "rag"}, models={})
+        opt.build_llm_configs()
+        opt.initialize_adapter()
+
+        assert opt.adapter.judge_max_tokens == DEFAULT_JUDGE_MAX_TOKENS == 600
+        judge_info = opt._run_models()["judge"]
+        assert judge_info["thinking"] == "off"
+        assert judge_info["thinking_param"] == {"type": "between_tools"}
+        assert judge_info["max_tokens"] == 600
+        assert judge_info["max_tokens_requested"] == 600
+
 
 class TestRunJsonGepa:
     @staticmethod

@@ -10,7 +10,12 @@ import json
 
 import pytest
 
-from gepa_standalone.adapters.simple_rag_adapter import SimpleRAGAdapter
+from gepa_standalone.adapters.simple_rag_adapter import (
+    DEFAULT_JUDGE_MAX_TOKENS,
+    SimpleRAGAdapter,
+)
+from gepa_standalone.config import Config
+from gepa_standalone.config_schema import ConfigValidator
 from shared.llm import LLMCallFailure, LLMConfig, get_failure_tracker
 from tests.conftest import make_completion_response
 
@@ -197,3 +202,89 @@ class TestUnreadableJudgeLeavesCaseNE:
         assert result.outputs[0]["evaluated"] is False
         assert result.outputs[0]["failure"]["clase"] == "presupuesto"
         assert result.outputs[0]["failure"]["rol"] == "judge"
+
+
+class TestJudgeMaxTokens:
+    def test_default_judge_max_tokens_is_600_and_sent_on_judge_call(self, mock_env, monkeypatch):
+        captured = {}
+
+        def fake_completion(*args, **kwargs):
+            captured.update(kwargs)
+            return make_completion_response(_judge_json(1.0, "ok"))
+
+        monkeypatch.setattr("litellm.completion", fake_completion)
+
+        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        assert DEFAULT_JUDGE_MAX_TOKENS == 600
+        assert SimpleRAGAdapter.judge_max_tokens == 600
+        assert adapter.judge_max_tokens == 600
+
+        score, _ = adapter._evaluate_with_judge("q", "gt", "gen")
+        assert score == 1.0
+        assert captured["max_tokens"] == 600
+
+    def test_explicit_judge_max_tokens_overrides_config(self, mock_env, monkeypatch):
+        monkeypatch.setattr(Config, "RAG_JUDGE_MAX_TOKENS", 750)
+        captured = {}
+
+        def fake_completion(*args, **kwargs):
+            captured.update(kwargs)
+            return make_completion_response(_judge_json(0.75, "ok"))
+
+        monkeypatch.setattr("litellm.completion", fake_completion)
+
+        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"), judge_max_tokens=900)
+        assert adapter.judge_max_tokens == 900
+
+        adapter._evaluate_with_judge("q", "gt", "gen")
+        assert captured["max_tokens"] == 900
+
+    def test_judge_max_tokens_uses_config_when_applied_from_yaml(self, mock_env, monkeypatch):
+        monkeypatch.setattr(Config, "RAG_JUDGE_MAX_TOKENS", Config.RAG_JUDGE_MAX_TOKENS)
+        Config.apply_yaml_config({"adapter": {"type": "rag", "judge_max_tokens": 720}})
+
+        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        assert adapter.judge_max_tokens == 720
+
+    @pytest.mark.parametrize("bad", [0, -1, True, False, 1.5, "600"])
+    def test_invalid_judge_max_tokens_is_rejected(self, mock_env, bad):
+        with pytest.raises(ValueError, match="judge_max_tokens"):
+            SimpleRAGAdapter(LLMConfig.from_env("reflection"), judge_max_tokens=bad)
+
+    def test_config_validator_accepts_valid_judge_max_tokens(self):
+        cfg = {"adapter": {"type": "rag", "judge_max_tokens": 800}}
+        assert ConfigValidator._validate_adapter_specific(cfg) == []
+
+    @pytest.mark.parametrize("bad", [0, -5, True, False, 1.5, "600", None])
+    def test_config_validator_rejects_invalid_judge_max_tokens(self, bad):
+        cfg = {"adapter": {"type": "rag", "judge_max_tokens": bad}}
+        errors = ConfigValidator._validate_adapter_specific(cfg)
+        assert len(errors) == 1
+        assert "adapter.judge_max_tokens" in errors[0]
+
+    def test_evaluate_with_judge_sonnet_5_5_thinking_off_sends_600_and_between_tools(
+        self, mock_env, monkeypatch
+    ):
+        captured = {}
+
+        def fake_completion(*args, **kwargs):
+            captured.update(kwargs)
+            return make_completion_response(_judge_json(0.75, "buena explicacion"))
+
+        monkeypatch.setattr("litellm.completion", fake_completion)
+
+        judge_cfg = LLMConfig(
+            model="anthropic/claude-sonnet-5-5",
+            api_key="anthropic-key",
+            role="judge",
+            thinking="off",
+        )
+        adapter = SimpleRAGAdapter(judge_cfg)
+        score, reason = adapter._evaluate_with_judge("q", "gt", "gen")
+
+        assert score == 0.75
+        assert reason == "buena explicacion"
+        assert captured["max_tokens"] == 600
+        assert captured["thinking"] == {"type": "between_tools"}
+        assert captured["output_config"] == {"effort": "medium"}
+        assert "temperature" not in captured

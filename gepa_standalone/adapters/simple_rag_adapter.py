@@ -15,13 +15,14 @@ from typing import Any
 from gepa import EvaluationBatch
 
 from gepa_standalone.adapters.base_adapter import BaseAdapter
-from gepa_standalone.config import Config
+from gepa_standalone.config import DEFAULT_RAG_JUDGE_MAX_TOKENS, Config
 from shared.llm import FailureClass, LLMCallFailure, LLMConfig, LLMFailure, get_failure_tracker
 from shared.llm.config import complete_text
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_JUDGE_RETRIES = 2
+DEFAULT_JUDGE_MAX_TOKENS = DEFAULT_RAG_JUDGE_MAX_TOKENS
 
 
 class SimpleRAGAdapter(BaseAdapter):
@@ -35,7 +36,7 @@ class SimpleRAGAdapter(BaseAdapter):
     """
 
     task_max_tokens = 400
-    judge_max_tokens = 200
+    judge_max_tokens = DEFAULT_JUDGE_MAX_TOKENS
 
     def __init__(
         self,
@@ -43,6 +44,7 @@ class SimpleRAGAdapter(BaseAdapter):
         temperature: float = 0.0,
         max_positive_examples: int | None = None,
         judge_retries: int = DEFAULT_JUDGE_RETRIES,
+        judge_max_tokens: int | None = None,
     ):
         super().__init__(temperature=temperature)
         if (
@@ -53,6 +55,24 @@ class SimpleRAGAdapter(BaseAdapter):
             raise ValueError(f"judge_retries debe ser un entero >= 0: {judge_retries!r}")
         # Reintentos ante un puntaje ilegible o fuera de rango (SPEC-104 FR-009)
         self.judge_retries = judge_retries
+
+        # Presupuesto de salida del juez por llamada (tokens).
+        # Prioridad: parametro explicito > Config > default (DEFAULT_JUDGE_MAX_TOKENS).
+        if judge_max_tokens is not None:
+            resolved_judge_max_tokens = judge_max_tokens
+        elif hasattr(Config, "RAG_JUDGE_MAX_TOKENS"):
+            resolved_judge_max_tokens = Config.RAG_JUDGE_MAX_TOKENS
+        else:
+            resolved_judge_max_tokens = DEFAULT_JUDGE_MAX_TOKENS
+        if (
+            isinstance(resolved_judge_max_tokens, bool)
+            or not isinstance(resolved_judge_max_tokens, int)
+            or resolved_judge_max_tokens < 1
+        ):
+            raise ValueError(
+                f"judge_max_tokens debe ser un entero >= 1: {resolved_judge_max_tokens!r}"
+            )
+        self.judge_max_tokens = resolved_judge_max_tokens
         # Configuracion del juez inyectada por el orquestador (SPEC-106 D8): el adapter
         # no la reconstruye desde el entorno.
         self._judge_config = judge_config

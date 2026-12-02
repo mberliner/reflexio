@@ -33,6 +33,7 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 | D-036 | `run.json` registra cuanto se espero por limite de tasa (`failures.rate_limit_waits`) pero no con que presupuesto (`failures.rate_limit_retries`, `rate_limit_max_wait`; tampoco `infra_retries`): dos corridas con distinto presupuesto pueden diferir en casos NE sin que se vea en la comparabilidad | SPEC-115 cierre (R9 de la revision de conformidad) | Abierta. Espiritu de SPEC-111 (parametros efectivos), fuera de alcance de SPEC-115 |
 | D-037 | Tamano por encima de las guias de estilo, sin defecto funcional: `shared/llm/call.py::call_with_infra_retry` (~75 lineas) y `_handle_rate_limit` (~57), `tests/test_rate_limit_wait.py` (1292 lineas), `dspy_gepa_poc/reflexio_declarativa.py` (977) y `gepa_standalone/universal_optimizer.py` (803). Extraer del punto de llamada exige Opus y la regresion de SPEC-105 | SPEC-115 cierre (R3 de la revision integral, R7 y C12 del plan) | Abierta |
 | D-038 | La salida 75 de los runners bajo Git Bash y winpty (SPEC-115 FR-010) no tiene test: la cubren los tests de runners con python simulado en Linux, y la verificacion de la fase 6 corrio en Linux | SPEC-115 cierre (fase 6 del plan) | Abierta. Verificar en el equipo Windows con una corrida corta de un runner |
+| D-039 | Observaciones preventivas del fix RAG `judge_max_tokens` (E4.2, 2026-12-02): (a) los topes fijos `SimpleRAGAdapter.task_max_tokens=400` y `SimpleSQLAdapter.task_max_tokens=200` no presentan cortes en los datasets actuales (`rag_qa.csv`, `text_to_sql.csv`), pero quedan expuestos si se corren datasets de respuestas largas o queries multi-CTE con `thinking=off` (donde SPEC-103 FR-006 no eleva a `16000`); (b) la verificacion empirica en API real de `claude-sonnet-5-5` con `LLM_THINKING_JUDGE=off` (`between_tools`) y `judge_max_tokens=600` queda opcional si se re-corre el brazo `E4.2` | Fix RAG `judge_max_tokens` / E4.2 (`docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`) | Abierta. Severidad baja / preventiva |
 
 ## Deuda resuelta
 
@@ -65,6 +66,42 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 ---
 
 ## Log de fases
+
+### 2026-12-02 — Fix de origen RAG `judge_max_tokens` (E4.2) y programa experimental Anthropic (`E1`-`E4`)
+
+Origen: durante el brazo `E4.2` de `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`
+(`RAG Optimization` con `LLM_MODEL_JUDGE=anthropic/claude-sonnet-5-5` y
+`LLM_THINKING_JUDGE=off`), el 100% de las llamadas del juez cortaron por
+`finish_reason=length` (`clave=presupuesto`, `0/4` casos evaluados). La causa
+raiz fue el tope hardcodeado `SimpleRAGAdapter.judge_max_tokens = 200`
+(no configurable por YAML ni `Config`), que quedaba enmascarado bajo
+`thinking=adaptive` por la elevacion a `16000` de `SPEC-103` FR-006 y se
+exponia con `thinking=off` porque las respuestas JSON en espanol del juez
+consumen `~210-218` tokens Claude.
+
+- Solucion implementada (sin modificar `SPEC-103` FR-006 ni
+  `rag_optimization.yaml`): se eleva el default a
+  `DEFAULT_RAG_JUDGE_MAX_TOKENS = 600` en `gepa_standalone/config.py` y
+  `gepa_standalone/adapters/simple_rag_adapter.py`, se agrega soporte
+  configurable via `adapter.judge_max_tokens` (validado `int >= 1` en
+  `gepa_standalone/config_schema.py` y propagado en
+  `gepa_standalone/universal_optimizer.py`), se documenta en
+  `docs/YAML_CONFIG_REFERENCE.md` y se cubren default, prioridad, validacion y
+  wire HTTP `between_tools` vs `adaptive` en tests.
+- Programa experimental Anthropic (`docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`,
+  indexado en `00-INDEX.md`): `E1` (35/35), `E2` (25/25), `E3a` (20/20) y `E4`
+  (`E4.1` + `E4.3`, 10/10) completados con `0` fallas / `0` 429 / `0` `NE`
+  (`$17.85 USD` total, ambos `.env` sin modificar); `E4.2` detenido a 60s y
+  desbloqueado tras el fix.
+
+[SDD-Check]
+- Spec/doc leido: `AGENTS.md`, `docs/DEVELOPMENT.md`, `docs/YAML_CONFIG_REFERENCE.md`, `docs/SDD_PROTOCOLO.md`, `specs/SPEC-103-proveedor-anthropic.md`, `specs/SPEC-111-parametros-efectivos-registrados.md`, `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`.
+- Incluye/Excluye verificado: incluye fix de `judge_max_tokens` (codigo, schema, optimizer, tests, doc SSOT), registro SDD (`D-039`) y plan experimental `E1`-`E4`; excluye tocar `SPEC-103` FR-006, `SimpleSQLAdapter`, `rag_optimization.yaml` y archivos `.env`.
+- Validaciones aplicadas: `./shared/utils/ci_local.sh` completo en verde (`check_env_deps` 107 paquetes OK, `ruff check` OK, `ruff format` OK, `bandit` 0 medium/high, `pip-audit` OK, `pytest` 3289 passed, cobertura 98.54% >= 85%); `git diff --check` limpio; 0 emoticones.
+- SSOT afectado: `docs/YAML_CONFIG_REFERENCE.md`, `00-INDEX.md`, `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`, `historial/sdd.md`.
+- Derivados a revisar: `gepa_standalone/config.py`, `gepa_standalone/adapters/simple_rag_adapter.py`, `gepa_standalone/config_schema.py`, `gepa_standalone/universal_optimizer.py`, `tests/test_rag_judge_json.py`, `tests/test_anthropic_matrix.py`, `tests/test_describe_effective.py`, `tests/test_universal_optimizer_configs.py`.
+- Deuda arrastrada: `D-039`.
+- Riesgos/reservas: `E4.2` post-fix queda validado a nivel unitario/wire HTTP y pendiente de corrida real opcional si se decide medir `between_tools` en vivo.
 
 ### 2026-11-30 — SPEC-115 FR-005: diagnostico de cuota en la linea de espera
 

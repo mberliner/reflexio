@@ -17,6 +17,9 @@ if _ENV_FILE.exists():
     load_dotenv(_ENV_FILE)
 
 
+DEFAULT_RAG_JUDGE_MAX_TOKENS = 600
+
+
 class Config:
     """
     Configuracion de GEPA Standalone.
@@ -36,6 +39,7 @@ class Config:
     _EXTRACTOR_TEXT_MAX_LENGTH = 1000
     _RAG_CONTEXT_MAX_LENGTH = 1500
     _RAG_MAX_POSITIVE_EXAMPLES = 2
+    _RAG_JUDGE_MAX_TOKENS = DEFAULT_RAG_JUDGE_MAX_TOKENS
     _EXTRACTOR_MAX_POSITIVE_EXAMPLES = 0
 
     # Propiedades dinamicas (permiten override en tiempo de ejecucion)
@@ -43,6 +47,7 @@ class Config:
     EXTRACTOR_TEXT_MAX_LENGTH = _EXTRACTOR_TEXT_MAX_LENGTH
     RAG_CONTEXT_MAX_LENGTH = _RAG_CONTEXT_MAX_LENGTH
     RAG_MAX_POSITIVE_EXAMPLES = _RAG_MAX_POSITIVE_EXAMPLES
+    RAG_JUDGE_MAX_TOKENS = _RAG_JUDGE_MAX_TOKENS
     EXTRACTOR_MAX_POSITIVE_EXAMPLES = _EXTRACTOR_MAX_POSITIVE_EXAMPLES
 
     @classmethod
@@ -61,6 +66,7 @@ class Config:
             "max_text_length": ["CLASSIFIER_TEXT_MAX_LENGTH", "EXTRACTOR_TEXT_MAX_LENGTH"],
             "rag_context_max_length": ["RAG_CONTEXT_MAX_LENGTH"],
             "rag_max_positive_examples": ["RAG_MAX_POSITIVE_EXAMPLES"],
+            "judge_max_tokens": ["RAG_JUDGE_MAX_TOKENS"],
             "extractor_max_positive_examples": ["EXTRACTOR_MAX_POSITIVE_EXAMPLES"],
         }
 

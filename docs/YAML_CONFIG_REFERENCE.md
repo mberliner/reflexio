@@ -155,20 +155,24 @@ Gobierno de IA): el LLM responde 5 preguntas Si/No + `alto_impacto`, y
 | `classifier` | `valid_classes` (list) | (ninguno) |
 | `extractor` | `required_fields` (list) | `extractor_max_positive_examples` |
 | `sql` | - | (ninguno) |
-| `rag` | - | `max_positive_examples` (prioritario sobre `rag_max_positive_examples`) |
+| `rag` | - | `max_positive_examples` (prioritario sobre `rag_max_positive_examples`), `judge_max_tokens` |
 
-Limites de longitud y ejemplos positivos: se fijan en la seccion `adapter` del
-YAML. Los limites truncan el texto que recibe el Profesor en el dataset de
+Limites de longitud, ejemplos positivos y presupuesto del juez: se fijan en la seccion `adapter` del
+YAML. Los limites de longitud truncan el texto que recibe el Profesor en el dataset de
 reflexion, no la entrada de la tarea. `Config.apply_yaml_config` (`gepa_standalone/config.py`) los aplica sobre
 defaults del codigo; NO se leen de variables de entorno. Los campos
-`extractor_max_positive_examples` (extractor) y `max_positive_examples` (rag)
-ademas se pasan directo al adapter y tienen prioridad.
+`extractor_max_positive_examples` (extractor), `max_positive_examples` y `judge_max_tokens` (rag)
+ademas se pasan directo al adapter y tienen prioridad. `adapter.judge_max_tokens` fija el tope de
+tokens de salida por llamada del juez RAG (entero >= 1); cuando el modelo del juez mantiene
+razonamiento activo, `apply_constraints` lo eleva al minimo de razonamiento (`16000`, ver
+`specs/SPEC-103-proveedor-anthropic.md` FR-006).
 
 | Campo | Default | Pisa en `Config` |
 |-------|---------|------------------|
 | `adapter.max_text_length` | 1000 | `CLASSIFIER_TEXT_MAX_LENGTH` y `EXTRACTOR_TEXT_MAX_LENGTH` |
 | `adapter.rag_context_max_length` | 1500 | `RAG_CONTEXT_MAX_LENGTH` |
 | `adapter.rag_max_positive_examples` | 2 | `RAG_MAX_POSITIVE_EXAMPLES` |
+| `adapter.judge_max_tokens` | 600 | `RAG_JUDGE_MAX_TOKENS` |
 | `adapter.extractor_max_positive_examples` | 0 | `EXTRACTOR_MAX_POSITIVE_EXAMPLES` |
 
 ### Prompt (opcional)
@@ -195,7 +199,7 @@ ademas se pasan directo al adapter y tienen prioridad.
 | Campo | Tipo | Descripcion |
 |-------|------|-------------|
 | `models.temperature` | float | Override de temperatura (tarea y reflexion). Sin el campo, la tarea usa 0.0 |
-| `models.max_tokens` | int | Override de max tokens de tarea y reflexion. `classifier`, `sql` y `rag` fijan su propio maximo por llamada; `extractor` lo usa como maximo de respuesta. Sin el campo, la reflexion usa el default de `universal_optimizer.py` |
+| `models.max_tokens` | int | Override de max tokens de tarea y reflexion. `classifier`, `sql` y `rag` fijan su propio maximo por llamada (en `rag`, el del juez se configura con `adapter.judge_max_tokens`); `extractor` lo usa como maximo de respuesta. Sin el campo, la reflexion usa el default de `universal_optimizer.py` |
 | `models.cache` | bool | Sin efecto: se guarda en la config pero la llamada de `gepa_standalone` (`shared/llm/call.py`) no usa cache |
 
 ---

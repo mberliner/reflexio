@@ -271,6 +271,58 @@ class TestMatrixSimpleRagAdapter:
         assert judge_body["max_tokens"] >= 16000
         assert judge_body["output_config"] == {"effort": "high"}
 
+    def test_rag_judge_sonnet_5_5_thinking_off_sends_between_tools_and_judge_max_tokens(
+        self, capture_anthropic_post, anthropic_env, monkeypatch
+    ):
+        from gepa_standalone.adapters.simple_rag_adapter import (
+            DEFAULT_JUDGE_MAX_TOKENS,
+            SimpleRAGAdapter,
+        )
+
+        anthropic_env("claude-haiku-5-5", reflection="claude-sonnet-5-5")
+        monkeypatch.setenv("LLM_MODEL_JUDGE", "anthropic/claude-sonnet-5-5")
+        monkeypatch.setenv("LLM_THINKING_JUDGE", "off")
+        monkeypatch.delenv("LLM_EFFORT_JUDGE", raising=False)
+
+        judge_cfg = LLMConfig.from_env("judge", load_env=False)
+        adapter = SimpleRAGAdapter(judge_cfg)
+        messages = [{"role": "user", "content": "hi"}]
+
+        adapter._complete(messages, max_tokens=adapter.judge_max_tokens, is_judge=True)
+        body = capture_anthropic_post["body"]
+        assert body["model"] == "claude-sonnet-5-5"
+        assert "temperature" not in body
+        assert body["thinking"] == {"type": "between_tools"}
+        assert body["output_config"] == {"effort": "medium"}
+        assert body["max_tokens"] == DEFAULT_JUDGE_MAX_TOKENS == 600
+
+        custom = SimpleRAGAdapter(judge_cfg, judge_max_tokens=900)
+        custom._complete(messages, max_tokens=custom.judge_max_tokens, is_judge=True)
+        assert capture_anthropic_post["body"]["max_tokens"] == 900
+        assert capture_anthropic_post["body"]["thinking"] == {"type": "between_tools"}
+
+    def test_rag_judge_sonnet_5_5_thinking_default_raises_max_tokens_to_16000(
+        self, capture_anthropic_post, anthropic_env, monkeypatch
+    ):
+        from gepa_standalone.adapters.simple_rag_adapter import SimpleRAGAdapter
+
+        anthropic_env("claude-haiku-5-5", reflection="claude-sonnet-5-5")
+        monkeypatch.setenv("LLM_MODEL_JUDGE", "anthropic/claude-sonnet-5-5")
+        monkeypatch.delenv("LLM_THINKING_JUDGE", raising=False)
+        monkeypatch.setenv("LLM_EFFORT_JUDGE", "low")
+
+        adapter = SimpleRAGAdapter(LLMConfig.from_env("judge", load_env=False))
+        adapter._complete(
+            [{"role": "user", "content": "hi"}],
+            max_tokens=adapter.judge_max_tokens,
+            is_judge=True,
+        )
+        body = capture_anthropic_post["body"]
+        assert body["model"] == "claude-sonnet-5-5"
+        assert "thinking" not in body
+        assert body["output_config"] == {"effort": "low"}
+        assert body["max_tokens"] == 16000
+
 
 # ==================== validate_connection (FR-007) ====================
 

@@ -110,7 +110,27 @@ class TestAdapterMaxTokens:
         assert explicit.task_max_tokens == 123
 
     def test_rag_task_and_judge(self):
-        adapter = SimpleRAGAdapter(LLMConfig(model="azure/gpt-4.1-mini", api_key="x"))
+        cfg = LLMConfig(model="azure/gpt-4.1-mini", api_key="x")
+        adapter = SimpleRAGAdapter(cfg)
 
         assert adapter.task_max_tokens == 400
-        assert adapter.judge_max_tokens == 200
+        assert adapter.judge_max_tokens == 600
+
+        explicit = SimpleRAGAdapter(cfg, judge_max_tokens=850)
+        assert explicit.judge_max_tokens == 850
+
+    def test_rag_judge_describe_sonnet_5_5_thinking_off_vs_adaptive(self):
+        judge_off = _cfg("claude-sonnet-5-5", role="judge", thinking="off")
+        adapter_off = SimpleRAGAdapter(judge_off)
+        desc_off = adapter_off.judge_config.describe(max_tokens=adapter_off.judge_max_tokens)
+        assert "thinking:    off" in desc_off
+        assert "max_tokens:  600" in desc_off
+        assert "override" not in desc_off
+
+        judge_adaptive = _cfg("claude-sonnet-5-5", role="judge", thinking="default")
+        adapter_adaptive = SimpleRAGAdapter(judge_adaptive)
+        desc_adaptive = adapter_adaptive.judge_config.describe(
+            max_tokens=adapter_adaptive.judge_max_tokens
+        )
+        assert "thinking:    adaptive" in desc_adaptive
+        assert "max_tokens:  600 (requested) -> 16000 (reasoning override)" in desc_adaptive
