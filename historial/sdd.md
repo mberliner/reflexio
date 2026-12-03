@@ -67,6 +67,27 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-03 — Cierre de brazos experimentales Anthropic `E5.1`, `E4.4` (+ calibracion cruzada) y `E6.1`
+
+Origen: continuacion del programa experimental en
+`docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` y consolidacion en el SSOT
+`docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`, sin modificar codigo de
+produccion ni los archivos `.env` de subproyectos.
+
+- **`E5.1` (`dspy_gepa_poc`, `flujo_intents_fast_gate_descompuesto_v1`, `haiku-5-5 high/adaptive`, `N=5`, `$3.1346 USD`):** `Rob 82.67% [78.33..86.67]` (`SD 2.91`, `gap +7.64 pp`); `fast_gate_rule_v1` (`E1.1c`, `93.33%`) lo domina por `+10.66 pp` disjuntos y `-39%` costo en produccion.
+- **`E4.4` (`gepa_standalone`, `rag_optimization`, `T=haiku-5-5 low`, `R=sonnet-5-5 med`, `J=haiku-5-5 med`, `N=5`, `$0.5231 USD`) + validacion cruzada bajo `J=sonnet-5-5 med` (`$0.1303 USD`):** el juez `haiku-5-5` recorta `-92.9%` el gasto del juez y `-75.2%` el costo total por corrida (`$0.105` vs `$0.422` en `E4.3`); en escala cruda es `+15.5..+20.5 pp` mas benevolo (`Rob 97.50%`), pero evaluados a ciegas bajo `J=sonnet-5-5 med` los `5` prompts alcanzan `82.00% [75.00..92.50]` (`SD 6.60`), empatando a `E4.3` (`82.50% [75.00..92.50]`, `SD 6.89`). Se adopta el patron de 2 etapas (`J=haiku-5-5` en optimizacion + auditoria final de test con `J=sonnet-5-5`).
+- **`E6.1` (`dspy_gepa_poc`, `fast_gate_v1`, `haiku-5-5 med/off`, `N=3`, `$0.7413 USD`):** apagar thinking redujo `filtro_salida.task` `-59%` (`3` en `1/3` corridas, `0` `NE`, vs `22+1` en `9/9`), pero no los elimino (salto sobre `TC-AS-01`, `TC-PP-01` y `TC-V-01` tras mutaciones GEPA) y degrado `Rob` `-6.01 pp` (`77.78%`, `gap +10.61 pp`). Contrastado contra `flujo_intents_fast_gate_rule_v1` (`0` rechazos en `28/28` corridas, `93.33%`), se recomienda omitir `E6.2`/`E6.3` salvo requerimiento de firma directa legacy.
+- Integridad verificada: `103` corridas acumuladas (`$22.25 USD` + `$0.13` validacion cruzada = `$22.38 USD`), `0` esperas `429`, `0` carpetas huerfanas, ambos `.env` sin modificar (SHA-256 verificado).
+
+[SDD-Check]
+- Spec/doc leido: `AGENTS.md`, `00-INDEX.md`, `docs/DEVELOPMENT.md`, `docs/LLM_CONFIG.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/SDD_PROTOCOLO.md`, `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`, `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`, `historial/sdd.md`.
+- Incluye/Excluye verificado: incluye ejecucion y auditoria de `E6.1` y `E4.4` (+ validacion cruzada `J=sonnet-5-5`) y actualizacion de los SSOT documentales; excluye cambios de codigo, YAMLs y archivos `.env`.
+- Validaciones aplicadas: `seed_triage --list` pre-vuelo; auditoria de `run.json`, CSVs y `0` carpetas huerfanas; SHA-256 de ambos `.env` sin cambios; `git diff --check` limpio; 0 emoticones.
+- SSOT afectado: `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`, `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`, `00-INDEX.md`, `historial/sdd.md`.
+- Derivados a revisar: ninguno (sin cambios de codigo ni config).
+- Deuda arrastrada: ninguna nueva (`D-039` permanece abierta sin cambios).
+- Riesgos/reservas: `rag_qa.csv` (`test=2`) y `fast_gate_v1.csv` (`test=4`) mantienen granularidad gruesa; las comparativas RAG con `J=haiku-5-5` requieren auditoria final bajo `J=sonnet-5-5`.
+
 ### 2026-12-02 — Fix de origen RAG `judge_max_tokens` (E4.2) y programa experimental Anthropic (`E1`-`E4`)
 
 Origen: durante el brazo `E4.2` de `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`

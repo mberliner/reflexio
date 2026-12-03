@@ -9,10 +9,10 @@ subproyectos (`dspy_gepa_poc` y `gepa_standalone`).
 > transversal, la comparativa de costos de optimizacion vs produccion y la matriz
 > de decision consolidada viven en `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`.
 
-Estado: E1, E2, E3a, E4 y E5.1 completados (95/95 corridas, $20.98 USD); E4.2 desbloqueado (opcional); E5.2/E5.3 y E6 propuestos
-Fecha base de datos: 2026-12-03 (incluye resultados completos de E1, E2, E3a, E4.1/E4.3 y E5.1)
+Estado: E1, E2, E3a, E4 (E4.1/E4.3/E4.4), E5.1 y E6.1 completados (103/103 corridas, $22.25 USD + $0.13 calibracion cruzada E4.4 = $22.38 USD); E4.2 desbloqueado (opcional); E5.2/E5.3 propuestos; E6.2/E6.3 condicionales (descartables por arquitectura)
+Fecha base de datos: 2026-12-03 (incluye resultados completos de E1, E2, E3a, E4.1/E4.3/E4.4, E5.1 y E6.1)
 Referencias SSOT:
-- Analisis consolidado, matriz de decision y costos de produccion (`E1` a `E5.1`): `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`
+- Analisis consolidado, matriz de decision y costos de produccion (`E1` a `E6.1`): `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`
 - Matriz de soporte, `effort`, `thinking` y restricciones: `specs/SPEC-103-proveedor-anthropic.md` y `docs/LLM_CONFIG.md`
 - Roles intercambiables y regla de proveedor ancla: `specs/SPEC-106-roles-intercambiables.md`
 - Comparabilidad por modelo, `effort`, `thinking` y librerias: `docs/PROTOCOLO_N_SEEDS.md` (`SPEC-100`, `SPEC-111`)
@@ -100,9 +100,9 @@ El programa nace de cuatro observaciones verificadas sobre las corridas reales d
 | **E1** | Barrido de `thinking` y `effort` en `claude-haiku-5-5` | `LLM_THINKING_TASK` (`off`), `LLM_EFFORT_TASK` (`low`, `high`) | DSPy: `fast_gate_rule_v1`, `cv_triage_v3`, `cv_profile_v3` | 35 (7 brazos x N=5) | $7.33 real (est. $6.67) | Ninguna (arranque) | **Completado (2026-12-01)** |
 | **E2** | Benchmark 100% Anthropic en `gepa_standalone` y huecos DSPy | Estudiante `haiku-5-5` (`low/adaptive` de E1) + profesor `sonnet-5-5` | GEPA: `cv_extraction_v3`, `cv_triage_v3`, `text_to_sql`; DSPy: `cv_extraction_v3`, `sentiment_hard_es` | 25 (5 casos x N=5) | $1.63 real (est. $1.80-$2.40) | E1 completado (`low/adaptive`) | **Completado (2026-12-01)** |
 | **E3** | Profesor mas profundo (`sonnet-5-5` `high`/`xhigh`) | `LLM_EFFORT_REFLECTION=high` / `xhigh` en `sonnet-5-5` (tope confirmado) | GEPA: `text_to_sql`, `cv_triage_v3`, `fast_gate_v1`, `rag_optimization` | 20 (E3a: 4 casos x N=5) | $4.62 real (est. $5.50) | E2 (o sobre hibrido actual) | **E3a completado (2026-12-02); E3b omitido** |
-| **E4** | Optimizacion asimetrica de 3 roles en `RAG Optimization` | `LLM_EFFORT_JUDGE=low` / `LLM_THINKING_JUDGE=off` + estudiante `haiku-5-5` | GEPA: `rag_optimization` | 10 ejecutadas (E4.1 + E4.3; E4.2 detenido por bug ya reparado) | $4.28 real (est. $4.00-$4.30) | Ninguna | **Completado E4.1 + E4.3 y fix E4.2 (2026-12-02)** |
+| **E4** | Optimizacion asimetrica de 3 roles en `RAG Optimization` | `LLM_EFFORT_JUDGE=low` / `LLM_THINKING_JUDGE=off` + estudiante `haiku-5-5` + juez `haiku-5-5` (`E4.4`) | GEPA: `rag_optimization` | 15 ejecutadas (`E4.1`, `E4.3`, `E4.4`; `E4.2` detenido por bug ya reparado) | $4.80 real (+$0.13 calibracion cruzada `E4.4`) | Ninguna | **Completado E4.1 + E4.3 + E4.4 y fix E4.2 (2026-12-03)** |
 | **E5** | Techo superior con `sonnet-5-5` estudiante + Fast Gate descompuesto + contraste `haiku-4-5` | `sonnet-5-5` tarea (`low`/`medium`); `haiku-5-5 high` descompuesto; `haiku-4-5` vs `haiku-5-5` | DSPy: `fast_gate_descompuesto_v1`, `fast_gate_rule_v1`, `cv_extraction_v3` | 5 ejecutadas (`E5.1`); 8 pendientes (`E5.2` N=3, `E5.3` N=5) | $3.13 real (`E5.1`); est. $16.50-$19.50 (`E5.2` N=3) + $2.00 (`E5.3`) | E1 | **E5.1 completado (2026-12-03); E5.2/E5.3 propuestos** |
-| **E6** | Diagnostico de `filtro_salida` en `Fast Gate v1 (DSPy)` | `haiku-5-5 (off)`, `sonnet-5-5`, `sonnet-4-6` | DSPy: `fast_gate_v1` | 3 a 9 (gate `E6.1` N=3; luego `E6.2`/`E6.3`) | ~$0.65 (`E6.1`); est. ~$4.20-$5.10 (`E6.2`) + ~$5.70 (`E6.3`) | Ninguna | Propuesto |
+| **E6** | Diagnostico de `filtro_salida` en `Fast Gate v1 (DSPy)` | `haiku-5-5 (off)`, `sonnet-5-5`, `sonnet-4-6` | DSPy: `fast_gate_v1` | 3 ejecutadas (`E6.1`); `E6.2`/`E6.3` condicionales (6) | $0.74 real (`E6.1`); est. ~$4.20-$5.10 (`E6.2`) + ~$5.70 (`E6.3`) | Ninguna | **E6.1 completado (2026-12-03); E6.2/E6.3 descartables por arquitectura** |
 
 ---
 
@@ -547,7 +547,7 @@ decision y bloque de resultados pendiente para activar tras `E1`.
   caso mas caro (`$0.413/run` ayer, `$0.430` acumulado `n=14`): ~63% del costo
   (`$0.26/run`) se va en el juez `claude-sonnet-5-5` (`medium/adaptive`, 70 calls),
   y el estudiante `gpt-4.1-mini` rinde `56-63%` bajo ese juez estricto.
-- **Diseno (`N=5` por brazo, 3 brazos, una variable por vez):**
+- **Diseno (`N=5` por brazo, 4 brazos, una variable por vez):**
   - `E4.1` (calibrar costo del juez): estudiante `gpt-4.1-mini` (control contra
     `n=14` existente), profesor `sonnet-5-5 (medium/adaptive)`, juez
     `LLM_MODEL_JUDGE=anthropic/claude-sonnet-5-5` con `LLM_EFFORT_JUDGE=low`.
@@ -557,14 +557,23 @@ decision y bloque de resultados pendiente para activar tras `E1`.
     `anthropic/claude-haiku-5-5`, profesor `sonnet-5-5`, juez fijado al ganador
     de `E4.1`/`E4.2` (o `sonnet-5-5 medium/adaptive` para comparacion directa con
     `n=14`).
+  - `E4.4` (juez economico 100% Anthropic + calibracion cruzada): parte de
+    `E4.3` (`T=haiku-5-5 low/adaptive`, `R=sonnet-5-5 medium/adaptive`) y cambia
+    unicamente el juez a `LLM_MODEL_JUDGE=anthropic/claude-haiku-5-5`
+    (`medium/adaptive`), mas validacion cruzada de los `5` `final_prompt.txt`
+    sobre `val+test` bajo el juez estricto `sonnet-5-5 medium/adaptive` para
+    verificar calibracion y calidad real sin sesgo de escala.
 - **Referencia previa conocida:** `T=gpt-4.1-mini / P=sonnet-5-5 / J=sonnet-5-5`
   (`n=14`, 27-30/11): `B=35.71`, `O=59.82`, `R=62.86 [50.0..92.5]`, `sd=10.43`,
   `$0.4302/run`.
-- **Costo estimado:** `15` corridas, `~$3.50 - $4.50 USD`.
+- **Costo estimado / real:** `E4.1` + `E4.3` real `$4.2764 USD` (`10` corridas); `E4.4` real **`$0.5231 USD`** (`5` corridas, est. `~$0.85`) + **`$0.1303 USD`** de validacion cruzada bajo `J=sonnet-5-5 med` (`30` calls tarea + `30` calls juez sobre `val+test`).
 - **Criterio de exito:** en `E4.1`/`E4.2`, bajar el costo del juez >= 40% sin
   distorsionar su severidad (`Base` y `Rob` comparables al `n=14`); en `E4.3`,
-  subir `Rob` significativamente sobre `62.86%` con estudiante `haiku-5-5`.
-- **Resultados `E4` (estado: `E4.1` y `E4.3` completados `2026-12-02`, `10/10` corridas limpias, costo real `$4.2764 USD`, `0` fallas, `0` esperas 429, `0` `NE`, `0` carpetas huerfanas, `gepa_standalone/.env` sin modificar; `E4.2` detenido a los 60s por bug de origen en `SimpleRAGAdapter.judge_max_tokens=200`, ya reparado y validado con CI local):**
+  subir `Rob` significativamente sobre `62.86%` con estudiante `haiku-5-5`; en
+  `E4.4`, recortar el costo del juez `~90%` (`-60%+` costo total) conservando
+  calidad equivalente a `E4.3` (`~82.5%`) cuando los prompts resultantes se
+  evaluan bajo el juez estricto `sonnet-5-5`.
+- **Resultados `E4` (estado: `E4.1`, `E4.3` y `E4.4` completados `2026-12-02`..`2026-12-03`, `15/15` corridas limpias, costo real `$4.7995 USD` + `$0.1303` validacion cruzada `E4.4`, `0` fallas, `0` esperas 429, `0` `NE`, `0` carpetas huerfanas, `gepa_standalone/.env` sin modificar; `E4.2` detenido a los 60s por bug de origen en `SimpleRAGAdapter.judge_max_tokens=200`, ya reparado y validado con CI local):**
 
 | Brazo | Perfil (`T / R / J`) | Estado | N | Base | Opt | Rob [min..max] | SD | Gap | J tok/call (in/out) | T / R / J $/run | Total $/run | Prod / 1k q | Fallas / 429 |
 |---|---|---|---:|---:|---:|---|---:|---:|---|---|---:|---:|---|
@@ -572,12 +581,21 @@ decision y bloque de resultados pendiente para activar tras `E1`.
 | E3a.4 (`n=5`) | `gpt-4.1-mini / sonnet-5-5 high / sonnet-5-5 med` | medido | 5 | 35.75 | 68.50 | 67.50 [50.00..87.50] | 12.75 | +1.00 | 744 / 213 | $0.013 / $0.198 / $0.269 | $0.480 | $0.177 | 0 / 0 |
 | **E4.1** | `gpt-4.1-mini / sonnet-5-5 med / sonnet-5-5 low` | **completado** | 5 | 35.00 | 63.75 | **61.00** [50.00..67.50] | 5.83 | +2.75 | 720 / 210 | $0.012 / $0.163 / $0.259 | $0.433 | $0.158 | 0 / 0 |
 | **E4.2** | `gpt-4.1-mini / sonnet-5-5 med / sonnet-5-5 off` | **detenido -> fix aplicado** | 0 | - | - | *(100% `presupuesto` con tope 200; fix a 600)* | - | - | - | - | - | - | detenido a 60s |
-| **E4.3** | `haiku-5-5 low / sonnet-5-5 med / sonnet-5-5 med` | **completado** | 5 | **74.75** | **83.75** | **82.50** [75.00..92.50] | **6.89** | **+1.25** | 876 / 199 | $0.019 / $0.132 / $0.272 | **$0.422** | $0.255 | 0 / 0 |
+| **E4.3** | `haiku-5-5 low / sonnet-5-5 med / sonnet-5-5 med` | **completado** | 5 | **74.75** | **83.75** | **82.50** [75.00..92.50] | **6.89** | **+1.25** | 876 / 199 | $0.019 / $0.132 / $0.272 | $0.422 | $0.255 | 0 / 0 |
+| **E4.4** *(escala `J=haiku`)* | `haiku-5-5 low / sonnet-5-5 med / haiku-5-5 med` | **completado** | 5 | 77.50 | 98.75 | 97.50 [87.50..100.00] | 5.00 | +1.25 | 834 / 369 | $0.019 / $0.067 / **$0.019** | **$0.105** | $0.260 | 0 / 0 |
+| **E4.4** *(cruzado `J=sonnet`)* | `5 prompts E4.4` evaluados bajo `J=sonnet-5-5 med` | **validado** | 5 | *(74.75 ref)* | **78.25** | **82.00** [75.00..92.50] | **6.60** | **-3.75** | 835 / 234 | *(auditoria test: +$0.008/run)* | **$0.113** | $0.260 | 0 / 0 |
 
-- **Trazabilidad de E4 (`2026-12-02`, `prompt_changed=5Y/0N` en `E4.1` y `E4.3`, `gepa_standalone/.env` sin tocar):**
-  - `E4.1` (`14:52:22`..`15:17:36`, `$2.1646`, `5/5` verificados `R=medium/adaptive`, `J=low/adaptive`): `3988506b`, `01abcffb`, `f859bbf5`, `04b9faaf`, `0fc65dab`
-  - `E4.2` (`15:21`..`15:22`, detenido sin escribir CSV ni carpetas huerfanas): 100% de llamadas del juez cortadas en `finish_reason=length` (`clave=presupuesto`)
-  - `E4.3` (`15:38:38`..`16:05:55`, `$2.1118`, `5/5` verificados `T=low/adaptive`, `R=medium/adaptive`, `J=medium/adaptive`): `b12d92b8`, `9b158bce`, `fb85153f`, `1c54ca92`, `3e813f7b`
+- **Trazabilidad de E4 (`2026-12-02`..`2026-12-03`, `prompt_changed=5Y/0N` en `E4.1`, `E4.3` y `E4.4`, `gepa_standalone/.env` sin tocar):**
+  - `E4.1` (`2026-12-02`, `14:52:22`..`15:17:36`, `$2.1646`, `5/5` verificados `R=medium/adaptive`, `J=low/adaptive`): `3988506b`, `01abcffb`, `f859bbf5`, `04b9faaf`, `0fc65dab`
+  - `E4.2` (`2026-12-02`, `15:21`..`15:22`, detenido sin escribir CSV ni carpetas huerfanas): 100% de llamadas del juez cortadas en `finish_reason=length` (`clave=presupuesto`)
+  - `E4.3` (`2026-12-02`, `15:38:38`..`16:05:55`, `$2.1118`, `5/5` verificados `T=low/adaptive`, `R=medium/adaptive`, `J=medium/adaptive`): `b12d92b8`, `9b158bce`, `fb85153f`, `1c54ca92`, `3e813f7b`
+  - `E4.4` (`2026-12-03`, `12:18:59`..`12:49:05` en paralelo con `E6.1`, `$0.5231`, `5/5` verificados `T=low/adaptive`, `R=medium/adaptive`, `J=medium/adaptive`, `BATCH_COOLDOWN=5`):
+    - `ab2d35ef` (`12:23:48`, `$0.0615`, `r=2`): `J=haiku` `B=81.25 O=100.00 R=100.00` | cruzado `J=sonnet` `val=82.50 test=75.00`
+    - `ab3ec17b` (`12:31:38`, `$0.1721`, `r=6`): `J=haiku` `B=75.00 O=93.75 R=87.50` | cruzado `J=sonnet` `val=78.75 test=85.00`
+    - `b08f1233` (`12:37:13`, `$0.0615`, `r=2`): `J=haiku` `B=81.25 O=100.00 R=100.00` | cruzado `J=sonnet` `val=75.00 test=82.50`
+    - `ea0ffeee` (`12:42:53`, `$0.1080`, `r=4`): `J=haiku` `B=68.75 O=100.00 R=100.00` | cruzado `J=sonnet` `val=80.00 test=75.00`
+    - `47d5ede2` (`12:49:04`, `$0.1200`, `r=4`): `J=haiku` `B=81.25 O=100.00 R=100.00` | cruzado `J=sonnet` `val=75.00 test=92.50`
+  - Validacion cruzada `E4.4` (`2026-12-03`, `12:58`..`13:01`, `$0.1303 USD` total = `$0.0098 T + $0.1204 J`, `30+30` calls sobre `val=4` + `test=2` con `SimpleRAGAdapter`, `T=haiku-5-5 low/adaptive`, `J=sonnet-5-5 medium/adaptive`): `val=78.25% [75.00..82.50]` (`SD 2.92`), `test=82.00% [75.00..92.50]` (`SD 6.60`, `gap -3.75 pp`).
 - **Causa raiz y reparacion de origen (`E4.2`):**
   - `gepa_standalone/adapters/simple_rag_adapter.py` tenia `judge_max_tokens = 200` hardcodeado (no configurable). Con `thinking=adaptive` (`Ref`, `E4.1`, `E4.3`), `SPEC-103` FR-006 elevaba `max_tokens` a `16000` y enmascaraba el tope; con `LLM_THINKING_JUDGE=off`, FR-006 dejaba de elevarlo y enviaba `200`, truncando 100% de las respuestas JSON en espanol del juez (~`210-218` tokens Claude).
   - **Fix aplicado (sin alterar `SPEC-103` FR-006 ni `rag_optimization.yaml`):** default elevado a `DEFAULT_RAG_JUDGE_MAX_TOKENS = 600` (~2.75x sobre el promedio medido), configurable via `adapter.judge_max_tokens` (`gepa_standalone/config.py`, `gepa_standalone/config_schema.py`, `gepa_standalone/universal_optimizer.py`, `docs/YAML_CONFIG_REFERENCE.md`) y cubierto por tests unitarios + matriz HTTP (`tests/test_rag_judge_json.py`, `tests/test_anthropic_matrix.py`, `tests/test_describe_effective.py`, `tests/test_universal_optimizer_configs.py`).
@@ -587,11 +605,15 @@ decision y bloque de resultados pendiente para activar tras `E1`.
      - **Calidad:** `Base` se mas que duplica (`74.75%` vs `35.71%`), `Opt` sube `+23.93 pp` (`83.75%` vs `59.82%`), y **`Rob` sube `+19.64 pp`** (`82.50%` vs `62.86%` de `Ref` y `+15.00 pp` sobre `E3a.4`).
      - **Piso y estabilidad:** el peor seed de `E4.3` (`75.00%`) supera en `+12.14 pp` al promedio de `Ref` (`62.86%`); `SD` cae de `10.43` a `6.89` y el `gap` queda en `+1.25 pp`.
      - **Costo total de optimizacion menor (`$0.422` vs `$0.430`, `-1.8%`):** aunque el estudiante cuesta `+$0.007` (`$0.019` vs `$0.011`) y el juez recibe respuestas mas completas (`+$0.008`), el profesor gasta **`-$0.023` menos** (`$0.132` vs `$0.155`) porque corrige trazas mucho mas limpias desde un `Base` de `74.75%`.
-  3. **Comparativa de gasto por contexto de solucion:**
-     - *Contexto 1 — Costo en produccion (donde solo corre el estudiante, nunca el juez ni el profesor):* `E4.3` (`haiku-5-5 low/adaptive`) cuesta **`$0.255` por 1,000 consultas RAG** frente a `$0.155 / 1k` de `gpt-4.1-mini` (`+$0.10` por cada mil consultas) a cambio de **`+19.6 pp`** en calidad RAG (`82.50%` vs `62.86%`).
-     - *Contexto 2 — Costo de optimizacion puntual (`budget=60`, lote `N=5` = `$2.11` en `E4.3`):* mantener `sonnet-5-5 med` como juez estricto de referencia resulta economico y evita riesgo de descalibracion. Re-correr `E4.2` (`J=sonnet-5-5 off`, ahora destrabado) sirve para verificar empiricamente `between_tools` post-fix, pero tiene un techo fisico de ahorro de apenas `~5-15%` en el juez (`~$0.22-$0.25/run`), lejos del `-40%`.
-     - *Contexto 3 — Escalar optimizaciones RAG grandes (datasets con cientos de casos / budgets altos donde el juez domina el gasto):* la unica palanca que recorta el juez en un orden de magnitud (**`-90%` a `-93%`**, de `$0.27` a `~$0.02/run`, bajando la corrida total de `$0.42` a `~$0.17`) es cambiar el **modelo juez a `claude-haiku-5-5`** (`$0.10/$0.50`, 20x menos que `sonnet-5-5`), validando calibracion y test final contra `sonnet-5-5` para confirmar que no pierde severidad.
-     - *Contexto 4 — Empujar el techo de calidad sobre `82.50%`:* combinar `E4.3` (`T=haiku-5-5 low/med`) con `R=sonnet-5-5 high` (ganador de `E3a.4`), con un costo adicional estimado de apenas `+$0.04/run`.
+  3. **Validacion del juez `haiku-5-5` (`E4.4`) — ahorro `-75.2%` con paridad real bajo juez estricto:**
+     - **Ahorro real superior al estimado:** el costo del juez cae **`-92.9%`** (`$0.0193` vs `$0.2721/run`), las llamadas del profesor caen de `8.2` a `3.6/run` (`-49.4%` en profesor: `$0.0666` vs `$0.1316/run`) por convergencia rapida (`skip_perfect_score: true`), y el costo total de optimizacion baja **`-75.2%`** (`$0.1046` vs `$0.4224/run`; `$0.5231` el lote `N=5` vs `$2.1118`).
+     - **Sesgo de severidad en escala cruda (critico):** en su propia escala, `J=haiku-5-5` otorga scores **`+15.5 pp` a `+20.5 pp` mas benevolos** tras optimizar (`Opt 98.75%` vs `78.25%` bajo `sonnet-5-5`; `Rob 97.50%` vs `82.00%` bajo `sonnet-5-5`), saturando en `1.0` en `4/5` seeds. Por ello, MUST NOT compararse scores crudos emitidos por `J=haiku-5-5` contra scores emitidos por `J=sonnet-5-5`.
+     - **Paridad de calidad verificada bajo `J=sonnet-5-5 med`:** evaluados a ciegas bajo el mismo juez estricto de `E4.3`, los `5` prompts finales de `E4.4` obtienen **`82.00% [75.00..92.50]` (`SD 6.60`)** en test frente a **`82.50% [75.00..92.50]` (`SD 6.89`)** de `E4.3` (`-0.50 pp`, mismo piso `75.0%` y techo `92.5%`, `RUIDO`), con `Prod/1k` equivalente (`$0.260` vs `$0.255`).
+     - **Patron operativo ganador para RAG:** optimizar con **`J=haiku-5-5 medium/adaptive`** (`$0.105/run`) y certificar el holdout test final con **`J=sonnet-5-5 medium/adaptive`** (`+$0.008/run` en `test=2`, total `~$0.113/run`, **`-73%`** de gasto total) combina el recorte de costo de un orden de magnitud con la severidad calibrada de `sonnet-5-5`.
+  4. **Comparativa de gasto por contexto de solucion:**
+     - *Contexto 1 — Costo en produccion (donde solo corre el estudiante, nunca el juez ni el profesor):* `haiku-5-5 low/adaptive` (`E4.3`/`E4.4`) cuesta **`$0.255-$0.260` por 1,000 consultas RAG** frente a `$0.155 / 1k` de `gpt-4.1-mini` (`+$0.10` por cada mil consultas) a cambio de **`+19 pp`** en calidad RAG (`82.0-82.5%` vs `62.86%`).
+     - *Contexto 2 — Optimizacion en lote y escalado masivo:* `E4.4` (`J=haiku-5-5` + auditoria final `J=sonnet-5-5`) sustituye a `E4.3` como perfil por defecto de optimizacion (`-73%` costo, misma calidad real en test); `E4.2` (`J=sonnet-5-5 off`) queda relegado a verificacion tecnica opcional (`D-039b`, ahorro teorico maximo `5-15%`).
+     - *Contexto 3 — Empujar el techo de calidad sobre `82.50%`:* combinar `T=haiku-5-5 low` con `R=sonnet-5-5 high` (ganador de `E3a.4`), idealmente ampliando antes `rag_qa.csv` (`test=2` actual tiene saltos discretos de `12.5 pp`).
 
 ### Experimento 5 (`E5`): Techo superior con `claude-sonnet-5-5` estudiante + Fast Gate descompuesto + contraste `haiku-4-5`
 
@@ -612,7 +634,7 @@ decision y bloque de resultados pendiente para activar tras `E1`.
   - `E5.3`: `dynamic_cv_extraction_v3.yaml` con estudiante `claude-haiku-4-5`
     (sin effort ni thinking, `temperature=0.1`) + profesor `sonnet-5-5`, frente a
     `haiku-5-5 (thinking=off)` de `E2.1`.
-- **Costo real / recalculado tras E1 y E5.1:** `E5.1` real **`$3.1346 USD`** (`$0.627/run`, `N=5`); `E5.2` recalculado **`~$16.50 - $19.50 USD`** (`~$5.50-$6.50/run` en `N=3` por `7,035` in/call x `286` calls a `$2/$10`; conviene `baseline_only` previo `~$0.60-$0.80`); `E5.3` recalculado **`~$2.00 USD`** (`~$0.40/run` en `N=5`).
+- **Costo real / recalculado tras E1 y E5.1:** `E5.1` real **`$3.1346 USD`** (`$0.627/run`, `N=5`); `E5.2` recalculado **`~$16.50 - $19.50 USD`** (`~$5.50-$6.50/run` en `N=3` por `7,035` in/call x `286` calls a `$2/$10`; conviene `baseline_only` previo que evalua `val=60+test=30 = 90` calls con `k=8` few-shots -> **`~$1.70-$2.20 USD`**); `E5.3` recalculado **`~$2.00 USD`** (`~$0.40/run` en `N=5`).
 - **Criterio de exito:** en `E5.1`, `Rob >= 88%` con auditabilidad de 8
   sub-hechos a una fraccion del `$1.66/run` de `gpt-5.4`; en `E5.2`, cuantificar
   la brecha `haiku-5-5` vs `sonnet-5-5` (insumo directo para `SPEC-120`); en
@@ -655,8 +677,27 @@ decision y bloque de resultados pendiente para activar tras `E1`.
 - **Referencia previa conocida:** `haiku-5-5` (`medium/adaptive`, `n=9`, 29-30/11):
   `B=88.32`, `O=88.32`, `R=83.79 [75.0..87.5]`, `sd=3.65`, `$0.238/run`,
   `22` `filtro_salida.task` + `1` `reflection`.
-- **Costo estimado (recalculado tras E1):** `E6.1` (`haiku-5-5 off`, `N=3`) **`~$0.65 USD`** (`~$0.22/run`, correr primero como gate); `E6.2` (`sonnet-5-5`, `N=3`) **`~$4.20 - $5.10 USD`**; `E6.3` (`sonnet-4-6`, `N=3`) **`~$5.70 USD`** (solo si `E6.1` mantiene rechazos).
+- **Costo estimado / real:** `E6.1` (`haiku-5-5 off`, `N=3`) real **`$0.7413 USD`** (`$0.247/run`, est. `~$0.65`); `E6.2` (`sonnet-5-5`, `N=3`) est. `~$4.20 - $5.10 USD`; `E6.3` (`sonnet-4-6`, `N=3`) est. `~$5.70 USD` (condicionales).
 - **Criterio de exito:** identificar que casos del dataset y que configuracion
   (`thinking` vs modelo) eliminan `filtro_salida` (meta: `0` rechazos y `0` casos
   `NE`), antes de correr lotes grandes sobre `fast_gate_v1.yaml`.
-- **Resultados:** *pendiente de lanzamiento.*
+- **Resultados `E6` (estado: `E6.1` completado `2026-12-03` en `13 min` (`12:18`..`12:31`) en paralelo con `E4.4`, `3/3` corridas, costo real `$0.7413 USD`, `0` esperas 429, `0` casos `NE` en baseline/val/test, `0` carpetas huerfanas, `dspy_gepa_poc/.env` sin modificar; `E6.2` y `E6.3` quedan condicionales / descartables por arquitectura):**
+
+| Brazo | Caso (`dspy_gepa_poc`) | Perfil tarea (`effort / thinking`) | Estado | N | Base | Opt | Rob [min..max] | SD | Gap | `prompt_changed` | Tok/call (in / out) | $/run | `filtro_salida` (task / refl) | Corridas con `NE` (val) | 429 |
+|---|---|---|---|---:|---:|---:|---|---:|---:|---|---|---:|---|---|---:|
+| Ref (`n=9`) | `fast_gate_v1` | `haiku-5-5 (medium / adaptive)` (29-30/11) | medido | 9 | 88.32 | 88.32 | **83.79** [75.00..87.50] | 3.65 | +4.52 | 6Y / 3N | 2,669 / 764 | $0.238 | 22 / 1 (9/9 corridas; `2.44/run`, `2.02%` calls) | 6/9 (5 base, 3 opt) | 0 |
+| Ref (`E1.1c`+`Ref`+`E5.1`) | `fast_gate_rule_v1` / `descompuesto_v1` | `haiku-5-5` (todos los perfiles, `rule_derived`) | medido | 28 | - | - | **93.33** (`E1.1c`) | **1.49** | **+0.33** | - | 7,035 / 1,008 | $0.366 | **0 / 0** (0/28 corridas) | **0/28** | 0 |
+| **E6.1** | `fast_gate_v1` | `haiku-5-5 (medium / off)` (03/12) | **completado** | 3 | 85.86 | 88.38 | **77.78** [70.83..83.33] | 5.20 | **+10.61** | 3Y / 0N | 2,791 / 681 | $0.247 | **3 / 0** (1/3 corridas; `1.00/run`, `0.82%` calls) | **0/3** (`11/11` y `4/4`) | 0 |
+| **E6.2** | `fast_gate_v1` | `sonnet-5-5` | condicional (omitir) | - | - | - | - | - | - | - | - | - | - | - | - |
+| **E6.3** | `fast_gate_v1` | `sonnet-4-6` | condicional (omitir) | - | - | - | - | - | - | - | - | - | - | - | - |
+
+- **Trazabilidad de `E6.1` (`2026-12-03`, `12:18:23`..`12:31:12`, `3/3` verificados `T=medium/off`, `R=medium/adaptive`, `BATCH_COOLDOWN=5`):**
+  - `20fae03b` (`12:22:50`, `$0.2758`, `pc=Si`, `0` fallas): `B=84.85 O=90.91 R=83.33`
+  - `e62c27ff` (`12:27:02`, `$0.2305`, `pc=Si`, `3` `filtro_salida.task` durante GEPA en `TC-AS-01`, `TC-PP-01`, `TC-V-01`, `0` `NE` en baseline/opt/test): `B=86.36 O=89.39 R=70.83`
+  - `29ae7da0` (`12:31:10`, `$0.2350`, `pc=Si`, `0` fallas): `B=86.36 O=84.85 R=79.17`
+- **Conclusiones de `E6.1` y decision de gate sobre `E6.2`/`E6.3`:**
+  1. **Apagar thinking reduce pero NO elimina `filtro_salida` (meta `0` rechazos NO cumplida):** la tasa de `filtro_salida.task` cae **`-59%`** (`1.00/run` / `0.82%` de llamadas en `1/3` corridas, `0` en `reflection`, `0/3` `NE` en baseline/val/test, frente a `2.44/run` / `2.02%` en `9/9` corridas y `6/9` con `NE` en `medium/adaptive`). Esto confirma que el bloque de thinking amplifica (~`2.5x`) la probabilidad del falso positivo, pero no es su unica causa.
+  2. **Naturaleza de los falsos positivos:** los `3` rechazos (`finish_reason=content_filter`) de seed 2 (`e62c27ff`) ocurrieron **despues de mutaciones de GEPA** sobre casos corporativos completamente benignos (`TC-AS-01` modelo de churn, `TC-PP-01` pipeline de microcreditos y `TC-V-01` asistente de comunicados con `P1..P5=No/No/No/No/No`).
+  3. **Penalizacion de calidad y costo sin mejora:** desactivar thinking en `fast_gate_v1.yaml` bajo `Rob` **`-6.01 pp`** (`77.78%` vs `83.79%`) con fuerte sobreajuste (`gap +10.61 pp`, `3Y/0N`) y no recorto el costo (`$0.247` vs `$0.238/run`, porque DSPy `CoT` igual genera `681` out tok/call y las reflexiones subieron a `$0.171` vs `$0.159`).
+  4. **Resolucion arquitectonica (contraste con `rule_derived`):** en `fast_gate_v1.yaml` (firma legacy directa), el LLM clasifica casos de personas directamente con la etiqueta `"Negro"`, disparando falsos positivos intermitentes del filtro de salida de Anthropic en `haiku-5-5`; en `flujo_intents_fast_gate_rule_v1.yaml` (arquitectura `rule_derived`, donde el LLM responde `P1..P5 + alto_impacto` y Python deriva el color `"Negro"`), el conteo de `filtro_salida` es **`0` en `28/28` corridas** (`Ref n=8`, `E1.1a/b/c n=15`, `E5.1 n=5`) con **`Rob 93.33%`**.
+  5. **Gate `E6.2`/`E6.3`:** dado que `fast_gate_v1.yaml` (`test=4`, firma directa) queda superado tanto en calidad (`93.33%` vs `83.79%`) como en confiabilidad (`0` vs `23` rechazos) por `flujo_intents_fast_gate_rule_v1.yaml`, se recomienda **omitir `E6.2` (`~$4.20-$5.10`) y `E6.3` (`~$5.70`)** salvo requerimiento explicito de mantener la firma directa legacy sobre Anthropic (ahorro `~$9.90-$10.80 USD`).

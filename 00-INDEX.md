@@ -91,4 +91,4 @@ Cada archivo de `docs/` actua como SSOT (single source of truth) para su dominio
 | Plan: implementacion de SPEC-111 (fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-111_parametros_efectivos.md` |
 | Plan: implementacion de SPEC-115 (fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` |
 | Plan: experimentos con modelos exclusivos de Anthropic (diseno E1 a E6, trazabilidad `Run IDs`) | `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` |
-| Analisis: resultados consolidados y matriz de decision Anthropic (`E1` a `E5.1`, opt vs prod) | `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md` |
+| Analisis: resultados consolidados y matriz de decision Anthropic (`E1` a `E6.1`, opt vs prod) | `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md` |
