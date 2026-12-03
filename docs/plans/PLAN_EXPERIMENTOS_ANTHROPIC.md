@@ -9,8 +9,8 @@ subproyectos (`dspy_gepa_poc` y `gepa_standalone`).
 > transversal, la comparativa de costos de optimizacion vs produccion y la matriz
 > de decision consolidada viven en `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`.
 
-Estado: E1, E2, E3a, E4 (E4.1/E4.3/E4.4), E5.1 y E6.1 completados (103/103 corridas, $22.25 USD + $0.13 calibracion cruzada E4.4 = $22.38 USD); E4.2 desbloqueado (opcional); E5.2/E5.3 propuestos; E6.2/E6.3 condicionales (descartables por arquitectura)
-Fecha base de datos: 2026-12-03 (incluye resultados completos de E1, E2, E3a, E4.1/E4.3/E4.4, E5.1 y E6.1)
+Estado: E1, E2, E3a, E4 (E4.1/E4.3/E4.4), E5.1, piloto E5.2 (NO-GO GEPA) y E6.1 completados (103 corridas + 2 auditorias = $24.03 USD); E5.3 propuesto; E4.2 opcional; E6.2/E6.3 descartables por arquitectura
+Fecha base de datos: 2026-12-03 (incluye resultados completos de E1, E2, E3a, E4.1/E4.3/E4.4, E5.1, piloto E5.2 y E6.1)
 Referencias SSOT:
 - Analisis consolidado, matriz de decision y costos de produccion (`E1` a `E6.1`): `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`
 - Matriz de soporte, `effort`, `thinking` y restricciones: `specs/SPEC-103-proveedor-anthropic.md` y `docs/LLM_CONFIG.md`
@@ -101,7 +101,7 @@ El programa nace de cuatro observaciones verificadas sobre las corridas reales d
 | **E2** | Benchmark 100% Anthropic en `gepa_standalone` y huecos DSPy | Estudiante `haiku-5-5` (`low/adaptive` de E1) + profesor `sonnet-5-5` | GEPA: `cv_extraction_v3`, `cv_triage_v3`, `text_to_sql`; DSPy: `cv_extraction_v3`, `sentiment_hard_es` | 25 (5 casos x N=5) | $1.63 real (est. $1.80-$2.40) | E1 completado (`low/adaptive`) | **Completado (2026-12-01)** |
 | **E3** | Profesor mas profundo (`sonnet-5-5` `high`/`xhigh`) | `LLM_EFFORT_REFLECTION=high` / `xhigh` en `sonnet-5-5` (tope confirmado) | GEPA: `text_to_sql`, `cv_triage_v3`, `fast_gate_v1`, `rag_optimization` | 20 (E3a: 4 casos x N=5) | $4.62 real (est. $5.50) | E2 (o sobre hibrido actual) | **E3a completado (2026-12-02); E3b omitido** |
 | **E4** | Optimizacion asimetrica de 3 roles en `RAG Optimization` | `LLM_EFFORT_JUDGE=low` / `LLM_THINKING_JUDGE=off` + estudiante `haiku-5-5` + juez `haiku-5-5` (`E4.4`) | GEPA: `rag_optimization` | 15 ejecutadas (`E4.1`, `E4.3`, `E4.4`; `E4.2` detenido por bug ya reparado) | $4.80 real (+$0.13 calibracion cruzada `E4.4`) | Ninguna | **Completado E4.1 + E4.3 + E4.4 y fix E4.2 (2026-12-03)** |
-| **E5** | Techo superior con `sonnet-5-5` estudiante + Fast Gate descompuesto + contraste `haiku-4-5` | `sonnet-5-5` tarea (`low`/`medium`); `haiku-5-5 high` descompuesto; `haiku-4-5` vs `haiku-5-5` | DSPy: `fast_gate_descompuesto_v1`, `fast_gate_rule_v1`, `cv_extraction_v3` | 5 ejecutadas (`E5.1`); 8 pendientes (`E5.2` N=3, `E5.3` N=5) | $3.13 real (`E5.1`); est. $16.50-$19.50 (`E5.2` N=3) + $2.00 (`E5.3`) | E1 | **E5.1 completado (2026-12-03); E5.2/E5.3 propuestos** |
+| **E5** | Techo superior con `sonnet-5-5` estudiante + Fast Gate descompuesto + contraste `haiku-4-5` | `sonnet-5-5` tarea (`medium`); `haiku-5-5 high` descompuesto; `haiku-4-5` vs `haiku-5-5` | DSPy: `fast_gate_descompuesto_v1`, `fast_gate_rule_v1`, `cv_extraction_v3` | 5 ejecutadas (`E5.1`) + 1 piloto `baseline_only` (`E5.2`, NO-GO GEPA); 5 pendientes (`E5.3`) | $3.13 real (`E5.1`) + $1.65 real (piloto `E5.2`); est. $2.00 (`E5.3`) | E1 | **E5.1 completado y E5.2 cerrado NO-GO (2026-12-03); E5.3 propuesto** |
 | **E6** | Diagnostico de `filtro_salida` en `Fast Gate v1 (DSPy)` | `haiku-5-5 (off)`, `sonnet-5-5`, `sonnet-4-6` | DSPy: `fast_gate_v1` | 3 ejecutadas (`E6.1`); `E6.2`/`E6.3` condicionales (6) | $0.74 real (`E6.1`); est. ~$4.20-$5.10 (`E6.2`) + ~$5.70 (`E6.3`) | Ninguna | **E6.1 completado (2026-12-03); E6.2/E6.3 descartables por arquitectura** |
 
 ---
@@ -634,20 +634,20 @@ decision y bloque de resultados pendiente para activar tras `E1`.
   - `E5.3`: `dynamic_cv_extraction_v3.yaml` con estudiante `claude-haiku-4-5`
     (sin effort ni thinking, `temperature=0.1`) + profesor `sonnet-5-5`, frente a
     `haiku-5-5 (thinking=off)` de `E2.1`.
-- **Costo real / recalculado tras E1 y E5.1:** `E5.1` real **`$3.1346 USD`** (`$0.627/run`, `N=5`); `E5.2` recalculado **`~$16.50 - $19.50 USD`** (`~$5.50-$6.50/run` en `N=3` por `7,035` in/call x `286` calls a `$2/$10`; conviene `baseline_only` previo que evalua `val=60+test=30 = 90` calls con `k=8` few-shots -> **`~$1.70-$2.20 USD`**); `E5.3` recalculado **`~$2.00 USD`** (`~$0.40/run` en `N=5`).
+- **Costo real / recalculado tras E1, E5.1 y piloto E5.2:** `E5.1` real **`$3.1346 USD`** (`$0.627/run`, `N=5`); piloto `baseline_only` de `E5.2` real **`$1.6541 USD`** (`val=60+test=30 = 90` calls + sonda, cerrando `E5.2` como NO-GO y ahorrando `~$16.50-$19.50 USD` de GEPA `N=3`); `E5.3` recalculado **`~$2.00 USD`** (`~$0.40/run` en `N=5`).
 - **Criterio de exito:** en `E5.1`, `Rob >= 88%` con auditabilidad de 8
   sub-hechos a una fraccion del `$1.66/run` de `gpt-5.4`; en `E5.2`, cuantificar
   la brecha `haiku-5-5` vs `sonnet-5-5` (insumo directo para `SPEC-120`); en
   `E5.3`, confirmar si `haiku-5-5` iguala o supera a `haiku-4-5` costando ~10x
   menos por token.
-- **Resultados `E5` (estado: `E5.1` completado `2026-12-03` en `2h 07m` (`09:28`..`11:36`), `5/5` corridas, costo real `$3.1346 USD`, `0` esperas 429, `0` `filtro_salida`, `0` `NE` en test, `1` falla transitoria `InternalServerError` en val de seed 3 (`59/60`), `0` carpetas huerfanas, `dspy_gepa_poc/.env` sin modificar; `E5.2` y `E5.3` propuestos):**
+- **Resultados `E5` (estado: `E5.1` completado `2026-12-03` en `2h 07m` (`09:28`..`11:36`), `5/5` corridas, `$3.1346 USD`; piloto `baseline_only` de `E5.2` completado `2026-12-03` en `7 min` (`13:17`..`13:24`), `$1.6541 USD`, `0` fallas, `0` esperas 429, `0` `filtro_salida`, `0` carpetas creadas en `results/runs/`, `dspy_gepa_poc/.env` sin modificar -> **NO-GO GEPA `N=3`**; `E5.3` propuesto):**
 
 | Brazo | Caso (`dspy_gepa_poc`) | Perfil tarea | Estado | N | Base | Opt | Rob [min..max] | SD | Gap | `prompt_changed` | Tok/call (in / out) | $/run | Prod / 1k fichas | Fallas / 429 |
 |---|---|---|---|---:|---:|---:|---|---:|---:|---|---|---:|---:|---|
 | Ref (`n=3`) | `fast_gate_descompuesto_v1` | `gpt-5.4-mini` (20/06) | medido | 3 | 87.22 | 85.83 | 84.44 [80.00..93.33] | 6.28 | +1.39 | - | 6,523 / 211 | $1.663 | $5.844 | 0 / 0 |
 | Ref (`E1.1c`) | `fast_gate_rule_v1` | `haiku-5-5 (high/adaptive)` | medido | 5 | 92.16 | 93.67 | **93.33** [91.67..95.00] | **1.49** | **+0.33** | 0Y / 5N | 7,035 / 1,008 | **$0.366** | **$1.208** | 0 / 0 |
 | **E5.1** | `fast_gate_descompuesto_v1` | `haiku-5-5 (high/adaptive)` | **completado** | 5 | 87.17 | 90.31 | **82.67** [78.33..86.67] | 2.91 | **+7.64** | 4Y / 1N | 11,645 / 1,641 | $0.627 | $1.985 | 1 (`5xx` val) / 0 |
-| **E5.2** | `fast_gate_rule_v1` | `sonnet-5-5 (low/med)` | propuesto | - | - | - | - | - | - | - | - | - | - | - |
+| **E5.2** *(piloto `baseline_only`)* | `fast_gate_rule_v1` | `sonnet-5-5 (medium/adaptive)` | **cerrado (NO-GO GEPA)** | 1 *(base)* | **94.17** (`60/60`) | *(sin GEPA)* | **88.33** (`30/30`) | - | **+5.83** | *(k=8 base)* | 6,875 / 463 | $1.654 *(solo base)* | **$18.378** (`15.2x`) | 0 / 0 |
 | **E5.3** | `cv_extraction_v3` | `haiku-4-5 (off)` | propuesto | - | - | - | - | - | - | - | - | - | - | - |
 
 - **Trazabilidad de `E5.1` (`2026-12-03`, `09:28`..`11:36`, `5/5` verificados `T=high/adaptive`, `R=medium/adaptive`):**
@@ -656,10 +656,16 @@ decision y bloque de resultados pendiente para activar tras `E1`.
   - `1dc211d5` (`10:42:24`, `$0.6161`, `pc=Si`, `1` NE `5xx` en val `59/60`, test `30/30`): `B=90.00 O=93.22 R=86.67`
   - `ad574546` (`11:10:51`, `$0.6362`, `pc=Si`): `B=82.50 O=89.17 R=81.67`
   - `0adc8e9f` (`11:35:46`, `$0.6534`, `pc=Si`): `B=91.67 O=90.00 R=78.33`
-- **Conclusiones de `E5.1`:**
-  1. **Criterio de exito `Rob >= 88%` NO alcanzado (`82.67%`, `SOBREAJUSTE` `gap +7.64 pp`):** la arquitectura descompuesta de 8 sub-hechos mantiene un techo estructural en torno a `83-84%` independientemente del modelo (`84.44%` con `gpt-5.4-mini` vs `82.67%` con `haiku-5-5 high`), aunque `haiku-5-5 high` recorta la varianza a mas de la mitad (`SD 2.91` vs `6.28`) y reduce el costo **`-62%`** en optimizacion (`$0.627` vs `$1.663`) y **`-66%`** en produccion (`$1.985` vs `$5.844 / 1k fichas`).
+- **Trazabilidad y desglose del piloto `baseline_only` `E5.2` (`2026-12-03`, `13:17:24`..`13:24:24`, `420s`, `T=sonnet-5-5 medium/adaptive`, `k=8` few-shot, `$1.6541 USD`, `618,722` in / `41,661` out en `90` calls eval + `1` sonda, sin escribir en `results/` ni CSV):**
+  - **Val (`60/60`):** combinado `94.17%`, `Color 91.67%` (`55/60`), `AI(P5=Si) 96.43%` (`27/28`), confusiones `Amarillo->Verde` (`3`), `Amarillo->Rojo` (`1`), `Negro->Rojo` (`1`).
+  - **Test (`30/30`):** combinado **`88.33%`**, `Color` **`83.33%`** (`25/30`), `AI(all)` `93.33%`, `AI(P5=Si)` **`84.62%`** (`11/13`); por pregunta `P1 90.0%`, `P2 90.0%`, `P3 96.7%`, `P4 83.3%`, `P5 90.0%`.
+  - **5 fallos en test:** `TC-N-06` (`Negro->Rojo`, `AI:Si->No`), `TC-R-04` (`Negro->Rojo`, `AI:Si->No`), `TC-A-04` (`Amarillo->Rojo`, `P5:No->Si`), `TC-EXT-02` (`Amarillo->Verde`, `P2/P4`), `TC-EXT-03` (`Rojo->Amarillo`, `P2`).
+- **Conclusiones de `E5.1` y `E5.2`:**
+  1. **Criterio de exito `E5.1` (`Rob >= 88%`) NO alcanzado (`82.67%`, `SOBREAJUSTE` `gap +7.64 pp`):** la arquitectura descompuesta de 8 sub-hechos mantiene un techo estructural en torno a `83-84%` independientemente del modelo (`84.44%` con `gpt-5.4-mini` vs `82.67%` con `haiku-5-5 high`), aunque `haiku-5-5 high` recorta la varianza a mas de la mitad (`SD 2.91` vs `6.28`) y reduce el costo **`-62%`** en optimizacion (`$0.627` vs `$1.663`) y **`-66%`** en produccion (`$1.985` vs `$5.844 / 1k fichas`).
   2. **`fast_gate_rule_v1` (`E1.1c`) domina por completo a `fast_gate_descompuesto_v1` (`E5.1`) bajo el mismo `haiku-5-5 high/adaptive`:** sobre las mismas `30` fichas de test, `E1.1c` saca **`+10.66 pp` con rangos totalmente disjuntos** (`93.33% [91.67..95.00]` vs `82.67% [78.33..86.67]`), elimina el sobreajuste (`gap +0.33` vs `+7.64`), reduce el desvio a la mitad (`SD 1.49` vs `2.91`), cuesta **`-42%`** menos optimizar (`$0.366` vs `$0.627`) y **`-39%`** menos en produccion (`$1.208` vs `$1.985 / 1k fichas`).
-  3. **Implicancia arquitectonica:** la descomposicion en 8 sub-hechos tenia sentido para modelos sin thinking estancados en ~80-82%, pero con `haiku-5-5 high/adaptive` penaliza calidad (-10.7 pp) y costo (+64% en produccion) al acumular errores de frontera en sub-hechos rigidos y abrir margen al sobreajuste de GEPA (`4Y/1N`). Para `Fast Gate` en produccion, **`flujo_intents_fast_gate_rule_v1` + `haiku-5-5 high/adaptive`** queda consolidado como la configuracion ganadora.
+  3. **Implicancia arquitectonica (`E5.1`):** la descomposicion en 8 sub-hechos tenia sentido para modelos sin thinking estancados en ~80-82%, pero con `haiku-5-5 high/adaptive` penaliza calidad (-10.7 pp) y costo (+64% en produccion) al acumular errores de frontera en sub-hechos rigidos y abrir margen al sobreajuste de GEPA (`4Y/1N`).
+  4. **Gate `E5.2` cerrado como NO-GO para GEPA `N=3` (ahorro `~$16.50-$19.50 USD`):** `claude-sonnet-5-5 medium/adaptive` quedo **por debajo del piso de `haiku-5-5 high/adaptive` (`E1.1c`) en todas las metricas de test** (`Rob 88.33%` vs `93.33% [91.67..95.00]`, `Color 83.33%` vs `91.33% [90.0..93.3]`, `AI(P5=Si) 84.62%` vs `96.92% [92.3..100.0]`, con `2` errores `Negro->Rojo` frente a `0` en `E1.1c`), a **`15.2x` el costo en produccion** (`$18.378` vs `$1.208 / 1k fichas`). Ademas ya satura `val=60` en **`94.17%`** (mas alto que el `92.16%` de `E1.1c`, donde GEPA dio `0Y/5N`), por lo que correr GEPA `N=3` no tiene margen en valset y arriesga agravar el gap (`+5.83 pp`).
+  5. **Hallazgo transversal (`E1.1c` vs `E5.2` — computo de razonamiento vs tamano de modelo):** `sonnet-5-5 medium/adaptive` emitio apenas `463` out tok/call (virtualmente identico a `haiku-5-5 low/adaptive`, `466` tok/call, con scores casi calcados: `88.33%` vs `87.67%`, `Color 83.33%` vs `83.33%`), mientras `haiku-5-5 high/adaptive` invirtio `1,008` out tok/call. En reglas con precedencia (`Fast Gate`), **mas presupuesto de razonamiento (`effort=high`) en `haiku-5-5` vence a un modelo 20x mas caro (`sonnet-5-5`) en `effort=medium` por `+5` a `+8 pp` y `1/15` del costo**. Para `SPEC-120`, **`flujo_intents_fast_gate_rule_v1` + `haiku-5-5 high/adaptive`** queda definitivamente consolidado como el ganador indiscutido.
 
 ### Experimento 6 (`E6`): Diagnostico de rechazos `filtro_salida` en `Fast Gate v1 (DSPy)`
 
