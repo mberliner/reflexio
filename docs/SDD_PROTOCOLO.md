@@ -98,7 +98,8 @@ Separacion de alcance (clave para no duplicar SSOTs):
   Si un plan fija una lista cerrada de archivos por subfase, ajustar un test
   existente que contradice la spec (regla de tests en `docs/CONTRIBUTING.md`) MUST
   NOT tratarse como bloqueo: se ajusta y se lista con el FR que lo motiva.
-- El `00-INDEX.md` es el indice maestro: une ambos (una fila apunta al registro de capacidades, las demas a los docs).
+- **Estudios y analisis experimentales** (hallazgos empiricos consolidados, comparativas de modelos/costos y matrices de decision por campana) -> `docs/experiments/*.md`, indexados en `00-INDEX.md`. Enlazan a su plan operativo en `docs/plans/*.md` sin duplicar diseno ni trazabilidad de `Run IDs`.
+- El `00-INDEX.md` es el indice maestro: une todo (una fila apunta al registro de capacidades, las demas a los docs, planes y estudios).
 
 Lo existente no se migra: las capacidades previas a SPEC-100 se formalizan solo
 si hace falta, en el rango reservado `SPEC-001..099` (ver

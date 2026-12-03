@@ -31,7 +31,7 @@ por el README (que es la puerta para humanos).
 | `shared/cv_synth/` | Generador modular y reproducible de CVs sinteticos extensos. `reference_modelos_cv.txt` es el corpus de referencia estilistico |
 | `dspy_gepa_poc/` | Integracion DSPy + GEPA (configs, datasets, entry points) |
 | `gepa_standalone/` | GEPA puro sin DSPy (configs, datasets, prompts) |
-| `docs/` | Documentacion detallada (un archivo = un SSOT) |
+| `docs/` | Documentacion detallada (un archivo = un SSOT); subdirectorios tematicos `plans/` y `experiments/` |
 | `specs/` | Specs de capacidad (`SPEC-NNN-*.md`) y su registro central (`SPECS_REGISTRY.md`) |
 | `historial/` | Log evolutivo SDD y deuda arrastrada (`sdd.md`) |
 | `tests/` | Suite de tests (pytest) |
@@ -90,4 +90,5 @@ Cada archivo de `docs/` actua como SSOT (single source of truth) para su dominio
 | Plan: implementacion de SPEC-106 (fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-106_roles_intercambiables.md` |
 | Plan: implementacion de SPEC-111 (fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-111_parametros_efectivos.md` |
 | Plan: implementacion de SPEC-115 (fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` |
-| Plan: experimentos con modelos exclusivos de Anthropic (E1 a E6, resultados) | `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` |
+| Plan: experimentos con modelos exclusivos de Anthropic (diseno E1 a E6, trazabilidad `Run IDs`) | `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` |
+| Analisis: resultados consolidados y matriz de decision Anthropic (`E1` a `E5.1`, opt vs prod) | `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md` |
