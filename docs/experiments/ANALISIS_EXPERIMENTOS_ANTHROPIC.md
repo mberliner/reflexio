@@ -4,12 +4,12 @@ SSOT de analisis consolidado, comparativa de calidad/estabilidad/costos
 (optimizacion vs produccion) y guia prescriptiva de configuracion para modelos
 `anthropic/` en `dspy_gepa_poc` y `gepa_standalone`.
 
-- **Fecha de corte:** 2026-12-03 (`103` corridas de optimizacion + `2`
+- **Fecha de corte:** 2026-12-03 (`108` corridas de optimizacion + `2`
   evaluaciones diagnosticas en `E1`, `E2`, `E3a`, `E4.1`/`E4.3`/`E4.4`, `E5.1`,
-  piloto `E5.2` y `E6.1`; gasto real acumulado **`$22.25 USD`** en corridas +
-  **`$0.13 USD`** validacion cruzada `E4.4` + **`$1.65 USD`** piloto
-  `baseline_only` `E5.2` = **`$24.03 USD`**; stack congelado `dspy==3.5.0`,
-  `gepa==0.1.4`, `litellm==1.108.5`, `openai==3.57.0`).
+  piloto `E5.2`, `E5.3` y `E6.1`; gasto real acumulado **`$23.82 USD`** en
+  corridas + **`$0.13 USD`** validacion cruzada `E4.4` + **`$1.65 USD`**
+  piloto `baseline_only` `E5.2` = **`$25.61 USD`**; stack congelado
+  `dspy==3.5.0`, `gepa==0.1.4`, `litellm==1.108.5`, `openai==3.57.0`).
 - **Separacion de SSOTs (sin duplicacion):**
   - Diseno de brazos, hipotesis, comandos, tablas crudas por brazo y
     trazabilidad de `Run IDs`: `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`.
@@ -19,8 +19,9 @@ SSOT de analisis consolidado, comparativa de calidad/estabilidad/costos
     `docs/PROTOCOLO_N_SEEDS.md`.
   - Tarifas oficiales usadas para costo de produccion:
     `shared/analysis/roi_calculator.py` (`DEFAULT_PRICING`:
-    `claude-haiku-5-5` `$0.10/$0.50`, `claude-sonnet-5-5` `$2.00/$10.00`,
-    `gpt-4.1-mini` `$0.15/$0.60`, `gpt-5.4-mini` `$0.75/$4.50` por 1M tokens).
+    `claude-haiku-5-5` `$0.10/$0.50`, `claude-haiku-4-5` `$1.00/$5.00`,
+    `claude-sonnet-5-5` `$2.00/$10.00`, `gpt-4.1-mini` `$0.15/$0.60`,
+    `gpt-5.4-mini` `$0.75/$4.50` por 1M tokens).
   - Deuda preventiva y log SDD: `historial/sdd.md` (`D-039`).
 
 ---
@@ -29,7 +30,7 @@ SSOT de analisis consolidado, comparativa de calidad/estabilidad/costos
 
 Siete conclusiones transversales con evidencia estadistica (`N=5` por brazo,
 `N=3` en gate diagnostico `E6.1`, `0` esperas `429` y `0` casos `NE` en test en
-las `103` corridas):
+las `108` corridas):
 
 1. **`claude-haiku-5-5` con razonamiento adaptativo rompe los techos de dominio
    mas dificiles del repo — e incluso supera a `claude-sonnet-5-5 medium` en
@@ -68,11 +69,18 @@ las `103` corridas):
      (`93.33% [91.67..95.00]` vs `82.67% [78.33..86.67]`), elimina el
      sobreajuste (`gap +0.33` vs `+7.64`) y cuesta **`-39%`** menos en
      produccion (`$1.208` vs `$1.985 / 1k fichas`).
-5. **Paradoja de costo real (`haiku-5-5` vs `gpt-4.1-mini`):**
+5. **Paradoja de costo real y cambio de tokenizador (`haiku-5-5` vs `gpt-4.1-mini`
+   y vs `haiku-4-5`, `E5.3`):**
    - Aunque `haiku-5-5` es mas barato por token de lista (`$0.10/$0.50` vs
-     `$0.15/$0.60`), tokeniza el espanol ~`1.7x-1.84x` mas denso y genera mas
-     tokens de salida por thinking (y `ChainOfThought` en DSPy).
-   - Consecuencia practica: en tareas donde `gpt-4.1-mini` ya satura en
+     `$0.15/$0.60` de `gpt-4.1-mini` y `$1.00/$5.00` de `haiku-4-5`), tokeniza
+     el espanol ~`1.7x-1.84x` mas denso que `gpt-4.1-mini` y **`1.43x` (+42.6%)
+     mas denso que `haiku-4-5`** (`2,175` vs `1,525` in/call en `cv_extraction_v3`),
+     ademas de generar mas tokens de salida por thinking.
+   - Consecuencia practica: frente a **`haiku-4-5`** (`E5.3`), `haiku-5-5`
+     domina con paridad de calidad (`98.33%` vs `99.00%`, `RUIDO`) ahorrando
+     **`-80.5%`** en optimizacion (`$0.062` vs `$0.315/run`) y **`-86.2%`** en
+     produccion (`$0.422` vs `$3.057 / 1k CVs`, ratio real **`7.24x`**, no el
+     `10.0x` de lista). Frente a **`gpt-4.1-mini`**, en tareas saturadas en
      `99-100%` (`CV Triage/Profile` DSPy), `gpt-4.1-mini` sigue siendo mas
      barato en produccion; donde existe brecha de calidad o estabilidad
      (`Fast Gate`, `RAG`, `Sentiment`, `GEPA CV Extraction/Triage`), `haiku-5-5`
@@ -119,7 +127,7 @@ real promedio de tokens por llamada registrado en `run.json` y `DEFAULT_PRICING`
 | `sentiment_hard_es` (DSPy) | `haiku-5-5 low/adap` (`E2.5`) | **96.00%** `[93.3..100.0]` (`3.27` / `-10.29`) | `gpt-5.4-mini` (n=5): 90.67% `[80.0..100.0]` (`6.80` / `-17.81`) | **`+5.33 pp`** | **`$0.029`** vs `$0.076` | **`$0.201`** vs `$0.788` (`-74%`) | **Dominancia total** (calidad, estabilidad 2x y costo `-74%`) |
 | `fast_gate_v1` (GEPA) | `gpt-4.1-mini` + `R=sonnet high` (`E3a.3`) | **88.33%** `[83.3..91.7]` (`3.12` / `+1.97`) | `R=sonnet med` (n=28): 84.52% `[66.7..95.8]` (`6.76` / `+6.44`) | **`+3.81 pp`** | `$0.268` vs `$0.192` | `$0.300` vs `$0.260` (mismo `T`) | **Ganador en GEPA** (SD `-54%`, cierra sobreajuste; en prod sigue `4.1-mini`) |
 | `cv_extraction_v3` (GEPA) | `haiku-5-5 low/adap` (`E2.2`) | **98.34%** `[96.7..99.2]` (`1.05` / `-1.27`) | `gpt-4.1-mini` (n=29): 97.84% `[87.5..99.2]` (`2.10` / `-0.51`) | `+0.50 pp` | **`$0.057`** vs `$0.061` | `$0.372` vs `$0.212` | **Mas estable y mas barato optimizar** (SD 2x menor; `4.1-mini` mas barato en prod) |
-| `cv_extraction_v3` (DSPy) | `haiku-5-5 low/adap` (`E2.1`) | **98.33%** `[97.5..99.2]` (`0.75` / `+0.34`) | `gpt-4.1-mini` (n=12): 98.47% `[95.8..99.2]` (`0.95` / `-0.47`) | `-0.14 pp` | `$0.061` vs `$0.052` | `$0.422` vs `$0.322` | **Empate en calidad** (rango 2x mas ajustado en `haiku-5-5`) |
+| `cv_extraction_v3` (DSPy) | `haiku-5-5 low/adap` (`E2.1`) *(vs `haiku-4-5` `E5.3`: `99.00%`, `$3.057/1k`)* | **98.33%** `[97.5..99.2]` (`0.75` / `+0.34`) | `gpt-4.1-mini` (n=12): 98.47% `[95.8..99.2]` (`0.95` / `-0.47`) | `-0.14 pp` *(vs `4-5`: `-0.67` ruido)* | `$0.062` *(vs `$0.315` `4-5`)* vs `$0.052` | `$0.422` *(vs `$3.057` `4-5`)* vs `$0.322` | **Ganador Anthropic** (`haiku-5-5` ahorra `-86%` prod vs `haiku-4-5` a paridad) |
 | `cv_triage_v3` (GEPA) | `haiku-5-5 low/adap` (`E2.3`) | **90.84%** `[87.5..91.7]` (`1.67` / `+9.16`) | `gpt-4.1-mini` (n=29): 87.50% `[70.8..100.0]` (`7.58` / `+9.28`) | **`+3.34 pp`** | `$0.072` vs `$0.049` | `$0.401` vs `$0.196` | **Mucho mas estable** (SD 4.5x menor; gap por techo en val=15 `0Y/5N`) |
 | `cv_triage_v3` (DSPy) | `haiku-5-5 low/adap` (`E1.2b`) | 98.33% `[95.8..100.0]` (`2.04` / `-1.00`) | `gpt-4.1-mini` (n=12): **100.00%** `[100..100]` (`0.00` / `0.00`) | `-1.67 pp` | `$0.101` vs `$0.061` | `$0.840` vs `$0.532` | **Mantener `gpt-4.1-mini`** si el objetivo es costo minimo en tarea saturada |
 | `cv_profile_v3` (DSPy) | `haiku-5-5 low/adap` (`E1.3b`) | 99.56% `[98.7..100.0]` (`0.56` / `+0.22`) | `gpt-4.1-mini` (n=12): **99.70%** `[98.7..100.0]` (`0.48` / `+0.21`) | `-0.14 pp` | `$0.150` vs `$0.111` | `$0.904` vs `$0.653` | **Empate en techo** (`gpt-4.1-mini` `-28%` en prod; si es Anthropic puro, usar `low`) |
@@ -173,6 +181,16 @@ nuevas con modelos Anthropic:
   (`effort=high`) sobre `haiku-5-5` supera a un modelo `20x` mas caro en
   `effort=medium` y cierra el gate de `E5.2` como **NO-GO para GEPA `N=3`**
   (ahorro `~$16.50-$19.50 USD`).
+- **Contraste generacional `haiku-5-5` vs `haiku-4-5` (`E2.1` vs `E5.3`):**
+  sobre `cv_extraction_v3` DSPy (`96` calls tarea + `1` reflexion en ambos),
+  `haiku-4-5` parte `20 pp` abajo (`47.73%` vs `67.73%`), iguala `Opt` en
+  `98.67%` (`SD 0.00`) y empata en `Rob` (`99.00% [98.33..99.17]` vs `98.33%
+  [97.50..99.17]`, `RUIDO`), pero cuesta `5.1x` mas optimizar (`$0.315` vs
+  `$0.062/run`) y `7.24x` mas en produccion (`$3.057` vs `$0.422 / 1k CVs`).
+  El ratio real (`7.24x`) diverge ~`38%` del ratio de lista (`10.0x`) porque
+  `haiku-5-5` tokeniza el espanol `1.43x` mas denso (`2,175` vs `1,525` in/call),
+  evidencia directa de que `SPEC-120` MUST calcular costos con tokens reales
+  medidos y nunca solo con tarifas de lista.
 - **Paralelismo seguro por subproyecto:** `E2` y la tanda `E6.1 + E4.4`
   ejecutaron `dspy_gepa_poc` y `gepa_standalone` en simultaneo (`BATCH_COOLDOWN=5`)
   con `0` esperas `429` y `0` fallas de red.
@@ -262,13 +280,16 @@ nuevas con modelos Anthropic:
   de desfase). Toda comparativa entre variantes RAG que cambien el juez MUST
   normalizarse evaluando los candidatos finales bajo el mismo juez de
   referencia (`sonnet-5-5`).
-- **Brazos pendientes en `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` (priorizados
-  por retorno sobre costo):**
-  1. **`E5.3` (`~$2.00`, `N=5`):** contraste formal `claude-haiku-4-5` vs
-     `claude-haiku-5-5` en `cv_extraction_v3` como insumo para `SPEC-120`.
-  2. **Opcional `E4.2` post-fix (`~$0.40` piloto `N=1`):** verificacion empirica
-     en API real de `between_tools` con `judge_max_tokens=600` (cierra `D-039b`).
-  3. **Descartables / cerrados por gate:** `E5.2` GEPA `N=3` (`~$16.50-$19.50`,
-     cerrado NO-GO por piloto `baseline_only`) y `E6.2`/`E6.3` (`~$9.90-$10.80`,
-     solo si existe necesidad explicita de mantener la firma directa legacy
-     `fast_gate_v1.yaml`).
+- **Estado de brazos en `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` (programa
+  principal cerrado):**
+  1. **Unico fleco tecnico opcional — piloto `E4.2` post-fix (`~$0.40`, `N=1`):**
+     verificacion empirica en API real de `between_tools` con
+     `judge_max_tokens=600` (cierra `D-039b`, sin impacto en decisiones de
+     produccion).
+  2. **Cerrados por gate / descartados:** `E5.2` GEPA `N=3` (`~$16.50-$19.50`,
+     cerrado NO-GO por piloto `baseline_only`), `E3b` (`xhigh`, descartado tras
+     `E3a`) y `E6.2`/`E6.3` (`~$9.90-$10.80`, resueltos por arquitectura
+     `rule_derived`).
+  3. **Siguiente paso de ingenieria:** capitalizar esta evidencia (`108`
+     corridas + `2` auditorias, `$25.61 USD`) implementando
+     `specs/SPEC-120-costo-real-por-resolucion.md`.

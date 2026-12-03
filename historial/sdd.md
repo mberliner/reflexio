@@ -67,9 +67,9 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
-### 2026-12-03 — Cierre de brazos experimentales Anthropic `E5.1`, `E4.4` (+ calibracion cruzada), `E6.1` y piloto `E5.2` (NO-GO GEPA)
+### 2026-12-03 — Cierre del programa experimental Anthropic (`E5.1`, `E4.4` + calibracion cruzada, `E6.1`, piloto `E5.2` y `E5.3`)
 
-Origen: continuacion del programa experimental en
+Origen: continuacion y cierre operativo del programa experimental en
 `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` y consolidacion en el SSOT
 `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`, sin modificar codigo de
 produccion ni los archivos `.env` de subproyectos.
@@ -78,16 +78,17 @@ produccion ni los archivos `.env` de subproyectos.
 - **`E4.4` (`gepa_standalone`, `rag_optimization`, `T=haiku-5-5 low`, `R=sonnet-5-5 med`, `J=haiku-5-5 med`, `N=5`, `$0.5231 USD`) + validacion cruzada bajo `J=sonnet-5-5 med` (`$0.1303 USD`):** el juez `haiku-5-5` recorta `-92.9%` el gasto del juez y `-75.2%` el costo total por corrida (`$0.105` vs `$0.422` en `E4.3`); en escala cruda es `+15.5..+20.5 pp` mas benevolo (`Rob 97.50%`), pero evaluados a ciegas bajo `J=sonnet-5-5 med` los `5` prompts alcanzan `82.00% [75.00..92.50]` (`SD 6.60`), empatando a `E4.3` (`82.50% [75.00..92.50]`, `SD 6.89`). Se adopta el patron de 2 etapas (`J=haiku-5-5` en optimizacion + auditoria final de test con `J=sonnet-5-5`).
 - **`E6.1` (`dspy_gepa_poc`, `fast_gate_v1`, `haiku-5-5 med/off`, `N=3`, `$0.7413 USD`):** apagar thinking redujo `filtro_salida.task` `-59%` (`3` en `1/3` corridas, `0` `NE`, vs `22+1` en `9/9`), pero no los elimino (salto sobre `TC-AS-01`, `TC-PP-01` y `TC-V-01` tras mutaciones GEPA) y degrado `Rob` `-6.01 pp` (`77.78%`, `gap +10.61 pp`). Contrastado contra `flujo_intents_fast_gate_rule_v1` (`0` rechazos en `28/28` corridas, `93.33%`), se recomienda omitir `E6.2`/`E6.3` salvo requerimiento de firma directa legacy.
 - **Piloto `baseline_only` `E5.2` (`dspy_gepa_poc`, `flujo_intents_fast_gate_rule_v1`, `T=sonnet-5-5 medium/adaptive`, `val=60+test=30`, `k=8` few-shot, `$1.6541 USD`):** `VAL 94.17%` (`60/60`, saturado sin gradiente util para GEPA), `TEST 88.33%` (`30/30`, `Color 83.33%`, `AI P5=Si 84.62%`, `2` errores `Negro->Rojo`, `463` out tok/call, `$18.38 / 1k fichas`), por debajo del piso de `haiku-5-5 high/adaptive` (`E1.1c`: `93.33% [91.67..95.00]`, `$1.21 / 1k`). Cierra `E5.2` como **NO-GO para GEPA `N=3`** (ahorro `~$16.50-$19.50 USD`) y demuestra que mayor computo de razonamiento (`effort=high`) en `haiku-5-5` supera a `sonnet-5-5 medium` a `1/15` del costo.
-- Integridad verificada: `103` corridas de optimizacion (`$22.25 USD`) + `2` evaluaciones diagnosticas (`$0.13` + `$1.65`) = `$24.03 USD` total, `0` esperas `429`, `0` carpetas huerfanas, ambos `.env` sin modificar (SHA-256 verificado).
+- **`E5.3` (`dspy_gepa_poc`, `dynamic_cv_extraction_v3`, `T=haiku-4-5 off/temp=0.1`, `R=sonnet-5-5 med`, `N=5`, `$1.5730 USD`):** `Base 47.73% -> Opt 98.67% (SD 0.00) -> Rob 99.00% [98.33..99.17]` (`SD 0.34`, `gap -0.33 pp`), empate estadistico (`RUIDO`) con `E2.1` (`haiku-5-5 low/adaptive`, `98.33%`) pero **`5.1x` mas caro optimizar** (`$0.315` vs `$0.062/run`) y **`7.24x` mas caro en produccion** (`$3.057` vs `$0.422 / 1k CVs`). Hallazgo clave para `SPEC-120`: `haiku-5-5` tokeniza el espanol **`1.43x` mas denso** que `haiku-4-5` (`2,175` vs `1,525` in/call), por lo que la brecha real de costo (`7.24x`) difiere ~`38%` del ratio de lista (`10.0x`).
+- Integridad verificada: `108` corridas de optimizacion (`$23.82 USD`) + `2` evaluaciones diagnosticas (`$0.13` + `$1.65`) = **`$25.61 USD` total**, `0` esperas `429`, `0` carpetas huerfanas, ambos `.env` sin modificar (SHA-256 verificado).
 
 [SDD-Check]
 - Spec/doc leido: `AGENTS.md`, `00-INDEX.md`, `docs/DEVELOPMENT.md`, `docs/LLM_CONFIG.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/SDD_PROTOCOLO.md`, `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`, `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`, `historial/sdd.md`.
-- Incluye/Excluye verificado: incluye ejecucion y auditoria de `E6.1`, `E4.4` (+ validacion cruzada `J=sonnet-5-5`) y piloto `baseline_only` `E5.2` y actualizacion de los SSOT documentales; excluye cambios de codigo, YAMLs y archivos `.env`.
-- Validaciones aplicadas: `seed_triage --list` pre-vuelo; auditoria de `run.json`, CSVs y `0` carpetas huerfanas; SHA-256 de ambos `.env` sin cambios; `git diff --check` limpio; 0 emoticones.
+- Incluye/Excluye verificado: incluye ejecucion y auditoria de `E6.1`, `E4.4` (+ validacion cruzada `J=sonnet-5-5`), piloto `baseline_only` `E5.2` y `E5.3` y actualizacion de los SSOT documentales; excluye cambios de codigo, YAMLs y archivos `.env`.
+- Validaciones aplicadas: `dryrun_config` y `seed_triage --list` pre-vuelo; auditoria de `run.json`, CSVs y `0` carpetas huerfanas; SHA-256 de ambos `.env` sin cambios; `git diff --check` limpio; 0 emoticones.
 - SSOT afectado: `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`, `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`, `00-INDEX.md`, `historial/sdd.md`.
-- Derivados a revisar: ninguno (sin cambios de codigo ni config).
+- Derivados a revisar: ninguno (sin cambios de codigo ni config); insumo directo para `specs/SPEC-120-costo-real-por-resolucion.md`.
 - Deuda arrastrada: ninguna nueva (`D-039` permanece abierta sin cambios).
-- Riesgos/reservas: el piloto `E5.2` es `N=1` (`baseline_only` con `effort=medium`), pero su saturacion en `val` (`94.17%`), caida bajo el piso de `E1.1c` (`88.33%` vs `91.67%`) y costo `15.2x` en produccion descartan el ROI de `sonnet-5-5` como estudiante en `Fast Gate` incluso en `effort=high` (`~20x` costo).
+- Riesgos/reservas: el programa principal queda cerrado (`108` corridas); solo `E4.2` post-fix (`D-039b`, `~$0.40`) queda como verificacion tecnica opcional.
 
 ### 2026-12-02 — Fix de origen RAG `judge_max_tokens` (E4.2) y programa experimental Anthropic (`E1`-`E4`)
 
