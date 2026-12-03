@@ -4,11 +4,11 @@ SSOT de analisis consolidado, comparativa de calidad/estabilidad/costos
 (optimizacion vs produccion) y guia prescriptiva de configuracion para modelos
 `anthropic/` en `dspy_gepa_poc` y `gepa_standalone`.
 
-- **Fecha de corte:** 2026-12-03 (`108` corridas de optimizacion + `2`
-  evaluaciones diagnosticas en `E1`, `E2`, `E3a`, `E4.1`/`E4.3`/`E4.4`, `E5.1`,
-  piloto `E5.2`, `E5.3` y `E6.1`; gasto real acumulado **`$23.82 USD`** en
+- **Fecha de corte:** 2026-12-03 (`109` corridas de optimizacion + `2`
+  evaluaciones diagnosticas en `E1`, `E2`, `E3a`, `E4.1`..`E4.4`, `E5.1`,
+  piloto `E5.2`, `E5.3` y `E6.1`; gasto real acumulado **`$24.28 USD`** en
   corridas + **`$0.13 USD`** validacion cruzada `E4.4` + **`$1.65 USD`**
-  piloto `baseline_only` `E5.2` = **`$25.61 USD`**; stack congelado
+  piloto `baseline_only` `E5.2` = **`$26.07 USD`**; stack congelado
   `dspy==3.5.0`, `gepa==0.1.4`, `litellm==1.108.5`, `openai==3.57.0`).
 - **Separacion de SSOTs (sin duplicacion):**
   - Diseno de brazos, hipotesis, comandos, tablas crudas por brazo y
@@ -29,8 +29,8 @@ SSOT de analisis consolidado, comparativa de calidad/estabilidad/costos
 ## 1. Resumen ejecutivo
 
 Siete conclusiones transversales con evidencia estadistica (`N=5` por brazo,
-`N=3` en gate diagnostico `E6.1`, `0` esperas `429` y `0` casos `NE` en test en
-las `108` corridas):
+`N=3` en gate diagnostico `E6.1`, `N=1` en verificacion `E4.2`, `0` esperas
+`429` y `0` casos `NE` en test en las `109` corridas):
 
 1. **`claude-haiku-5-5` con razonamiento adaptativo rompe los techos de dominio
    mas dificiles del repo — e incluso supera a `claude-sonnet-5-5 medium` en
@@ -90,8 +90,9 @@ las `108` corridas):
    etapas demostrado:**
    - El juez `sonnet-5-5` representa `~60-64%` del costo de optimizacion
      (`$0.26-$0.27/run`), pero **no corre en produccion**. Bajar `effort`
-     (`E4.1`) ahorra apenas `-2.0%` y apagar `thinking` (`E4.2`, destrabado con
-     `judge_max_tokens=600`) tiene techo fisico de `~5-15%`.
+     (`E4.1`) ahorra apenas `-2.0%` y apagar `thinking` (`E4.2` post-fix `N=1`
+     con `between_tools` + `judge_max_tokens=600`, cerrando `D-039b`) completa
+     `70/70` llamadas sin truncar pero **no ahorra** (`$0.282` juez, `258` out/call).
    - Cambiar el **modelo juez a `claude-haiku-5-5`** (`E4.4`) recorto el juez
      **`-92.9%`** (`$0.019` vs `$0.272/run`), las reflexiones `-49.4%` y el
      costo total **`-75.2%`** (`$0.105` vs `$0.422/run`). Validados a ciegas
@@ -239,14 +240,17 @@ nuevas con modelos Anthropic:
   prompts bajo `J=sonnet-5-5 med` confirmo **`82.00% [75.0..92.5]` (`SD 6.60`)**
   en test — paridad practicamente identica a `E4.3` (`82.50% [75.0..92.5]`,
   `SD 6.89`) por `1/4` del costo.
-- **Bug de origen detectado y reparado (`E4.2`):** `SimpleRAGAdapter` tenia
-  `judge_max_tokens = 200` hardcodeado. Quedaba enmascarado bajo
-  `thinking=adaptive` (por la elevacion a `16000` de `SPEC-103` FR-006) pero
-  truncaba el 100% de las llamadas JSON en espanol (`~210-218` tok Claude) con
-  `LLM_THINKING_JUDGE=off`. Reparado en commit `9388c30` elevando el default a
-  `600` y exponiendo `adapter.judge_max_tokens` en YAML/Config (documentado en
-  `docs/YAML_CONFIG_REFERENCE.md`, deuda preventiva `D-039` en
-  `historial/sdd.md`).
+- **Bug de origen detectado, reparado y verificado en vivo (`E4.2`, cierre
+  `D-039b`):** `SimpleRAGAdapter` tenia `judge_max_tokens = 200` hardcodeado.
+  Quedaba enmascarado bajo `thinking=adaptive` (por la elevacion a `16000` de
+  `SPEC-103` FR-006) pero truncaba el 100% de las llamadas JSON en espanol
+  (`~210-218` tok Claude) con `LLM_THINKING_JUDGE=off`. Reparado en commit
+  `9388c30` elevando el default a `600` y exponiendo `adapter.judge_max_tokens`
+  en YAML/Config (`docs/YAML_CONFIG_REFERENCE.md`). El piloto `E4.2` post-fix
+  (`N=1`, `$0.460`) verifico en API real `70/70` llamadas de `sonnet-5-5` con
+  `thinking={"type": "between_tools"}` y `max_tokens=600` con `0` cortes
+  `presupuesto` (cerrando `D-039b`), y confirmo que apagar thinking no recorta
+  costo (`258` out/call, `$0.282` juez vs `$0.264` en `Ref`).
 
 ### 4.5 Rechazos `filtro_salida` en `fast_gate_v1` DSPy (`E6.1`)
 
@@ -281,15 +285,13 @@ nuevas con modelos Anthropic:
   normalizarse evaluando los candidatos finales bajo el mismo juez de
   referencia (`sonnet-5-5`).
 - **Estado de brazos en `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` (programa
-  principal cerrado):**
-  1. **Unico fleco tecnico opcional — piloto `E4.2` post-fix (`~$0.40`, `N=1`):**
-     verificacion empirica en API real de `between_tools` con
-     `judge_max_tokens=600` (cierra `D-039b`, sin impacto en decisiones de
-     produccion).
+  100% cerrado):**
+  1. **Verificacion `E4.2` post-fix completada (`N=1`, `$0.460`):** `D-039b`
+     cerrada empiricamente en API real (`0` cortes `presupuesto`, `70/70` juez).
   2. **Cerrados por gate / descartados:** `E5.2` GEPA `N=3` (`~$16.50-$19.50`,
      cerrado NO-GO por piloto `baseline_only`), `E3b` (`xhigh`, descartado tras
      `E3a`) y `E6.2`/`E6.3` (`~$9.90-$10.80`, resueltos por arquitectura
      `rule_derived`).
-  3. **Siguiente paso de ingenieria:** capitalizar esta evidencia (`108`
-     corridas + `2` auditorias, `$25.61 USD`) implementando
+  3. **Siguiente paso de ingenieria:** capitalizar esta evidencia (`109`
+     corridas + `2` auditorias, `$26.07 USD`) implementando
      `specs/SPEC-120-costo-real-por-resolucion.md`.
