@@ -34,6 +34,7 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 | D-037 | Tamano por encima de las guias de estilo, sin defecto funcional: `shared/llm/call.py::call_with_infra_retry` (~75 lineas) y `_handle_rate_limit` (~57), `tests/test_rate_limit_wait.py` (1292 lineas), `dspy_gepa_poc/reflexio_declarativa.py` (977) y `gepa_standalone/universal_optimizer.py` (803). Extraer del punto de llamada exige Opus y la regresion de SPEC-105 | SPEC-115 cierre (R3 de la revision integral, R7 y C12 del plan) | Abierta |
 | D-038 | La salida 75 de los runners bajo Git Bash y winpty (SPEC-115 FR-010) no tiene test: la cubren los tests de runners con python simulado en Linux, y la verificacion de la fase 6 corrio en Linux | SPEC-115 cierre (fase 6 del plan) | Abierta. Verificar en el equipo Windows con una corrida corta de un runner |
 | D-039 | Observaciones preventivas del fix RAG `judge_max_tokens` (E4.2, 2026-12-02): (a) los topes fijos `SimpleRAGAdapter.task_max_tokens=400` y `SimpleSQLAdapter.task_max_tokens=200` no presentan cortes en los datasets actuales (`rag_qa.csv`, `text_to_sql.csv`), pero quedan expuestos si se corren datasets de respuestas largas o queries multi-CTE con `thinking=off` (donde SPEC-103 FR-006 no eleva a `16000`); (b) la verificacion empirica en API real de `claude-sonnet-5-5` con `LLM_THINKING_JUDGE=off` (`between_tools`) y `judge_max_tokens=600` queda opcional si se re-corre el brazo `E4.2` | Fix RAG `judge_max_tokens` / E4.2 (`docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`) | **Abierta solo por (a) (baja / preventiva).** **(b) cerrada 2026-12-03:** piloto `E4.2` post-fix (`N=1`, run `99d3bd28`, `$0.4600`) verificado en API real con `thinking_param={"type": "between_tools"}` y `max_tokens=600` (`70/70` llamadas del juez con `0` cortes `presupuesto`, `0` fallas, `4/4` val y `2/2` test evaluados) |
+| D-040 | El 429 de Gemini informa la espera en el cuerpo (`RetryInfo.retryDelay`) y no en un header; LiteLLM 1.108.5 no lo interpreta, asi que SPEC-115 usa el backoff sin header y puede esperar de mas o de menos. Leerlo exigiria interpretar el cuerpo del error en el punto de llamada | SPEC-125 (Contexto, 2026-12-04) | Abierta. Excluida de SPEC-125; revisar si los 429 de Gemini cortan corridas |
 
 ## Deuda resuelta
 
@@ -66,6 +67,75 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 ---
 
 ## Log de fases
+
+### 2026-12-04 (cont.) — SPEC-125 iteracion 2: revision por ejes (draft)
+
+- Revision externa de la iteracion 1 por ejes (arquitectura, encapsulamiento,
+  agnosticismo, simplicidad, contradicciones, redundancias). Hallazgos verificados contra
+  el codigo y las specs; se incorporan todos:
+  - Criticos: FR-011 y un escenario reintroducian el "score 0.0" de SPEC-103 FR-009, que
+    SPEC-104 reemplazo (ahora remite a la taxonomia de SPEC-104: `filtro_salida` NE,
+    `presupuesto` atribuido); effort por defecto contradecia `thinking=off` (en Gemini
+    2.5 ambos van al mismo `thinkingBudget`); `normalize_model` resuelve snapshots de
+    Anthropic sin prefijo, que `provider_of` da como `openai` (ahora funcion del
+    registro).
+  - Brechas de alcance: `shared/display/formatting.py` (importa el privado
+    `_is_anthropic`), `get_dspy_lm`, `validate` (Azure) y `check_deployments.py`
+    (excepcion declarada en SC-007); contratos de libreria, fallback a `JSONAdapter` y
+    payloads de error de Gemini; precios en `DEFAULT_PRICING` (SSOT por D-009), no en
+    `docs/ANALISIS_UTILIDADES.md`; docs de N seeds y metadata; `SimpleRAGAdapter._complete`.
+  - Spec desacoplada del plan (sin referencias a decisiones ni fases); el plan ya no
+    repite valores; la fase de comparabilidad se fusiono con el refactor.
+- Cambio de diseno (decision del usuario, 2026-12-04): Gemini se define por generacion
+  (2.5 y 3+) con una tabla de excepciones, no por modelo. El pensamiento se envia como
+  `thinkingConfig` directo con `includeThoughts: false`, verificado sin red (llega
+  intacto con `drop_params` en True y False). Se cierra el NEEDS CLARIFICATION de la
+  lista de modelos: la eleccion de modelos pasa a la verificacion real (SC-003).
+- Discrepancia previa encontrada: `LLMConfig.from_env` marca el aviso de `LLM_API_BASE`
+  ignorado en todo rol `anthropic/` sin base propia, aunque el global sea de un ancla de
+  otro proveedor; contradice el Escenario 1 de SPEC-106 y no tiene test. SPEC-125 FR-009
+  la corrige para todo perfil con conexion propia (cambio de conducta fuera de FR-002).
+
+```
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-104 (cabecera y tabla de tratamiento), SPEC-105 FR-001, SPEC-106 FR-003 y Escenario 1, SPEC-111 FR-002 a FR-005, docs/ANALISIS_UTILIDADES.md (precios), shared/display/formatting.py, shared/llm/config.py, shared/llm/dspy_lm.py, tests/test_shared_analysis.py, LiteLLM 1.108.5 (prueba sin red de thinkingConfig)
+- Incluye/Excluye verificado: incluye spec iter 2, plan revisado, registro e historial; excluye codigo y edicion de SPEC-103/106/111 (Cierre)
+- Validaciones aplicadas: cada hallazgo contrastado con el archivo y linea citados; FR-002 vs FR-009/FR-013 reconciliados explicitamente; sin emoticones
+- SSOT afectado: specs/SPEC-125-proveedor-gemini.md, specs/SPECS_REGISTRY.md, docs/plans/PLAN_SPEC-125_proveedor_gemini.md, historial/sdd.md
+- Derivados a revisar: docs de la fase 5 y enmiendas de la fase 7
+- Deuda arrastrada: D-040 abierta; posible deuda nueva por mapeos de error de LiteLLM con Gemini (se decide en la fase 1)
+- Riesgos/reservas: reglas y excepciones de Gemini pendientes de confirmar contra la documentacion de Google (fase 1)
+```
+
+### 2026-12-04 — SPEC-125 draft y plan (perfiles de proveedor y Gemini)
+
+- Nueva `SPEC-125-proveedor-gemini` (draft, iter 1). Dos partes: (P1) refactor de lo
+  especifico de Anthropic en `shared/` a perfiles de proveedor
+  (`shared/llm/providers/`), sin cambio de conducta; (P2) `gemini/` (AI Studio) en los
+  tres roles y ambos subproyectos. Vertex excluido.
+- Decision del usuario (2026-12-04): perfiles en modulo propio (opcion B) y no dentro de
+  `config.py`. Las enmiendas a SPEC-103 FR-002/FR-011, SPEC-106 FR-003 y SPEC-111
+  FR-002 a FR-005 se declaran en la cabecera y se aplican al Cierre, cuando la conducta
+  exista (mismo criterio que SPEC-111). SPEC-103, SPEC-106 y SPEC-111 siguen `active`.
+- Verificado leyendo LiteLLM 1.108.5 instalado: `reasoning_effort` -> `thinkingBudget`
+  (2.x, constantes sobreescribibles) o `thinkingLevel` (3+); `includeThoughts` por global
+  `gemini_include_thoughts_default=True`; `disable`/`none` en 3+ no apagan;
+  `finish_reason` de Gemini mapeados a `length`/`content_filter`; tokens de pensamiento
+  sumados a `completion_tokens`; `retryDelay` del 429 no interpretado (D-040).
+- Numero: SPEC-125 (siguiente multiplo de 5 libre).
+- Abierto: `[NEEDS CLARIFICATION]` de la lista de modelos de la matriz y cuales se
+  verifican con API real (fase 1 del plan).
+
+```
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-103 (completa), SPEC-106 FR-003, SPEC-111 FR-005, specs/SPECS_REGISTRY.md, docs/SDD_PROTOCOLO.md (plantilla), docs/ARCHITECTURE.md (desacople), docs/plans/PLAN_SPEC-111 (formato), shared/llm/config.py, roi_calculator.py, seed_protocol.py, seed_triage.py, rate_limit.py, usage.py, LiteLLM 1.108.5 (transformacion Gemini, mapa de finish_reason)
+- Incluye/Excluye verificado: incluye spec, plan, registro, indice y D-040; excluye codigo y la edicion de SPEC-103/106/111 (Cierre)
+- Validaciones aplicadas: hechos de LiteLLM leidos del codigo instalado, no de memoria; sin emoticones
+- SSOT afectado: specs/SPEC-125-proveedor-gemini.md, specs/SPECS_REGISTRY.md, docs/plans/PLAN_SPEC-125_proveedor_gemini.md, 00-INDEX.md, historial/sdd.md
+- Derivados a revisar: docs de la fase 6 y enmiendas de la fase 8
+- Deuda arrastrada: D-040 abierta
+- Riesgos/reservas: matriz de modelos propuesta, pendiente de verificacion (fase 1)
+```
 
 ### 2026-12-03 — Cierre completo del programa experimental Anthropic (`E5.1`, `E4.4` + calibracion cruzada, `E6.1`, piloto `E5.2`, `E5.3` y piloto `E4.2` post-fix / cierre `D-039b`)
 

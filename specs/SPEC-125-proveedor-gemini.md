@@ -1,0 +1,350 @@
+# SPEC-125-proveedor-gemini — Gemini como proveedor verificado sobre perfiles de proveedor
+
+Estado: draft
+Iteracion: 2 (rev. 2026-12-04: revision por ejes; reglas por generacion y `thinkingConfig` directo)
+Depende de: [[SPEC-103-proveedor-anthropic]] (matriz de soporte y parametros efectivos), [[SPEC-104-fallas-tecnicas-justas]] (taxonomia de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico y contratos de libreria), [[SPEC-106-roles-intercambiables]] (conexion por rol)
+Enmienda (al Cierre, cuando la conducta exista): [[SPEC-103-proveedor-anthropic]] FR-002 y FR-011 (FR-014 de esta spec), [[SPEC-106-roles-intercambiables]] FR-003 (FR-015), [[SPEC-111-parametros-efectivos-registrados]] FR-002 a FR-005 (FR-016)
+Relacionada con: [[SPEC-115-limite-de-tasa-proveedor]], [[SPEC-120-costo-real-por-resolucion]], [[SPEC-100-veredicto-senal-ruido]], docs/ARCHITECTURE.md, docs/LLM_CONFIG.md
+Plan de implementacion: docs/plans/PLAN_SPEC-125_proveedor_gemini.md
+
+## User Story (prioridad)
+
+Como persona que experimenta con DSPy y GEPA, quiero declarar un modelo Gemini
+como estudiante, profesor o juez en cualquiera de los dos subproyectos solo
+cambiando el `.env`, y combinarlo con roles de otros proveedores, para comparar
+su rendimiento real contra los modelos actuales sin tocar codigo ni recibir
+errores de la API. Para que el proximo proveedor no repita el trabajo, lo que hoy
+es especifico de cada proveedor en `shared/` pasa a vivir en un perfil de
+proveedor intercambiable.
+Prioridad: P1 (FR-001, FR-002: refactor sin cambio de conducta) y P2 (resto).
+
+## Contexto (estado al 2026-12-04, LiteLLM 1.108.5)
+
+Logica por proveedor fuera de un perfil, en `shared/`:
+
+- `shared/llm/config.py`: `_is_anthropic`, `ANTHROPIC_FAMILIES`,
+  `resolve_anthropic_family` y ramas en `_check_params`, `_warn_once`,
+  `apply_constraints`, `effective_params` (lee `output_config` y `thinking` del
+  pedido), `from_env` (no herencia de `LLM_API_BASE`), `get_dspy_lm`
+  (`max_completion_tokens` en reasoning models OpenAI/Azure), `validate`
+  (`api_base` obligatorio solo en `azure`) y `_PROVIDER_DEFAULT_HOSTS` (host solo
+  para `openai` y `anthropic`).
+- `shared/display/formatting.py::format_abort_error` importa el privado
+  `_is_anthropic` y `resolve_anthropic_family` para sugerir bajar el effort.
+- `shared/analysis/roi_calculator.py`: `_PROVIDER_PREFIXES` fijo;
+  `normalize_model` resuelve snapshots de Anthropic tambien sin prefijo
+  (`claude-haiku-5-5-20260101`), aunque `provider_of` los da como `openai`.
+- `shared/utils/seed_protocol.py` y `seed_triage.py` comparan effort/thinking solo
+  de roles `anthropic` y sus mensajes dicen "Claude".
+- `shared/utils/check_deployments.py` compara contra `azure`: es una herramienta
+  solo de Azure por diseno (SPEC-106 FR-008; excepcion de SPEC-105 FR-001).
+- `provider_of` ya devuelve `gemini` para `gemini/<id>` y SPEC-106 ya admite
+  proveedores distintos por rol.
+- Discrepancia previa: `from_env` marca el aviso de `LLM_API_BASE` ignorado en todo
+  rol `anthropic/` sin base propia, aunque el global pertenezca a un ancla de otro
+  proveedor. Eso contradice el Escenario 1 de SPEC-106 ("sin aviso") y ningun test
+  lo cubre. Se corrige en FR-009.
+
+Comportamiento de LiteLLM 1.108.5 con `gemini/` (Google AI Studio), verificado
+sin red sobre el cuerpo HTTP interceptado:
+
+- `thinkingConfig` pasado como parametro de la llamada llega intacto a
+  `generationConfig.thinkingConfig`, con `drop_params` en `True` o en `False`:
+  `{"thinkingBudget": 4096, "includeThoughts": false}` en 2.5,
+  `{"thinkingLevel": "medium", "includeThoughts": false}` en 3 o posterior,
+  `{"thinkingBudget": 0, "includeThoughts": false}`. No pasa por la deteccion de
+  generacion de LiteLLM ni por globales de la libreria.
+- Las alternativas se descartan: `reasoning_effort` usa presupuestos de LiteLLM
+  sobreescribibles por entorno, en 3 o posterior traduce `disable`/`none` a
+  `minimal`/`low` sin apagar, y pide resumenes de pensamiento por el global
+  `litellm.gemini_include_thoughts_default = True`; `thinking={"type": "enabled"}`
+  no fija `thinkingLevel` en 3 o posterior.
+- `temperature` se envia tal cual; en 3 o posterior LiteLLM la marca como
+  deprecada y recomienda `1.0`. `max_tokens` se envia como `max_output_tokens`.
+- `finish_reason`: `MAX_TOKENS` -> `length`; `SAFETY`, `RECITATION`,
+  `PROHIBITED_CONTENT`, `BLOCKLIST`, `SPII`, `LANGUAGE` y `OTHER` ->
+  `content_filter`; `STOP` -> `stop`.
+- Uso: `thoughtsTokenCount` se suma a `completion_tokens` cuando el conteo de
+  candidatos no lo incluye.
+- 429: la espera viene en el cuerpo (`RetryInfo.retryDelay`), no en un header, y
+  LiteLLM no la interpreta (D-040).
+- Reportado por la revision, a confirmar con payloads: un 200 bloqueado con
+  `promptFeedback.blockReason` y sin `usageMetadata` sale como error 500 de
+  LiteLLM (`KeyError`); un 400 de seguridad sale como `BadRequestError`; una clave
+  invalida como `AuthenticationError`; contexto excedido como
+  `ContextWindowExceededError`.
+
+## Alcance
+
+Incluye: el refactor a perfiles de proveedor, con Anthropic, Azure y OpenAI sin
+cambio de conducta; la API de Google AI Studio (`gemini/<id>`) via LiteLLM, en
+ambos subproyectos, para los roles tarea, reflexion y juez, con proveedores
+mezclados entre roles.
+
+Excluye: Vertex AI (`vertex_ai/`); SDK nativo de Google (`google-genai`); Gemini
+1.x y 2.0, Gemma, deep research, computer use, live, audio, imagen y robotica
+(quedan fuera de las reglas, FR-003); context caching, grounding, tools y
+structured outputs nativos; leer `retryDelay` del cuerpo del 429 (D-040); parchear
+el mapeo de errores de LiteLLM; configurar effort o razonamiento desde el YAML
+(misma decision que SPEC-103).
+
+## Reglas de soporte
+
+Contrato de la capacidad. El codigo lo implementa solo en el perfil Gemini
+(FR-001) y `docs/LLM_CONFIG.md` lo referencia sin copiarlo. A diferencia de
+Anthropic, Gemini se define por generacion: un modelo nuevo de una generacion
+conocida recibe sus reglas sin cambiar codigo, y la tabla de excepciones solo
+registra lo que difiere dentro de una generacion.
+
+Generacion: se lee del ID sin prefijo. `gemini-2.5-<variante>` es 2.5;
+`gemini-<N>[.<m>]-<variante>` con `N >= 3` es "3+". Todo otro ID `gemini/` queda
+fuera de las reglas.
+
+| Generacion | `temperature` | Effort aceptado | Traduccion del effort | Razonamiento si no se configura | Apagar razonamiento |
+|---|---|---|---|---|---|
+| 2.5 | se envia | low, medium, high | `thinkingBudget`: low 1024, medium 4096, high 8192 | activo, se envia `medium` | no permitido |
+| 3+ | no se envia | low, medium, high | `thinkingLevel` con el mismo nombre | activo, se envia `medium` | no permitido |
+
+Excepciones:
+
+| Modelo | Difiere en | Valor | Verificacion |
+|---|---|---|---|
+| `gemini-2.5-flash` | apagar razonamiento | `thinkingBudget: 0` | pendiente |
+| `gemini-2.5-flash-lite` | razonamiento si no se configura; apagar | apagado, no se envia nada; apagar es no-op | pendiente |
+| (Pro de 3+ que no acepten `medium`) | effort aceptado | a registrar si la documentacion de Google lo confirma | pendiente |
+
+Notas:
+
+- El repo siempre envia el nivel o el presupuesto: nunca deja al modelo en el modo
+  dinamico de Google (`thinkingBudget: -1` o sin `thinkingConfig`), para que el
+  experimento no dependa del default del proveedor.
+- "no-op" = `LLM_THINKING_<ROL>=off` es valido y no envia nada.
+- Los valores de las reglas se verifican contra la documentacion de Google y sin
+  red antes de implementar el perfil; con API real solo los modelos que se usen
+  en las corridas de SC-003.
+
+## Requisitos funcionales
+
+Refactor (P1):
+
+- FR-001 Perfil de proveedor. Lo que depende del proveedor MUST resolverse en un
+  perfil registrado en `shared/llm/providers/`, elegido por `provider_of(model)`,
+  que pasa a vivir ahi (reexportado desde `shared/llm/config.py`). El perfil MUST
+  resolver, sin exponer su tabla interna: si el rol hereda la conexion global y
+  si se envia `api_version`; si `api_base` es obligatorio; host por defecto;
+  validacion de effort y thinking; armado de los parametros restringidos y de los
+  parametros efectivos en un solo paso; avisos de arranque; el nombre del
+  parametro de tope de tokens en el LM de DSPy; si el modelo acepta effort; y si
+  el proveedor registra effort/thinking para la comparabilidad. La normalizacion
+  de IDs para precios MUST ser una funcion del registro que tambien resuelve IDs
+  sin prefijo que un perfil reconozca (snapshots de Anthropic). `azure` y
+  `openai` MUST tener perfiles propios. Fuera de `shared/llm/providers/`, ningun
+  modulo de `shared/` MUST comparar contra un nombre de proveedor ni leer claves
+  del pedido propias de un proveedor (`output_config`, `thinking`,
+  `thinkingConfig`), con una excepcion declarada:
+  `shared/utils/check_deployments.py` (solo Azure). Los nombres de paquetes Python
+  (`openai`, `litellm`) en `shared/llm/failures.py` no son proveedores.
+- FR-002 Sin regresion. Tras el refactor, los parametros enviados, los avisos, los
+  errores de validacion, `effective_params()`, `describe()`, los costos, las
+  claves de comparabilidad y los mensajes de `azure/`, `openai/`, sin prefijo y
+  `anthropic/` MUST ser identicos a los de antes. Solo dos cambios de conducta
+  posteriores al refactor quedan fuera de esta regla: el aviso de FR-009 y los
+  mensajes de FR-013.
+
+Gemini (P2):
+
+- FR-003 El sistema MUST aceptar `gemini/<id>` en cualquier `LLM_MODEL_<ROL>`, en
+  todos los caminos de llamada (incluido el juez RAG, `SimpleRAGAdapter._complete`)
+  y MUST aplicar las reglas de su generacion y sus excepciones. Un ID fuera de las
+  reglas MUST enviarse sin restricciones y sin `thinkingConfig`, con un aviso al
+  arrancar que lo nombre. Un alias movil (`*-latest`) MUST quedar fuera de las
+  reglas y su aviso MUST decir que no es reproducible.
+- FR-004 `temperature` MUST omitirse (quitando la clave) en la generacion 3+,
+  venga de donde venga, igual que SPEC-103 FR-003.
+- FR-005 Effort por rol con `LLM_EFFORT_<ROL>` (valores y parseo de SPEC-103
+  FR-008). MUST enviarse la traduccion de las reglas. Sin configurar, y con
+  `LLM_THINKING_<ROL>` distinto de `off`, MUST enviarse `medium` a los modelos con
+  razonamiento activo por defecto, y nada a los que lo tienen apagado. Un valor
+  no aceptado (`xhigh`, `max`, o el que una excepcion excluya) MUST producir un
+  error de configuracion al validar que liste los aceptados.
+- FR-006 Razonamiento por rol con `LLM_THINKING_<ROL>` (`default` | `off`). Con
+  `off`, MUST enviarse el mecanismo de apagado (nada en no-op) o fallar al validar
+  si el modelo no lo permite; no se envia effort, y un `LLM_EFFORT_<ROL>`
+  configurado MUST producir un error de configuracion.
+- FR-007 El nivel o presupuesto MUST enviarse como `thinkingConfig` de la llamada,
+  con `includeThoughts: false`, y solo cuando haya algo que enviar. MUST NOT
+  usarse `reasoning_effort` ni `thinking`, ni fijarse globales de LiteLLM. Un
+  resumen de pensamiento MUST NOT llegar como texto de la respuesta.
+- FR-008 Con razonamiento activo (por defecto, o por un effort configurado en un
+  modelo apagado por defecto), `max_tokens` MUST elevarse a un minimo de 16000,
+  porque en Gemini el limite de salida incluye el pensamiento.
+- FR-009 Conexion. Para `gemini/`, `validate()` MUST NOT exigir `LLM_API_BASE` ni
+  `LLM_API_VERSION`, `api_version` MUST NOT enviarse, el `LLM_API_BASE` global MUST
+  NOT heredarse y un `LLM_API_BASE_<ROL>` explicito MUST enviarse. La credencial
+  sigue SPEC-106 FR-003. El host por defecto MUST ser
+  `generativelanguage.googleapis.com`. El aviso de `LLM_API_BASE` global no
+  heredado MUST emitirse solo si el rol es del mismo proveedor que el ancla (el
+  global era para el); con un ancla de otro proveedor MUST NOT emitirse. Esta regla
+  rige para todo perfil que no hereda la conexion global (hoy `anthropic` y
+  `gemini`) y corrige la discrepancia del Contexto.
+- FR-010 Fallas y uso. Las respuestas y errores de Gemini MUST clasificarse con la
+  taxonomia y el tratamiento por rol de SPEC-104, sin logica nueva en el punto de
+  llamada. Los payloads de Gemini (corte por tokens, bloqueo por seguridad con y
+  sin `usageMetadata`, 400 de seguridad, clave invalida, contexto excedido, 429,
+  5xx) MUST quedar fijados por test con su clase resultante. Una clase que no
+  coincida con la causa real por un mapeo de LiteLLM MUST registrarse como deuda,
+  como D-023. Un 429 MUST seguir el camino sin header de SPEC-115. Los tokens de
+  pensamiento MUST contarse como salida, sin doble conteo.
+- FR-011 Contratos de libreria. Toda superficie publica de LiteLLM que se empiece
+  a usar (el pase de `thinkingConfig`; las consultas de capacidad del engine de
+  DSPy con proveedor `gemini`) MUST entrar al inventario de contratos de
+  `tests/test_lib_contracts.py` con su mutacion. El camino de DSPy con
+  `response_format` (reintento de `ChatAdapter` a `JSONAdapter`) MUST armar un
+  pedido valido para Gemini.
+- FR-012 Costo y registro. Todo modelo Gemini usado en una corrida registrada MUST
+  tener precio en `DEFAULT_PRICING`, tomado de la pagina oficial de Google (tarifa
+  estandar, sin cache ni batch), con fuente, fecha y tramo de largo de prompt en
+  los comentarios junto al dict (SSOT de precios, D-009). `run.json` MUST
+  registrar por rol `provider=gemini`, el effort enviado, `thinking` = `adaptive`
+  con razonamiento activo u `off` sin el, y `thinking_param` = el `thinkingConfig`
+  enviado o None.
+- FR-013 Comparabilidad. La comparabilidad y el objetivo del triaje por
+  effort/thinking (SPEC-111) MUST aplicar a todo rol cuyo proveedor los registra
+  (hoy `anthropic` y `gemini`), y sus mensajes MUST NOT nombrar a un proveedor
+  ("Claude").
+
+Enmiendas (al Cierre):
+
+- FR-014 SPEC-103 MUST enmendarse: FR-002 resuelve las restricciones en el perfil
+  del proveedor y nombra `SimpleRAGAdapter._complete`; FR-011 normaliza IDs con la
+  funcion del registro (cualquier prefijo registrado).
+- FR-015 SPEC-106 FR-003 MUST enmendarse: lista `gemini` entre los proveedores
+  distintos y fija la regla de no herencia y del aviso de FR-009 para todo perfil
+  que no hereda la conexion global.
+- FR-016 SPEC-111 FR-002 a FR-005 MUST enmendarse segun FR-013 (en lugar de
+  `anthropic/`, los roles cuyo proveedor registra effort/thinking; FR-005 nombra
+  el perfil en lugar de `resolve_anthropic_family`).
+- FR-017 Docs: `docs/LLM_CONFIG.md` (formato, variables, conexion, exclusion de
+  Vertex, enlace a las reglas sin copiarlas), `docs/ARCHITECTURE.md` (patron de
+  perfil de proveedor), `docs/PROTOCOLO_N_SEEDS.md` y
+  `docs/METADATA_REPRODUCIBILIDAD.md` (comparabilidad y campos por proveedor)
+  MUST actualizarse.
+
+## Decisiones
+
+- Solo AI Studio: autentica con API key, no agrega dependencias y basta para
+  comparar modelos. Vertex queda fuera como Bedrock en SPEC-103.
+- Se reusan `LLM_EFFORT_<ROL>` y `LLM_THINKING_<ROL>`: comparar modelos sigue
+  siendo cambiar el `.env`, y SPEC-111 compara los mismos nombres.
+- Reglas por generacion y no por modelo: Gemini cambia de comportamiento por
+  generacion (como los reasoning models de OpenAI, que el repo ya trata por
+  patron); una tabla por modelo obligaria a tocar codigo por cada lanzamiento.
+- `thinkingConfig` directo: el repo fija el pedido exacto (presupuestos, niveles,
+  sin resumenes) sin depender de defaults ni de la deteccion de generacion de la
+  libreria (`docs/ARCHITECTURE.md`); es el analogo de `output_config` en
+  Anthropic.
+- En 3+ `temperature` se omite (default `1.0` del proveedor): mismo tratamiento
+  que Anthropic "no se envia", sin usar un parametro deprecado.
+- `thinking` registra solo `adaptive`/`off`: la comparabilidad de SPEC-111 compara
+  dentro del mismo modelo, y el detalle exacto queda en `thinking_param`.
+- Perfiles en modulo propio y no en `config.py` (decision del usuario,
+  2026-12-04): agregar un proveedor no agrega ramas al codigo comun.
+
+## Criterios de exito (medibles, agnosticos a tecnologia)
+
+- SC-001 Para cada generacion, cada excepcion y cada combinacion valida de effort
+  y razonamiento, el cuerpo HTTP interceptado (sin llamar a la API) de todos los
+  caminos de llamada coincide con las reglas y no contiene parametros que el
+  modelo rechace.
+- SC-002 El 100% de las combinaciones invalidas falla al validar, antes de la
+  primera llamada, nombrando modelo y parametro.
+- SC-003 El caso Email Urgency corre de punta a punta con API real en ambos
+  subproyectos con al menos un modelo por generacion como estudiante y profesor,
+  mas una corrida mixta (Gemini estudiante, otro proveedor profesor), con 0
+  errores 4xx. Gasto total MUST NOT superar USD 5, estimado antes de lanzar.
+- SC-004 En esas corridas, menos del 1% de las predicciones terminan sin texto o
+  cortadas, y todas aparecen en el log con su clase y causa.
+- SC-005 El costo de cada corrida de SC-003 sale del uso medido y de la tabla de
+  precios, sin aviso de modelo sin precio.
+- SC-006 Las suites vigentes de Anthropic, Azure y OpenAI (incluidas las de cuerpo
+  HTTP y precios) pasan tras el refactor, antes de FR-009 y FR-013, sin cambiar
+  aserciones; solo MAY cambiar la ruta de importacion de un simbolo movido.
+- SC-007 Un test verifica FR-001 sobre `shared/`: ninguna comparacion contra
+  nombres de proveedor ni lectura de claves de pedido por proveedor fuera de
+  `shared/llm/providers/`, salvo `shared/utils/check_deployments.py`.
+
+## Escenarios (Given/When/Then)
+
+- Given `LLM_MODEL_TASK=gemini/gemini-3.5-flash` y `models.temperature: 0.1`, When
+  se construyen los parametros, Then no se envia `temperature`, se envia
+  `thinkingConfig={"thinkingLevel": "medium", "includeThoughts": false}`,
+  `max_tokens` es al menos 16000 y `describe()` informa lo omitido y lo elevado.
+- Given `LLM_MODEL_TASK=gemini/gemini-2.5-flash` y `LLM_THINKING_TASK=off` sin
+  `LLM_EFFORT_TASK`, When se construyen los parametros, Then se envia
+  `thinkingConfig={"thinkingBudget": 0, "includeThoughts": false}`, se envia
+  `temperature`, no se eleva `max_tokens` y el effort registrado es None.
+- Given `LLM_MODEL_TASK=gemini/gemini-2.5-flash-lite` y `LLM_EFFORT_TASK=low`, When
+  se construyen los parametros, Then se envia `thinkingBudget: 1024`, `max_tokens`
+  se eleva y `run.json` registra `thinking=adaptive`.
+- Given `LLM_MODEL_TASK=gemini/gemini-2.5-pro` y `LLM_THINKING_TASK=off`, When
+  arranca la corrida, Then la validacion falla indicando que el modelo no permite
+  apagar el razonamiento.
+- Given `LLM_MODEL_REFLECTION=gemini/gemini-3.1-pro-preview` y
+  `LLM_EFFORT_REFLECTION=max`, When arranca la corrida, Then la validacion falla
+  listando los valores aceptados.
+- Given `LLM_MODEL_TASK=gemini/gemini-flash-latest`, When arranca la corrida, Then
+  se avisa que el ID esta fuera de las reglas y no es reproducible, y no se envia
+  `thinkingConfig`.
+- Given `LLM_MODEL_TASK=azure/gpt-4.1-mini` con `LLM_API_BASE` global y
+  `LLM_MODEL_REFLECTION=gemini/gemini-2.5-flash` con `LLM_API_KEY_REFLECTION`,
+  When arranca, Then el profesor no envia `api_base` ni `api_version` y no hay
+  aviso de `LLM_API_BASE` ignorado (igual con `anthropic/` como profesor).
+- Given `LLM_MODEL_TASK=gemini/gemini-2.5-flash` con `LLM_API_BASE` global y sin
+  `LLM_API_BASE_TASK`, When arranca, Then no se envia `api_base` y hay un aviso
+  que nombra el rol.
+- Given el modelo de tarea Gemini bloquea un caso por seguridad, When se evalua,
+  Then el caso queda NE con clase `filtro_salida` y su causa en el log, y la
+  corrida sigue (SPEC-104).
+- Given un `.env` existente con modelos Azure y Anthropic, When se corre tras el
+  refactor, Then los parametros enviados son identicos a los de antes.
+
+## Riesgos
+
+- Los modelos `preview` cambian o se retiran con poco aviso; una generacion nueva
+  (por ejemplo una 4 con otro mecanismo) puede no seguir las reglas de 3+: lo
+  detecta SC-001 al agregar su caso, y se registra como excepcion o generacion.
+- Si LiteLLM deja de pasar `thinkingConfig` intacto, el pedido cambia en
+  silencio: lo detectan SC-001 y el contrato de FR-011.
+- La temperatura fija de 3+ hace mas ruidosas las comparaciones: medir con N
+  seeds (`docs/PROTOCOLO_N_SEEDS.md`).
+- Sin `retryDelay`, el backoff puede esperar mas o menos de lo que pide Google
+  (D-040).
+
+## Coverage mapping (requisito -> derivado)
+
+| Requisito | Derivado (codigo/test/config) |
+|---|---|
+| FR-001 | `shared/llm/providers/`, `shared/llm/config.py`, `shared/display/formatting.py`, `shared/analysis/roi_calculator.py`, `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py` (pendiente) |
+| FR-002 | suites vigentes, ver SC-006 (pendiente) |
+| FR-003 | perfil Gemini; `tests/test_gemini_rules.py` (pendiente) |
+| FR-004 | idem FR-003 (pendiente) |
+| FR-005 | idem FR-003 (pendiente) |
+| FR-006 | idem FR-003 (pendiente) |
+| FR-007 | perfil Gemini; `tests/test_litellm_regression.py` (pendiente) |
+| FR-008 | idem FR-003 (pendiente) |
+| FR-009 | perfiles con conexion propia, `LLMConfig.from_env`/`validate`; `tests/test_role_connection.py` (pendiente) |
+| FR-010 | `tests/litellm_failure_payloads.py`, `tests/test_litellm_failure_mapping.py`, `tests/test_rate_limit_wait.py`, `tests/test_shared_usage.py`; deuda en `historial/sdd.md` si aplica (pendiente) |
+| FR-011 | `tests/test_lib_contracts.py`, `tests/test_dspy_engine.py` (pendiente) |
+| FR-012 | `shared/analysis/roi_calculator.py` (`DEFAULT_PRICING`); `tests/test_describe_effective.py` (pendiente) |
+| FR-013 | `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py`; `tests/test_seed_protocol.py`, `tests/test_seed_triage.py` (pendiente) |
+| FR-014 | `specs/SPEC-103-proveedor-anthropic.md` (pendiente, Cierre) |
+| FR-015 | `specs/SPEC-106-roles-intercambiables.md` (pendiente, Cierre) |
+| FR-016 | `specs/SPEC-111-parametros-efectivos-registrados.md` (pendiente, Cierre) |
+| FR-017 | `docs/LLM_CONFIG.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/METADATA_REPRODUCIBILIDAD.md` (pendiente) |
+| SC-001 | `tests/test_gemini_rules.py`, `tests/test_litellm_regression.py` (pendiente) |
+| SC-002 | `tests/test_gemini_rules.py` (pendiente) |
+| SC-003 | corridas con API real registradas en `historial/sdd.md` (pendiente) |
+| SC-004 | logs de las corridas de SC-003 (pendiente) |
+| SC-005 | `run.json` de las corridas de SC-003 (pendiente) |
+| SC-006 | suites vigentes (pendiente) |
+| SC-007 | `tests/test_provider_profiles.py` (pendiente) |
