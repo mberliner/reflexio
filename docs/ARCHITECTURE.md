@@ -31,6 +31,17 @@ y convenciones ver `docs/CONTRIBUTING.md`.
 - **LLM unificado**: `shared/llm/` via LiteLLM. Configuracion en el `.env` de
   cada subproyecto. Variables: `LLM_API_KEY`, `LLM_MODEL_TASK`,
   `LLM_MODEL_REFLECTION`. Ver `docs/LLM_CONFIG.md`.
+- **Perfil de proveedor**: `shared/llm/providers/` (SPEC-125 FR-001). Toda regla
+  que depende del proveedor (restricciones de parametros, effort/thinking,
+  conexion, avisos, capacidades) vive en la subclase de `ProviderProfile` de ese
+  proveedor (`default`, `anthropic`, `gemini`); el resto de `shared/` pregunta al
+  perfil (`profile_for(model)`) y MUST NOT comparar contra el nombre de un
+  proveedor (`tests/test_provider_profiles.py`). Operaciones: `validate_params`,
+  `constrain`, `request_params`, `is_reasoning`, `accepts_effort`,
+  `startup_warnings`, `missing_api_base_message`, `dspy_max_tokens_param`,
+  `normalize_id`, `engine_capabilities`; datos: `default_host`,
+  `requires_api_base`, `own_endpoint`, `tracks_reasoning`. Proveedor nuevo = perfil
+  nuevo registrado en `shared/llm/providers/__init__.py`.
 - **Validacion temprana**: `BaseConfigValidator` y `CSVValidator`
   (`shared/validation/`) validan configs YAML y datasets CSV antes de ejecutar.
   Fallos antes de gastar tokens.

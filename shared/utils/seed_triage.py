@@ -68,7 +68,8 @@ class Diagnosis:
     reasons: list[str] = field(default_factory=list)
     blockers: list[str] = field(default_factory=list)  # impiden correr (dataset)
     warnings: list[str] = field(default_factory=list)  # gold, etc. (no bloquean)
-    # rol anthropic/ -> (effort, thinking) objetivo; None = desconocido (SPEC-111)
+    # rol con effort/thinking registrado -> (effort, thinking) objetivo; None = desconocido
+    # (SPEC-111, SPEC-125 FR-013)
     target_params: dict = field(default_factory=dict)
 
     @property
@@ -152,14 +153,14 @@ def target_models(framework: str, adapter_type: str = "") -> tuple[str, str, str
 
 @dataclass
 class ParamTarget:
-    """Par (effort, thinking) objetivo por rol anthropic/ (SPEC-111 FR-005)."""
+    """Par (effort, thinking) objetivo por rol con effort/thinking registrado (SPEC-111 FR-005)."""
 
     key: dict[str, tuple[str | None, str | None] | None]  # None = desconocido
     warnings: list[str]
 
 
 def target_params(framework: str, adapter_type: str = "") -> ParamTarget:
-    """Parametros objetivo de una corrida nueva, por rol con modelo anthropic/.
+    """Parametros objetivo de una corrida nueva, por rol cuyo proveedor registra effort/thinking.
 
     Mismos valores crudos y precedencia que ``target_models``. El juez (solo RAG)
     usa ``LLM_*_JUDGE`` si hay ``LLM_MODEL_JUDGE``; si no, hereda modelo y
@@ -319,8 +320,7 @@ def diagnose(
         warnings.append(f"{n_other_params} fila(s) previa(s) con otro effort/thinking se ignoran")
     if n_unknown:
         warnings.append(
-            f"{n_unknown} fila(s) Claude sin effort/thinking verificable "
-            "se cuentan como comparables"
+            f"{n_unknown} fila(s) sin effort/thinking verificable se cuentan como comparables"
         )
     if rob_rng > TRIAGE_VARIANCE_RANGE_PTS:
         reasons.append(
@@ -438,7 +438,7 @@ def print_legend() -> None:
     print("  x  bloqueante: impide correr (dataset ausente -> la corrida haria [SKIP])")
     print()
     print("Columna N = nro de filas previas COMPARABLES (misma terna Modelo Tarea/Profesor/Juez")
-    print("que usaria una corrida nueva y, en roles Claude, el mismo effort/thinking); las de")
+    print("que usaria una corrida nueva y, en roles con effort/thinking, el mismo); las de")
     print("otro modelo u otro effort/thinking no cuentan como referencia.")
     print()
 

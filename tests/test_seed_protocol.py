@@ -301,6 +301,58 @@ class TestMakeParamResolver:
         assert calls == []
 
 
+GM = "gemini/gemini-3.8-flash"
+
+
+class TestComparabilidadGemini:
+    """SPEC-125 FR-013: la comparabilidad por effort/thinking aplica a roles Gemini."""
+
+    def test_param_key_gemini_aporta(self):
+        rj = _rj(reflection=("medium", "adaptive"))
+        assert sp.param_key(_prow("a", prof=GM), rj) == M_KEY
+
+    def test_param_key_gemini_sin_run_json_es_desconocida(self):
+        assert sp.param_key(_prow("a", prof=GM), None) is None
+
+    def test_param_key_mixto_aporta_solo_roles_que_registran(self):
+        rj = _rj(task=("high", "adaptive"), reflection=("low", None))
+        row = _prow("a", task=GM, prof=CL)
+        assert sp.param_key(row, rj) == (("task", "high", "adaptive"), ("reflection", "low", None))
+        row = _prow("a", task=GM, prof="azure/gpt-5")
+        assert sp.param_key(row, _rj(task=("high", "adaptive"))) == (("task", "high", "adaptive"),)
+
+    def test_gemini_fuera_de_las_reglas_registra_clave_conocida_null(self):
+        rj = _rj(reflection=(None, None))
+        row = _prow("a", prof="gemini/gemini-2.0-flash")
+        assert sp.param_key(row, rj) == (("reflection", None, None),)
+
+    def test_resolvedor_lee_run_json_de_fila_gemini(self, tmp_path):
+        d = tmp_path / "runs" / "r1"
+        d.mkdir(parents=True)
+        (d / "run.json").write_text(json.dumps(_rj(reflection=("medium", "adaptive"))))
+        row = _prow("a", prof=GM, run_dir="runs/r1")
+        assert sp.make_param_resolver(tmp_path)(row) == M_KEY
+
+    def test_filtro_excluye_otro_effort_en_gemini(self):
+        before = [_prow("m1", prof=GM), _prow("h1", prof=GM), _prow("h2", prof=GM)]
+        res = _by_id({"m1": M_KEY, "h1": H_KEY, "h2": H_KEY, "n1": M_KEY})
+        pf = sp.filter_reference_by_params(before, [_prow("n1", prof=GM)], res)
+        assert [r["Run ID"] for r in pf.rows] == ["m1"]
+        assert pf.excluded == 2
+
+    def test_reporte_no_nombra_a_claude_con_roles_gemini(self, capsys):
+        before = [_prow("m1", prof=GM), _prow("u1", prof=GM)]
+        after = [*before, _prow("n1", prof=GM)]
+        keys = {"m1": M_KEY, "u1": None, "n1": M_KEY}
+        sp.report(_PInfo(), before, after, resolver=_by_id(keys))
+        out = capsys.readouterr().out
+        assert (
+            "[WARN] referencia previa: 1 fila(s) sin effort/thinking verificable "
+            "(sin run.json o anterior a SPEC-103); se conservan." in out
+        )
+        assert "Claude" not in out
+
+
 def _by_id(mapping):
     return lambda r: mapping[r["Run ID"]]
 
@@ -360,7 +412,7 @@ class TestReportParams:
             "no son comparables." in out
         )
         assert (
-            "[WARN] referencia previa: 1 fila(s) Claude sin effort/thinking verificable "
+            "[WARN] referencia previa: 1 fila(s) sin effort/thinking verificable "
             "(sin run.json o anterior a SPEC-103); se conservan." in out
         )
         assert "Referencia previa (N=2)" in out

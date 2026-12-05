@@ -100,7 +100,7 @@ proveedor de `LLM_MODEL_TASK`:
 - Un rol de otro proveedor NO hereda ninguna (ni el default de
   `LLM_API_VERSION`). Si le falta la credencial, la validacion local falla antes
   de cualquier llamada, nombrando rol, proveedor y `LLM_API_KEY_<ROL>`.
-- `azure`, `openai` y `anthropic` son proveedores distintos. Un modelo sin
+- `azure`, `openai`, `anthropic` y `gemini` son proveedores distintos. Un modelo sin
   prefijo cuenta como `openai` (convencion de LiteLLM).
 - Un `.env` sin variables por rol y con todos los roles del mismo proveedor envia
   los mismos parametros que antes (SPEC-106 FR-002).
@@ -207,6 +207,31 @@ IDs vigentes: `claude-haiku-4-5`, `claude-opus-4-5`, `claude-sonnet-4-6`,
 `claude-fable-5`, `claude-fable-5-1`, `claude-fable-5-2`. Un ID `anthropic/`
 fuera de la matriz funciona sin restricciones y emite un aviso al arrancar.
 
+### Gemini
+
+Formato `gemini/<id>` (Google AI Studio, autentica con API key). Vertex AI queda
+fuera, como Bedrock. Las reglas por generacion y por modelo (que parametros se
+envian, effort aceptado, razonamiento, excepciones) son el contrato de
+[SPEC-125](../specs/SPEC-125-proveedor-gemini.md); no se copian aca.
+
+```bash
+LLM_API_KEY=AIza...
+LLM_MODEL_TASK=gemini/gemini-3.5-flash-lite
+LLM_MODEL_REFLECTION=gemini/gemini-3.8-flash
+```
+
+Un ID fuera de las reglas (generaciones anteriores a 2.5, alias `-latest`,
+variantes `-live`, `-image`, `-tts`, `-audio`) funciona sin restricciones y sin
+`thinkingConfig`, y emite un aviso al arrancar.
+
+- `validate()` no exige `LLM_API_BASE` ni `LLM_API_VERSION`; `api_version` no se envia.
+- Un `LLM_API_BASE` global no se envia a `gemini/` ni se hereda; `LLM_API_BASE_<ROL>`
+  explicito si se envia (proxy o gateway). Misma regla que Anthropic (SPEC-125 FR-009).
+- `LLM_API_KEY` global se hereda segun el proveedor ancla; un rol Gemini en un
+  `.env` cuyo ancla es otro proveedor define `LLM_API_KEY_<ROL>`.
+- `LLM_EFFORT_<ROL>` y `LLM_THINKING_<ROL>` se reusan con el mismo significado
+  (ver la seccion siguiente); se traducen a `thinkingConfig`, no a `output_config`.
+
 #### `LLM_API_BASE` con Anthropic
 
 - `validate()` no exige `LLM_API_BASE` ni `LLM_API_VERSION`; `api_version` no se envia.
@@ -222,7 +247,7 @@ Se configuran por rol (`TASK`, `REFLECTION`, ...) en el `.env`, no en el YAML.
 
 | Variable | Valores | Default | Efecto |
 |----------|---------|---------|--------|
-| `LLM_EFFORT_<ROL>` | `low`, `medium`, `high`, `xhigh`, `max` (segun el modelo) | `medium` en modelos que aceptan effort; nada en los que no | Se envia como `output_config={"effort": ...}` |
+| `LLM_EFFORT_<ROL>` | `low`, `medium`, `high`, `xhigh`, `max` (segun el modelo) | `medium` en modelos que aceptan effort; nada en los que no | Anthropic: `output_config={"effort": ...}`; Gemini: `thinkingConfig` (SPEC-125) |
 | `LLM_THINKING_<ROL>` | `default`, `off` | `default` (no envia nada) | `off` envia el mecanismo de apagado de la matriz (nada si ya esta apagado) |
 
 - Se ignoran mayusculas y espacios; una variable vacia equivale a no configurada.
@@ -234,7 +259,7 @@ Se configuran por rol (`TASK`, `REFLECTION`, ...) en el `.env`, no en el YAML.
 - Con razonamiento activo, `max_tokens` se eleva a un minimo de 16000.
 - `describe()` y `run.json` muestran los valores efectivos enviados
   (ver `docs/METADATA_REPRODUCIBILIDAD.md`).
-- Para comparar corridas Claude con distinto effort o thinking en el protocolo de
+- Para comparar corridas Claude o Gemini con distinto effort o thinking en el protocolo de
   N seeds, ver la comparabilidad de effort y thinking en `docs/PROTOCOLO_N_SEEDS.md`.
 - Con modelos `azure/` u `openai/`, `LLM_EFFORT_<ROL>` y `LLM_THINKING_<ROL>`
   no se envian: un valor valido se ignora sin aviso. Solo un valor fuera de la

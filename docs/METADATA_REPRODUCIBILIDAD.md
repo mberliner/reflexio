@@ -145,11 +145,11 @@ guardar). Antes eran solo `model`, `temperature` y `max_tokens`.
 |-------|-------------|
 | `temperature` | Valor enviado; `null` si se omite |
 | `temperature_requested` / `temperature_omitted` | Valor de config y si la familia no la acepta |
-| `effort` | `output_config.effort` enviado; `null` si no se envia |
-| `thinking` | `adaptive`, `always`, `off` o `null` (no se sabe) |
-| `thinking_param` | Dict `thinking` enviado o `null` |
+| `effort` | Anthropic: `output_config.effort` enviado; Gemini: el effort traducido a `thinkingConfig`; `null` si no se envia |
+| `thinking` | `adaptive`, `always`, `off` o `null` (no se sabe; Gemini fuera de las reglas de SPEC-125) |
+| `thinking_param` | Dict `thinking` (Anthropic) o `thinkingConfig` (Gemini) enviado, o `null` |
 | `max_tokens` / `max_tokens_requested` | Valor final (tras el minimo de 16000) y el pedido |
-| `provider` | Proveedor del rol (`azure`, `openai`, `anthropic`; SPEC-106 FR-006) |
+| `provider` | Proveedor del rol (`azure`, `openai`, `anthropic`, `gemini`; SPEC-106 FR-006) |
 | `endpoint_host` | Host del endpoint efectivo (nunca la credencial ni el `api_base` completo); `null` si no se conoce |
 
 `provider` y `endpoint_host` permiten verificar que endpoint uso cada rol cuando
@@ -165,7 +165,7 @@ un objeto. Ninguno lanza por un archivo ausente. La usan:
 
 - `shared/utils/migrate_metrics_csv.py`: completa columnas del CSV.
 - `shared/utils/seed_protocol.py` y `shared/utils/seed_triage.py`: leen effort y
-  thinking por rol `anthropic/` para la comparabilidad (`docs/PROTOCOLO_N_SEEDS.md`).
+  thinking por rol `anthropic/` o `gemini/` para la comparabilidad (`docs/PROTOCOLO_N_SEEDS.md`).
   Una clave ausente es "desconocida", no `null`.
 - `dspy_gepa_poc/run_inference.py`, `scripts/per_field_accuracy.py` y
   `scripts/diagnose_fast_gate_rule.py` (con `--run-dir`): comparan la

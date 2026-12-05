@@ -413,10 +413,7 @@ class TestDiagnoseParams:
         rows = [_crow(None) for _ in range(3)]
         d = _pdiag(rows, {"reflection": M_PAIR})
         assert d.n_comparable == 3
-        assert (
-            "3 fila(s) Claude sin effort/thinking verificable se cuentan como comparables"
-            in d.warnings
-        )
+        assert "3 fila(s) sin effort/thinking verificable se cuentan como comparables" in d.warnings
 
     def test_clave_objetivo_vacia_no_advierte_por_filas_desconocidas(self):
         """R4 (FR-006): sin roles anthropic/ en el objetivo no hay nada que verificar."""
@@ -485,9 +482,89 @@ class TestDiagnoseParams:
         assert not any("effort" in w for w in d.warnings)
 
 
+GM = "gemini/gemini-3.8-flash"
+GM_LITE = "gemini/gemini-2.5-flash-lite"
+
+
+class TestTargetParamsGemini:
+    """SPEC-125 FR-013: el objetivo por effort/thinking cubre roles Gemini y mixtos."""
+
+    _env = staticmethod(TestTargetParams._env)
+
+    def test_gemini_usa_el_defecto_del_perfil(self, monkeypatch, tmp_path):
+        self._env(monkeypatch, tmp_path, LLM_MODEL_TASK=GM, LLM_MODEL_REFLECTION="azure/p")
+        assert st.target_params("dspy").key == {"task": ("medium", "adaptive")}
+
+    def test_gemini_con_effort_explicito(self, monkeypatch, tmp_path):
+        self._env(monkeypatch, tmp_path, LLM_MODEL_REFLECTION=GM, LLM_EFFORT_REFLECTION="high")
+        assert st.target_params("dspy").key == {"reflection": ("high", "adaptive")}
+
+    def test_gemini_lite_apagado_por_defecto(self, monkeypatch, tmp_path):
+        self._env(monkeypatch, tmp_path, LLM_MODEL_TASK=GM_LITE)
+        assert st.target_params("dspy").key == {"task": (None, "off")}
+
+    def test_roles_mixtos_aportan_cada_uno(self, monkeypatch, tmp_path):
+        self._env(
+            monkeypatch,
+            tmp_path,
+            LLM_MODEL_TASK=GM,
+            LLM_MODEL_REFLECTION=CL,
+            LLM_EFFORT_TASK="low",
+            LLM_EFFORT_REFLECTION="high",
+        )
+        key = st.target_params("dspy").key
+        assert key["task"] == ("low", "adaptive")
+        assert key["reflection"][0] == "high"
+
+    def test_gemini_fuera_de_las_reglas_registra_none(self, monkeypatch, tmp_path):
+        self._env(monkeypatch, tmp_path, LLM_MODEL_REFLECTION="gemini/gemini-2.0-flash")
+        assert st.target_params("dspy").key == {"reflection": (None, None)}
+
+    def test_valor_invalido_gemini_deja_rol_desconocido(self, monkeypatch, tmp_path):
+        self._env(
+            monkeypatch, tmp_path, LLM_MODEL_REFLECTION=GM_LITE, LLM_EFFORT_REFLECTION="xhigh"
+        )
+        pt = st.target_params("dspy")
+        assert pt.key == {"reflection": None}
+        assert "LLM_EFFORT_REFLECTION" in pt.warnings[0]
+        assert "Claude" not in pt.warnings[0]
+
+
+class TestDiagnoseParamsGemini:
+    @staticmethod
+    def _diag(rows):
+        target = ("azure/t", GM, "")
+        return st.diagnose(
+            name="caso",
+            framework="dspy",
+            config_path="x.yaml",
+            rows=[_row(*target, 88, 88, 90) | r for r in rows],
+            target=target,
+            dataset_exists=True,
+            gold_unverified=False,
+            target_params=st.ParamTarget(key={"reflection": M_PAIR}, warnings=[]),
+            row_key=_row_key,
+        )
+
+    def test_gemini_otro_par_no_cuenta_como_referencia(self):
+        d = self._diag([{"k": H_PAIR}] * 3)
+        assert d.status == "DUDOSO" and d.n_comparable == 0
+        assert any("con el mismo modelo pero otro effort/thinking" in r for r in d.reasons)
+
+    def test_desconocidas_cuentan_y_la_advertencia_no_nombra_proveedor(self):
+        d = self._diag([{}] * 3)
+        assert d.n_comparable == 3
+        assert any("3 fila(s) sin effort/thinking verificable" in w for w in d.warnings)
+        assert not any("Claude" in w for w in d.warnings)
+
+
 class TestPrintLegend:
+    def test_leyenda_no_nombra_proveedor(self, capsys):
+        st.print_legend()
+        assert "Claude" not in capsys.readouterr().out
+
     def test_columna_n_menciona_effort_thinking(self, capsys):
-        """R9: N cuenta filas con la misma terna y, en roles Claude, el mismo effort/thinking."""
+        """R9: N cuenta filas con la misma terna y, en roles con effort/thinking, el mismo."""
         st.print_legend()
         out = " ".join(capsys.readouterr().out.split())
         assert "misma terna" in out

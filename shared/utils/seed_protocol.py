@@ -211,7 +211,8 @@ def filter_reference_by_models(
 
 
 # Clave de parametros (SPEC-111 FR-002): ((rol, effort, thinking), ...) por rol
-# anthropic/. None = desconocida; () = sin roles anthropic/.
+# cuyo proveedor registra effort/thinking (SPEC-125 FR-013). None = desconocida;
+# () = sin tales roles.
 ParamKey = tuple[tuple[str, str | None, str | None], ...]
 ParamResolver = Callable[[dict[str, str]], ParamKey | None]
 ROLE_COLUMNS = (
@@ -222,9 +223,9 @@ ROLE_COLUMNS = (
 
 
 def param_key(row: dict[str, str], run_json: dict | None) -> ParamKey | None:
-    """Clave (effort, thinking) por rol anthropic/ de una fila (funcion pura).
+    """Clave (effort, thinking) por rol con proveedor que lo registra (funcion pura).
 
-    Solo aportan los roles con modelo ``anthropic/`` (columna no vacia). Falta de
+    Solo aportan los roles cuyo perfil registra effort/thinking (columna no vacia). Falta de
     ``run.json``, de ``models.<rol>`` o de la clave ``effort``/``thinking`` ->
     None (desconocida, no se infiere). Un valor ``null`` presente es conocido.
     """
@@ -246,7 +247,7 @@ def make_param_resolver(results_dir: Path) -> ParamResolver:
     cache: dict[str, dict | None] = {}
 
     def resolver(row: dict[str, str]) -> ParamKey | None:
-        if param_key(row, None) == ():  # sin roles anthropic/: nada que leer
+        if param_key(row, None) == ():  # sin roles con effort/thinking: nada que leer
             return ()
         value = row.get(COL_RUN_DIR) or ""
         if value not in cache:
@@ -561,7 +562,7 @@ def report(
     # Comparabilidad por modelo: solo es valido comparar contra filas previas que
     # usan los mismos modelos que el lote nuevo (baseline confound, leccion 10).
     before, excluded_ref = filter_reference_by_models(before, new_rows)
-    # Comparabilidad por effort/thinking de los roles anthropic/ (SPEC-111 FR-003).
+    # Comparabilidad por effort/thinking de los roles que lo registran (SPEC-111 FR-003).
     pf = filter_reference_by_params(before, new_rows, resolver)
     before = pf.rows
     # Comparabilidad por versiones de librerias (SPEC-100 FR-009).
@@ -612,7 +613,7 @@ def report(
         )
     if pf.unknown:
         print(
-            f"  [WARN] referencia previa: {pf.unknown} fila(s) Claude sin effort/thinking "
+            f"  [WARN] referencia previa: {pf.unknown} fila(s) sin effort/thinking "
             "verificable (sin run.json o anterior a SPEC-103); se conservan."
         )
 

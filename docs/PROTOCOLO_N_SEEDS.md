@@ -74,7 +74,8 @@ COMANDO: python -m shared.utils.seed_protocol --config ... --seeds 5
      con la misma terna (Modelo Tarea, Modelo Profesor, Modelo Juez) que el lote nuevo; las demas
      se excluyen con [WARN] (comparar robustez entre modelos invalida la
      conclusion -> baseline confound, leccion 10). Con la misma terna, en los
-     roles anthropic/ iguala tambien effort y thinking (SPEC-111). Iguala las versiones
+     roles cuyo proveedor registra effort/thinking (`anthropic/`, `gemini/`) iguala
+     tambien effort y thinking (SPEC-111, SPEC-125 FR-013). Iguala las versiones
      de librerias (columna Versiones Librerias, SPEC-100 FR-009): otras
      versiones se excluyen con [WARN] salvo --cross-versions; filas sin
      versiones (legacy) se conservan con [WARN].
@@ -188,10 +189,12 @@ corridas Claude pueden diferir en `LLM_EFFORT_<ROL>` o `LLM_THINKING_<ROL>`
 antes de igualar versiones, el protocolo filtra la referencia previa por el par
 (effort, thinking) que cada fila registro en `run.json["models"][<rol>]`:
 
-- Solo cuentan los roles con modelo `anthropic/` (task, reflection y judge si hay
-  `Modelo Juez`). En los demas proveedores esos valores los fija el modelo y ya
-  estan cubiertos por la terna; una fila sin roles `anthropic/` es comparable con
-  cualquier otra de su terna.
+- Solo cuentan los roles cuyo proveedor registra effort/thinking (hoy `anthropic/`
+  y `gemini/`; task, reflection y judge si hay `Modelo Juez`). En los demas
+  proveedores esos valores los fija el modelo y ya estan cubiertos por la terna;
+  una fila sin esos roles es comparable con cualquier otra de su terna. Los roles
+  mixtos (p. ej. estudiante `gemini/` y profesor `anthropic/`) aportan cada uno su
+  par.
 - El lote nuevo fija los valores de referencia. Sin claves conocidas en el lote
   nuevo no se filtra. Una fila previa con otro par conocido se excluye.
 - Una fila cuyo par no se puede leer (sin `run.json`, sin `models.<rol>`, o
@@ -272,7 +275,7 @@ python -m shared.utils.seed_triage --list        # equivalente sin wrapper
 
 Clasifica cada caso usando solo la referencia COMPARABLE (mismo modelo que usaria
 una corrida nueva; el modelo objetivo sale del `.env`, y una env var lo fuerza).
-En los roles `anthropic/`, el objetivo incluye ademas effort y thinking
+En los roles `anthropic/` y `gemini/`, el objetivo incluye ademas effort y thinking
 (`LLM_EFFORT_<ROL>`, `LLM_THINKING_<ROL>`, con la misma precedencia: entorno
 sobre `.env`), resueltos con la matriz de `effective_reasoning`; en RAG, un juez
 sin `LLM_MODEL_JUDGE` hereda los del profesor. El tablero imprime una linea de
