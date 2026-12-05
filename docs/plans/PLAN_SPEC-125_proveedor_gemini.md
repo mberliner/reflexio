@@ -73,14 +73,21 @@ SPEC-115 `active`.
   - Operaciones puras: `validate_params(...)` (lanza `LLMConfigError`),
     `constrain(kwargs, model, effort, thinking) -> ConstrainedParams` (kwargs a
     enviar mas effort, thinking, thinking_param y si razona: un solo calculo para
-    `apply_constraints` y `effective_params`), `is_reasoning(model)` (lo delegan
+    `apply_constraints` y `effective_params`; implementado sin el campo "si
+    razona", que ningun llamador lee), `is_reasoning(model)` (lo delegan
     `LLMConfig.is_reasoning_model` y `describe()`; la regex de OpenAI sale de
     `config.py`), `startup_warnings(model, role, effort_var, thinking_var,
     global_base_ignored) -> tuple[str, ...]` (`effort_var`/`thinking_var` salen
     de `env_role` por el juez heredado; `config` solo los loguea),
     `missing_api_base_message(expected_var) -> str` (texto identico al actual
     "(required for Azure)"), `accepts_effort(model)`,
-    `dspy_max_tokens_param(model)`, `normalize_id(bare) -> str | None`.
+    `dspy_max_tokens_param(model)`, `normalize_id(bare) -> str | None`,
+    `engine_capabilities(model) -> EngineCapabilities | None` (gancho de FR-019).
+  - Implementado en la fase 2: `profile_for(model)` recibe el ID del modelo, no
+    el nombre del proveedor. `DEFAULT` no aplica la regla de reasoning models de
+    OpenAI: un ID como `bedrock/gpt-5` ya no recibe `temperature=1.0` ni el tope
+    de 16000 (FR-001 "sin restricciones"; FR-002 no cubre proveedores no
+    registrados y ninguna suite lo fijaba).
   - Los textos que nombran al proveedor ("not sent to Anthropic", "required for
     Azure") viven en su perfil, no en `config.py`: sin campo `display_name`.
   - `config.py` reexporta `provider_of`, `resolve_anthropic_family`,
@@ -109,7 +116,7 @@ SPEC-115 `active`.
 |---|---|---|---|---|---|
 | 0 Spec y plan (interactiva) | SPEC-125 iter 1 y 2, registro, este plan, indice | todos | todas | Opus 5.5 | hecho (ver `historial/sdd.md` 2026-12-04) |
 | 1 Verificacion (interactiva) | Cuerpo HTTP `gemini/` en `tests/test_litellm_regression.py` (`thinkingConfig`, `temperature`, `max_output_tokens`, sin `api_version`); payloads Gemini en `tests/litellm_failure_payloads.py` y su clase en `tests/test_litellm_failure_mapping.py` (al sumarlos, `tests/test_single_call_point.py` y `tests/test_reflection_guard.py` los corren por `dspy.Predict` antes de que exista el perfil: verificar que pasan con el perfil por defecto o acotarlos hasta la fase 3); `CheckedEngine` con `gemini/` sin red: `supports_response_schema`, `get_supported_openai_params`, `supports_reasoning` con IDs reales y sinteticos de 2.5 y 3+ (p. ej. `gemini-3.5-flash`, fuera del model map) y cuerpo HTTP del reintento `ChatAdapter` -> `JSONAdapter` con `response_format`; confirmar las reglas y excepciones contra la documentacion de Google (cierra el NEEDS CLARIFICATION de Excepciones) y actualizar la columna Verificacion; lista de modelos para SC-003 (ver "Lista de modelos") | FR-007, FR-010 (payloads), FR-011 (verificacion), SC-001 (nivel LiteLLM) | D1 | Opus 5.5 | hecho (`f5cc13b`); lista aprobada 2026-12-05 |
-| 2 Refactor a perfiles | `shared/llm/providers/` con `default` y `anthropic`; `config.py`, `formatting.py`, `roi_calculator.py`, `seed_protocol.py`, `seed_triage.py` sobre el perfil; test de SC-007; mapa de modelos fijo (FR-018) y gancho de capacidades del perfil en `CheckedEngine` (FR-019, ningun perfil las define todavia) | FR-001, FR-002, FR-018, FR-019 (gancho), SC-006, SC-007 | D2, D3 | Opus 5.5 | pendiente |
+| 2 Refactor a perfiles | `shared/llm/providers/` con `default` y `anthropic`; `config.py`, `formatting.py`, `roi_calculator.py`, `seed_protocol.py`, `seed_triage.py` sobre el perfil; test de SC-007; mapa de modelos fijo (FR-018) y gancho de capacidades del perfil en `CheckedEngine` (FR-019, ningun perfil las define todavia) | FR-001, FR-002, FR-018, FR-019 (gancho), SC-006, SC-007 | D2, D3 | Opus 5.5 | hecho (`c59f149`) |
 | 3 Perfil Gemini | `gemini.py` (incluye sus capacidades de FR-019); `tests/test_gemini_rules.py` sobre todos los caminos | FR-003 a FR-008, FR-012 (registro), FR-019 (Gemini), SC-001, SC-002 | D2, D4 | Sonnet 5.5 | pendiente |
 | 4 Conexion, contratos y costo | Regla del aviso (afecta tambien `anthropic`); contratos en `tests/test_lib_contracts.py` (los hallazgos de `CheckedEngine` de la fase 1); `response_format` con Gemini como test de regresion; uso sin doble conteo; precios de los modelos de la lista aprobada | FR-009, FR-010 (uso, 429), FR-011, FR-012 (precios) | D2 | Sonnet 5.5 | pendiente |
 | 5 Comparabilidad y docs | Mensajes neutrales en `seed_protocol`/`seed_triage` y tests de comparabilidad con roles Gemini; docs y `.env.example` de FR-017 | FR-013, FR-017 | - | Sonnet 5.5 | pendiente |
@@ -224,9 +231,10 @@ necesitan.
 
 ## Proxima sesion
 
-Fase 2 (Opus 5.5, interactiva): refactor a perfiles de proveedor en
-`shared/llm/providers/` segun D2 y D3, mas FR-018 (mapa de modelos fijo antes del
-primer import de `litellm`) y el gancho de FR-019 en `CheckedEngine` (ningun perfil
-define capacidades todavia). Rige SC-006: suites vigentes sin cambiar aserciones.
-Arranque: "Iniciar fase 2 de SPEC-125 segun el plan". La fase 1 y la lista de
-modelos estan cerradas (`f5cc13b`, `6fcc9d1`).
+Preparar la fase 3 (Opus 5.5, interactiva): agregar a este plan lo de "Pendiente
+antes de la fase 3" (Detalle por subfase con la lista cerrada de Archivos,
+Consumo de tokens, Lanzamiento por CLI, Seguimiento con paradas obligatorias),
+y despues lanzar la fase 3 en `-p` (Sonnet 5.5): `gemini.py` sobre el contrato
+de `shared/llm/providers/base.py` (incluidas sus `engine_capabilities`, FR-019)
+y `tests/test_gemini_rules.py`. Arranque: "Preparar la fase 3 de SPEC-125 segun
+el plan". Fases 1 y 2 cerradas (`f5cc13b`, `c59f149`).

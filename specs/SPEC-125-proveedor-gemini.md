@@ -395,8 +395,8 @@ Enmiendas (al Cierre):
 
 | Requisito | Derivado (codigo/test/config) |
 |---|---|
-| FR-001 | `shared/llm/providers/`, `shared/llm/config.py`, `shared/display/formatting.py`, `shared/analysis/roi_calculator.py`, `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py` (pendiente) |
-| FR-002 | suites vigentes, ver SC-006 (pendiente) |
+| FR-001 | `shared/llm/providers/` (`base.py`, `default.py`, `anthropic.py`, registro en `__init__.py`), `shared/llm/config.py`, `shared/display/formatting.py`, `shared/analysis/roi_calculator.py`, `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py` (fase 2, `c59f149`); `tests/test_provider_profiles.py::TestRegistry`; perfil Gemini (pendiente, fase 3) |
+| FR-002 | suites vigentes, ver SC-006 (fase 2, `c59f149`) |
 | FR-003 | perfil Gemini; `tests/test_gemini_rules.py` (pendiente) |
 | FR-004 | idem FR-003 (pendiente) |
 | FR-005 | idem FR-003 (pendiente) |
@@ -412,12 +412,12 @@ Enmiendas (al Cierre):
 | FR-015 | `specs/SPEC-106-roles-intercambiables.md` (pendiente, Cierre) |
 | FR-016 | `specs/SPEC-111-parametros-efectivos-registrados.md` (pendiente, Cierre) |
 | FR-017 | `docs/LLM_CONFIG.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/METADATA_REPRODUCIBILIDAD.md`, `dspy_gepa_poc/.env.example`, `gepa_standalone/.env.example` (pendiente) |
-| FR-018 | `shared/` (fijacion previa al import de `litellm`), `tests/conftest.py`; test de contrato en `tests/test_lib_contracts.py` (pendiente) |
-| FR-019 | `shared/llm/dspy_lm.py` (`CheckedEngine`), perfil Gemini; `tests/test_dspy_engine.py` (pendiente) |
+| FR-018 | `shared/__init__.py` (fijacion previa al import de `litellm`), `tests/conftest.py`; `tests/test_lib_contracts.py::TestLocalModelMapContracts` y superficie `litellm.local_model_map` con su mutacion (fase 2, `c59f149`) |
+| FR-019 | gancho: `shared/llm/providers/base.py` (`engine_capabilities`), `shared/llm/dspy_lm.py` (`CheckedEngine`); `tests/test_dspy_engine.py::TestEngineCapabilitiesFromProfile`, `tests/test_provider_profiles.py::TestRegistry` (fase 2, `c59f149`); perfil Gemini (pendiente, fase 3) |
 | SC-001 | `tests/test_gemini_rules.py`, `tests/test_litellm_regression.py` (pendiente) |
 | SC-002 | `tests/test_gemini_rules.py` (pendiente) |
 | SC-003 | corridas con API real registradas en `historial/sdd.md` (pendiente) |
 | SC-004 | logs de las corridas de SC-003 (pendiente) |
 | SC-005 | `run.json` de las corridas de SC-003 (pendiente) |
-| SC-006 | suites vigentes (pendiente) |
-| SC-007 | `tests/test_provider_profiles.py` (pendiente) |
+| SC-006 | suites vigentes sin cambio de aserciones ni de rutas de importacion (fase 2, `c59f149`; 3570 tests) |
+| SC-007 | `tests/test_provider_profiles.py::TestNoProviderLogicOutsideProfiles` (fase 2, `c59f149`) |
