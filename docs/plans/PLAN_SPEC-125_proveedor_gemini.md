@@ -221,3 +221,12 @@ necesitan.
 ## Bloqueos
 
 (ninguno)
+
+## Proxima sesion
+
+Fase 2 (Opus 5.5, interactiva): refactor a perfiles de proveedor en
+`shared/llm/providers/` segun D2 y D3, mas FR-018 (mapa de modelos fijo antes del
+primer import de `litellm`) y el gancho de FR-019 en `CheckedEngine` (ningun perfil
+define capacidades todavia). Rige SC-006: suites vigentes sin cambiar aserciones.
+Arranque: "Iniciar fase 2 de SPEC-125 segun el plan". La fase 1 y la lista de
+modelos estan cerradas (`f5cc13b`, `6fcc9d1`).
