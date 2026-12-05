@@ -108,7 +108,7 @@ SPEC-115 `active`.
 | Fase | Subfase | Requisitos | Decisiones | Modelo | Estado |
 |---|---|---|---|---|---|
 | 0 Spec y plan (interactiva) | SPEC-125 iter 1 y 2, registro, este plan, indice | todos | todas | Opus 5.5 | hecho (ver `historial/sdd.md` 2026-12-04) |
-| 1 Verificacion (interactiva) | Cuerpo HTTP `gemini/` en `tests/test_litellm_regression.py` (`thinkingConfig`, `temperature`, `max_output_tokens`, sin `api_version`); payloads Gemini en `tests/litellm_failure_payloads.py` y su clase en `tests/test_litellm_failure_mapping.py` (al sumarlos, `tests/test_single_call_point.py` y `tests/test_reflection_guard.py` los corren por `dspy.Predict` antes de que exista el perfil: verificar que pasan con el perfil por defecto o acotarlos hasta la fase 3); `CheckedEngine` con `gemini/` sin red: `supports_response_schema`, `get_supported_openai_params`, `supports_reasoning` con IDs reales y sinteticos de 2.5 y 3+ (p. ej. `gemini-3.5-flash`, fuera del model map) y cuerpo HTTP del reintento `ChatAdapter` -> `JSONAdapter` con `response_format`; confirmar las reglas y excepciones contra la documentacion de Google (cierra el NEEDS CLARIFICATION de Excepciones) y actualizar la columna Verificacion; lista de modelos para SC-003 (ver "Lista de modelos") | FR-007, FR-010 (payloads), FR-011 (verificacion), SC-001 (nivel LiteLLM) | D1 | Opus 5.5 | hecho (`f5cc13b`); lista de modelos pendiente de aprobacion |
+| 1 Verificacion (interactiva) | Cuerpo HTTP `gemini/` en `tests/test_litellm_regression.py` (`thinkingConfig`, `temperature`, `max_output_tokens`, sin `api_version`); payloads Gemini en `tests/litellm_failure_payloads.py` y su clase en `tests/test_litellm_failure_mapping.py` (al sumarlos, `tests/test_single_call_point.py` y `tests/test_reflection_guard.py` los corren por `dspy.Predict` antes de que exista el perfil: verificar que pasan con el perfil por defecto o acotarlos hasta la fase 3); `CheckedEngine` con `gemini/` sin red: `supports_response_schema`, `get_supported_openai_params`, `supports_reasoning` con IDs reales y sinteticos de 2.5 y 3+ (p. ej. `gemini-3.5-flash`, fuera del model map) y cuerpo HTTP del reintento `ChatAdapter` -> `JSONAdapter` con `response_format`; confirmar las reglas y excepciones contra la documentacion de Google (cierra el NEEDS CLARIFICATION de Excepciones) y actualizar la columna Verificacion; lista de modelos para SC-003 (ver "Lista de modelos") | FR-007, FR-010 (payloads), FR-011 (verificacion), SC-001 (nivel LiteLLM) | D1 | Opus 5.5 | hecho (`f5cc13b`); lista aprobada 2026-12-05 |
 | 2 Refactor a perfiles | `shared/llm/providers/` con `default` y `anthropic`; `config.py`, `formatting.py`, `roi_calculator.py`, `seed_protocol.py`, `seed_triage.py` sobre el perfil; test de SC-007; mapa de modelos fijo (FR-018) y gancho de capacidades del perfil en `CheckedEngine` (FR-019, ningun perfil las define todavia) | FR-001, FR-002, FR-018, FR-019 (gancho), SC-006, SC-007 | D2, D3 | Opus 5.5 | pendiente |
 | 3 Perfil Gemini | `gemini.py` (incluye sus capacidades de FR-019); `tests/test_gemini_rules.py` sobre todos los caminos | FR-003 a FR-008, FR-012 (registro), FR-019 (Gemini), SC-001, SC-002 | D2, D4 | Sonnet 5.5 | pendiente |
 | 4 Conexion, contratos y costo | Regla del aviso (afecta tambien `anthropic`); contratos en `tests/test_lib_contracts.py` (los hallazgos de `CheckedEngine` de la fase 1); `response_format` con Gemini como test de regresion; uso sin doble conteo; precios de los modelos de la lista aprobada | FR-009, FR-010 (uso, 429), FR-011, FR-012 (precios) | D2 | Sonnet 5.5 | pendiente |
@@ -171,44 +171,43 @@ A resolver en la fase 1 antes de proponer la lista:
 - Tier (resuelto con el usuario, 2026-12-05): la clave es Paid Tier; SC-003 corre
   en Paid Tier.
 
-Propuesta de la fase 1 (2026-12-05), pendiente de aprobacion del usuario:
+Lista aprobada por el usuario (2026-12-05). Roles: los lite y flash son
+estudiantes; los de generacion 4 son profesores; un flash MAY ser profesor de un
+lite.
 
 | `gemini/<id>` | Generacion | Estado | Excepciones | Entrada / salida (USD por 1M) | Rol en SC-003 |
 |---|---|---|---|---|---|
 | `gemini-2.5-flash-lite` | 2.5 | estable | razonamiento apagado por defecto | 0.10 / 0.40 | estudiante |
-| `gemini-3.8-flash` | 3+ | estable | - | 1.50 / 7.50 (tarifa 2027) | estudiante y profesor |
-| `gemini-4-hydrogen` | 3+ (gen 4) | estable | acepta `xhigh` | 1.50 / 7.50 | estudiante |
-| `gemini-3.6-flash` | 3+ | estable | - | 1.50 / 7.50 (tarifa 2027) | solo precio |
-| `gemini-3.5-flash-lite` | 3+ | estable | - | 0.30 / 2.50 | solo precio |
-| `gemini-4-neon` | 3+ (gen 4) | estable | acepta `xhigh` | 3.00 / 15.00 | solo precio |
-| `gemini-4-carbon` | 3+ (gen 4) | estable | - | 4.00 / 20.00 | solo precio |
+| `gemini-3.5-flash-lite` | 3+ | estable | - | 0.30 / 2.50 | estudiante |
+| `gemini-3.8-flash` | 3+ | estable | - | 1.50 / 7.50 (tarifa 2027) | estudiante; profesor de un lite |
+| `gemini-4-hydrogen` | 3+ (gen 4) | estable | acepta `xhigh` | 1.50 / 7.50 | profesor |
+| `gemini-3.6-flash` | 3+ | estable | - | 1.50 / 7.50 (tarifa 2027) | solo precio (estudiante) |
+| `gemini-4-neon` | 3+ (gen 4) | estable | acepta `xhigh` | 3.00 / 15.00 | solo precio (profesor) |
+| `gemini-4-carbon` | 3+ (gen 4) | estable | - | 4.00 / 20.00 | solo precio (profesor) |
 
 Se descarta `gemini-3.1-flash-lite` (retiro 2027-05-07). "Solo precio" = entra en
-`DEFAULT_PRICING` para que el usuario pueda configurarlo sin aviso de modelo sin
-precio, pero no corre en SC-003.
+`DEFAULT_PRICING` para configurarlo sin aviso de modelo sin precio, pero no corre
+en SC-003; neon y carbon como profesores quedan para experimentos aparte con su
+propio presupuesto (decision del usuario).
 
-Corridas de SC-003, en cada subproyecto (estudiante / profesor): A
-`2.5-flash-lite` / `3.8-flash`; B `4-hydrogen` / `3.8-flash`; C `3.8-flash` /
-`anthropic/claude-sonnet-5-5` (mixta). Cubre una generacion 2.5 y una 3+ (3.x y 4)
-como estudiante, un 3+ como profesor y la corrida mixta.
+Corridas de SC-003, en cada subproyecto (estudiante / profesor):
 
-Estimacion de costo, con el uso medido de Email Urgency en corridas previas
-(~85 llamadas de tarea con ~70k tokens de entrada; 3 de reflexion con ~3k de
-entrada) y supuestos conservadores de salida con razonamiento `medium`: ~1000
-tokens por llamada de tarea (85k) y ~4000 por reflexion (12k); 2.5-flash-lite
-sin razonamiento (~2k).
+| Corrida | Estudiante | Profesor | Tarea | Reflexion | Total USD |
+|---|---|---|---|---|---|
+| A | `gemini-2.5-flash-lite` | `gemini-3.8-flash` | 0.01 | 0.09 | 0.10 |
+| B | `gemini-3.5-flash-lite` | `gemini-4-hydrogen` | 0.23 | 0.09 | 0.33 |
+| C (mixta) | `gemini-3.8-flash` | `anthropic/claude-sonnet-5-5` | 0.74 | 0.13 | 0.87 |
+| Por subproyecto | | | | | 1.30 |
+| Ambos subproyectos | | | | | 2.60 |
 
-| Corrida | Tarea | Reflexion | Total |
-|---|---|---|---|
-| A | 0.01 | 0.09 | 0.10 |
-| B | 0.74 | 0.09 | 0.84 |
-| C | 0.74 | 0.13 | 0.87 |
-| Por subproyecto | | | 1.81 |
-| Ambos subproyectos | | | 3.62 |
-
-Margen contra el tope de USD 5: ~27%. Como el pensamiento real es la mayor
-incertidumbre, la fase 6 corre primero A en un subproyecto, recalcula con el uso
-medido y solo sigue si la nueva estimacion queda bajo el tope.
+Cubre una generacion 2.5 y una 3+ como estudiante, un 3+ (generacion 4) como
+profesor y la corrida mixta. Estimacion con el uso medido de Email Urgency en
+corridas previas (~85 llamadas de tarea con ~70k tokens de entrada; 3 de
+reflexion con ~3k) y supuestos conservadores de salida con razonamiento `medium`:
+~1000 tokens por llamada de tarea y ~4000 por reflexion; 2.5-flash-lite sin
+razonamiento (~2k). Margen contra el tope de USD 5: ~48%. La fase 6 corre primero
+A en un subproyecto, recalcula con el uso medido y solo sigue si la nueva
+estimacion queda bajo el tope.
 
 ## Pendiente antes de la fase 3
 

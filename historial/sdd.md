@@ -96,8 +96,10 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 - Fuera de alcance, preexistente: `test_dspy_call_failures.py::...[openai_retry_422_unprocessable]`
   falla solo al correr junto a un subconjunto de archivos (dependencia de orden);
   la suite completa pasa. No se toca.
-- Propuesta de lista de modelos y costo estimado de SC-003 (USD 3.62 contra 5) en
-  el plan; parada obligatoria hasta la aprobacion del usuario.
+- Lista de modelos aprobada por el usuario: lite y flash estudiantes, generacion 4
+  profesores, un flash MAY ser profesor de un lite. SC-003: A 2.5-flash-lite /
+  3.8-flash, B 3.5-flash-lite / 4-hydrogen, C 3.8-flash / claude-sonnet-5-5 en
+  ambos subproyectos (USD 2.60 estimado contra 5). Neon y carbon solo con precio.
 
 ```
 [SDD-Check]
