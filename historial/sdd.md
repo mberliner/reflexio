@@ -70,6 +70,51 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-05 (cont.) — SPEC-125 fases 2 a 6: perfiles, Gemini y corridas reales
+
+Fase 2 (`c59f149`, interactiva): `shared/llm/providers/` con Anthropic, Azure,
+OpenAI y un perfil por defecto; FR-018 (mapa de modelos fijo) y el gancho de
+FR-019. Decision del usuario: un proveedor no registrado (p. ej. `bedrock/gpt-5`)
+ya no recibe la regla de reasoning models de OpenAI. Fases 3 a 5 por `-p` con
+Sonnet 5.5 (`1ebb908`, `35ff0d8`, `387f2ea`), control de salida OK en las tres.
+
+Fase 6 (SC-003, API real, Paid Tier, Email Urgency). `gemini-2.5-flash-lite`
+responde 404 a la clave del usuario ("no longer available to new users"): la
+sonda del arranque lo detiene como `configuracion` sin gastar. Decision del
+usuario: la generacion 2.5 queda cubierta solo sin red (spec iteracion 4,
+`24ff0e1`) y la corrida A usa `gemini-3.6-flash`.
+
+| Corrida | Subproyecto | Estudiante / profesor | Baseline / optimizado / test | Llamadas tarea | Costo USD | `run.json` |
+|---|---|---|---|---|---|---|
+| A | GEPA | 3.6-flash / 3.8-flash | 80 / 80 / 100 | 82 | 0.281 | `2026-12-05_134202_eb60c0fa` |
+| B | GEPA | 3.5-flash-lite / 4-hydrogen | 60 / 70 / 80 | 82 | 0.091 | `2026-12-05_133648_632fe2f0` |
+| C | GEPA | 3.8-flash / claude-sonnet-5-5 | 80 / 70 / 100 | 82 | 0.257 | `2026-12-05_134850_6810b301` |
+| A | DSPy | 3.6-flash / 3.8-flash | 80 / 80 / 100 | 76 | 0.220 | `email_urgency_20261205_134852` |
+| B | DSPy | 3.5-flash-lite / 4-hydrogen | 70 / 70 / 80 | 75 | 0.063 | `email_urgency_20261205_135059` |
+| C | DSPy | 3.8-flash / claude-sonnet-5-5 | 90 / 90 / 100 | 76 | 0.183 | `email_urgency_20261205_135215` |
+
+- SC-003: seis corridas completas, 0 errores 4xx, modelos estables de la lista
+  aprobada; gasto total USD 1.09 (mas centavos de sondas y un baseline de
+  prueba), contra una estimacion previa de USD 4.06 y un tope de USD 5. El uso
+  real de salida con razonamiento `medium` fue de ~200 a ~400 tokens por llamada
+  de tarea (la estimacion suponia 1000).
+- SC-004: 0 fallas en todas las corridas (0 NE, 0 cortadas, 0 sin texto), 0
+  esperas por limite de tasa. D-041 y D-042 no aparecieron: siguen abiertas.
+- SC-005: `run.json` registra por rol `provider`, effort `medium`,
+  `thinking=adaptive`, `thinking_param` igual al `thinkingConfig` enviado,
+  `temperature` omitida y tope 16000; costo desde el uso medido, sin aviso de
+  modelo sin precio.
+- Los puntajes no son una comparacion de modelos (k=1, 10 casos de val, GEPA no
+  cambio el prompt en la mayoria): medir con N seeds si se quiere comparar.
+
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-125 (SC-003 a SC-005), docs/plans/PLAN_SPEC-125 (Lista de modelos, fase 6)
+- Incluye/Excluye verificado: solo modelos estables de la lista aprobada; Vertex fuera
+- Validaciones aplicadas: logs y `run.json` de las seis corridas; ci_local.sh
+- SSOT afectado: historial/sdd.md, specs/SPEC-125 (Coverage mapping), docs/plans/PLAN_SPEC-125 (estado)
+- Derivados a revisar: ninguno
+- Deuda arrastrada: D-040, D-041, D-042 sin cambios
+
 ### 2026-12-05 (cont.) — SPEC-125 fase 1: verificacion sin red de Gemini
 
 - Reglas contrastadas con la documentacion de Google AI Studio (thinking, pricing,

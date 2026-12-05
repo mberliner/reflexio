@@ -419,8 +419,8 @@ Enmiendas (al Cierre):
 | FR-019 | gancho: `shared/llm/providers/base.py` (`engine_capabilities`), `shared/llm/dspy_lm.py` (`CheckedEngine`); `tests/test_dspy_engine.py::TestEngineCapabilitiesFromProfile`, `tests/test_provider_profiles.py::TestRegistry` (fase 2, `c59f149`); `shared/llm/providers/gemini.py` (`engine_capabilities`); `tests/test_gemini_rules.py::TestStructuredOutput` (fase 3, `1ebb908`) |
 | SC-001 | `tests/test_gemini_rules.py`, `tests/test_litellm_regression.py` (fase 3, `1ebb908`) |
 | SC-002 | `tests/test_gemini_rules.py::TestInvalidCombinations` (fase 3, `1ebb908`) |
-| SC-003 | corridas con API real registradas en `historial/sdd.md` (pendiente) |
-| SC-004 | logs de las corridas de SC-003 (pendiente) |
-| SC-005 | `run.json` de las corridas de SC-003 (pendiente) |
+| SC-003 | seis corridas con API real (A, B, C en ambos subproyectos), USD 1.09, registradas en `historial/sdd.md` (2026-12-05) |
+| SC-004 | logs de las corridas de SC-003: 0 fallas, 0 NE, 0 esperas (`historial/sdd.md`, 2026-12-05) |
+| SC-005 | `run.json` de las corridas de SC-003: costo del uso medido, sin aviso de modelo sin precio (`historial/sdd.md`, 2026-12-05) |
 | SC-006 | suites vigentes sin cambio de aserciones ni de rutas de importacion (fase 2, `c59f149`; 3570 tests) |
 | SC-007 | `tests/test_provider_profiles.py::TestNoProviderLogicOutsideProfiles` (fase 2, `c59f149`) |

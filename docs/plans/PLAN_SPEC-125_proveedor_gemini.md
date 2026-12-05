@@ -194,7 +194,7 @@ SPEC-115 `active`.
 | 3 Perfil Gemini | `gemini.py` (incluye sus capacidades de FR-019 y la conexion de D6), `request_params` en el engine (D5); `tests/test_gemini_rules.py` sobre todos los caminos | FR-003 a FR-008, FR-012 (registro), FR-019 (Gemini), SC-001, SC-002 | D2, D4, D5, D6 | Sonnet 5.5 | hecho (`1ebb908`) |
 | 4 Conexion, contratos y costo | Regla del aviso (afecta tambien `anthropic`); contratos en `tests/test_lib_contracts.py` (los hallazgos de `CheckedEngine` de la fase 1); `response_format` con Gemini como test de regresion; uso sin doble conteo; precios de los modelos de la lista aprobada | FR-009, FR-010 (uso, 429), FR-011, FR-012 (precios) | D2 | Sonnet 5.5 | hecho (`35ff0d8`) |
 | 5 Comparabilidad y docs | Mensajes neutrales en `seed_protocol`/`seed_triage` y tests de comparabilidad con roles Gemini; docs y `.env.example` de FR-017 | FR-013, FR-017 | - | Sonnet 5.5 | hecho (`387f2ea`) |
-| 6 Verificacion real (usuario, paga) | Smoke por adapter con un modelo de la lista aprobada; despues SC-003 con esa lista y estimacion previa de costo | SC-003, SC-004, SC-005 | - | Opus 5.5 | pendiente |
+| 6 Verificacion real (usuario, paga) | Smoke por adapter con un modelo de la lista aprobada; despues SC-003 con esa lista y estimacion previa de costo | SC-003, SC-004, SC-005 | - | Opus 5.5 | hecho (2026-12-05, `historial/sdd.md`; USD 1.09) |
 | 7 Revision y cierre (interactiva) | Diff `ba4e515..HEAD` contra la spec, enmiendas FR-014 a FR-016, deuda de FR-010 si aplica; reemplazar el Contexto de la spec (describe codigo que la fase 2 elimina) por "Hechos de las librerias en que se apoyan los FR" (leccion de SPEC-105 y SPEC-115); `[SDD-Check]`, spec a `active` | todos | todas | Opus 5.5 | pendiente |
 
 ## Dependencias
@@ -498,13 +498,8 @@ log completo o el diff solo cuando un control falla o el control lo pide.
 
 ## Proxima sesion
 
-Fases 3 a 5 por la seccion Seguimiento (Opus 5.5 supervisa; cada fase en `-p`
-con Sonnet 5.5). Arranque: "Supervisar SPEC-125 segun la seccion Seguimiento de
-docs/plans/PLAN_SPEC-125_proveedor_gemini.md". Parada obligatoria tras la fase 3.
-Fases 1 a 5 cerradas (`f5cc13b`, `c59f149`, `1ebb908`, `35ff0d8`, `387f2ea`). Fase 5: la logica de comparabilidad ya usaba `tracks_reasoning`; solo cambiaron textos ("fila(s) Claude" y la leyenda del triaje, FR-013) y se sumaron tests con roles Gemini y mixtos. Tests existentes ajustados (FR-013): `tests/test_seed_protocol.py::TestReportParams::test_warn_exclusion_y_no_verificables` y `tests/test_seed_triage.py::TestDiagnoseParams::test_desconocidas_cuentan_como_comparables_con_advertencia` (se quita "Claude" del texto); `ci_local.sh` verde, 3714 tests. Siguiente: parada obligatoria, la fase 6 gasta dinero. Fase 4: sin tests existentes ajustados (los tests de `anthropic/` de `test_role_connection.py` pasaron sin cambios); `ci_local.sh` verde, 3698 tests. Siguiente: fase 5. Fase 3: sin tests
-existentes ajustados salvo `tests/test_provider_profiles.py::TestRegistry`
-(FR-001, FR-019: fila Gemini y salida de `gemini/gemini-3.8-flash` de la lista
-sin capacidades); los casos `gemini_*` de las suites de fallas pasaron sin
-cambios. `anthropic.py` no se toco (sin helpers de texto extraidos). Parada
-obligatoria: el usuario revisa el pedido que arma el perfil Gemini antes de la
-fase 4.
+Fase 7, revision y cierre (Opus 5.5, interactiva): diff `ba4e515..HEAD` contra
+la spec, enmiendas FR-014 a FR-016 en SPEC-103, SPEC-106 y SPEC-111, Contexto de
+la spec -> "Hechos de las librerias en que se apoyan los FR", `[SDD-Check]` y
+spec a `active`. Arranque: "Iniciar fase 7 de SPEC-125 segun el plan". Fases 1 a
+6 cerradas; corridas de SC-003 en `historial/sdd.md` (2026-12-05).
