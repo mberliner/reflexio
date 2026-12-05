@@ -242,7 +242,10 @@ A resolver en la fase 1 antes de proponer la lista:
   mapa remoto que LiteLLM descarga al importar. De ahi FR-018 (mapa fijo) y FR-019
   (capacidades desde el perfil).
 - Generacion 2.5 (resuelto con el usuario, 2026-12-05): `gemini-2.5-flash-lite`
-  solo como estudiante; la cuenta tiene acceso. SC-003 enmendado.
+  solo como estudiante; la cuenta tiene acceso. SC-003 enmendado. Revisado en la
+  fase 6: la clave responde 404 ("no longer available to new users"); el usuario
+  decidio sacar 2.5 de las corridas reales (spec iteracion 4) y la corrida A pasa
+  a `gemini-3.6-flash`.
 - Precio con fecha de cambio (resuelto con el usuario, 2026-12-05): se registra la
   tarifa desde 2027-01-01 (1.50 / 7.50) para `3.6-flash` y `3.8-flash`.
 - Tramo por largo de prompt (verificado 2026-12-05): ningun modelo de la lista
@@ -258,11 +261,11 @@ lite.
 
 | `gemini/<id>` | Generacion | Estado | Excepciones | Entrada / salida (USD por 1M) | Rol en SC-003 |
 |---|---|---|---|---|---|
-| `gemini-2.5-flash-lite` | 2.5 | estable | razonamiento apagado por defecto | 0.10 / 0.40 | estudiante |
+| `gemini-2.5-flash-lite` | 2.5 | estable | razonamiento apagado por defecto | 0.10 / 0.40 | solo precio (404 con la clave del usuario) |
 | `gemini-3.5-flash-lite` | 3+ | estable | - | 0.30 / 2.50 | estudiante |
 | `gemini-3.8-flash` | 3+ | estable | - | 1.50 / 7.50 (tarifa 2027) | estudiante; profesor de un lite |
 | `gemini-4-hydrogen` | 3+ (gen 4) | estable | acepta `xhigh` | 1.50 / 7.50 | profesor |
-| `gemini-3.6-flash` | 3+ | estable | - | 1.50 / 7.50 (tarifa 2027) | solo precio (estudiante) |
+| `gemini-3.6-flash` | 3+ | estable | - | 1.50 / 7.50 (tarifa 2027) | estudiante (corrida A) |
 | `gemini-4-neon` | 3+ (gen 4) | estable | acepta `xhigh` | 3.00 / 15.00 | solo precio (profesor) |
 | `gemini-4-carbon` | 3+ (gen 4) | estable | - | 4.00 / 20.00 | solo precio (profesor) |
 
@@ -275,13 +278,17 @@ Corridas de SC-003, en cada subproyecto (estudiante / profesor):
 
 | Corrida | Estudiante | Profesor | Tarea | Reflexion | Total USD |
 |---|---|---|---|---|---|
-| A | `gemini-2.5-flash-lite` | `gemini-3.8-flash` | 0.01 | 0.09 | 0.10 |
+| A | `gemini-3.6-flash` | `gemini-3.8-flash` | 0.74 | 0.09 | 0.83 |
 | B | `gemini-3.5-flash-lite` | `gemini-4-hydrogen` | 0.23 | 0.09 | 0.33 |
 | C (mixta) | `gemini-3.8-flash` | `anthropic/claude-sonnet-5-5` | 0.74 | 0.13 | 0.87 |
-| Por subproyecto | | | | | 1.30 |
-| Ambos subproyectos | | | | | 2.60 |
+| Por subproyecto | | | | | 2.03 |
+| Ambos subproyectos | | | | | 4.06 |
 
-Cubre una generacion 2.5 y una 3+ como estudiante, un 3+ (generacion 4) como
+Corrida A original (`gemini-2.5-flash-lite`, USD 0.10) reemplazada el 2026-12-05
+(404 de la API, ver arriba); el margen contra el tope baja a ~19%, por eso B se
+corre primero y se recalcula con su uso medido.
+
+Cubre dos estudiantes 3+ (lite y flash), un 3+ (generacion 4) como
 profesor y la corrida mixta. Estimacion con el uso medido de Email Urgency en
 corridas previas (~85 llamadas de tarea con ~70k tokens de entrada; 3 de
 reflexion con ~3k) y supuestos conservadores de salida con razonamiento `medium`:

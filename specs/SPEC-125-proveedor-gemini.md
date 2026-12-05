@@ -1,7 +1,7 @@
 # SPEC-125-proveedor-gemini — Gemini como proveedor verificado sobre perfiles de proveedor
 
 Estado: draft
-Iteracion: 3 (rev. 2026-12-05: consistencia con el codigo y las suites vigentes; enmiendas completas)
+Iteracion: 4 (rev. 2026-12-05: SC-003 sin generacion 2.5 con API real, por acceso de la cuenta)
 Depende de: [[SPEC-103-proveedor-anthropic]] (matriz de soporte y parametros efectivos), [[SPEC-104-fallas-tecnicas-justas]] (taxonomia de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico y contratos de libreria), [[SPEC-106-roles-intercambiables]] (conexion por rol)
 Enmienda (al Cierre, cuando la conducta exista): [[SPEC-103-proveedor-anthropic]] FR-002, FR-007 y FR-011 (FR-014 de esta spec), [[SPEC-106-roles-intercambiables]] FR-003 (FR-015), [[SPEC-111-parametros-efectivos-registrados]] FR-002 a FR-006 y FR-008 (FR-016)
 Relacionada con: [[SPEC-115-limite-de-tasa-proveedor]], [[SPEC-120-costo-real-por-resolucion]], [[SPEC-100-veredicto-senal-ruido]], docs/ARCHITECTURE.md, docs/LLM_CONFIG.md
@@ -114,7 +114,7 @@ Excepciones:
 | Modelo | Difiere en | Valor | Verificacion |
 |---|---|---|---|
 | `gemini-2.5-flash` | apagar razonamiento | `thinkingBudget: 0` | pendiente (fuera de la lista de SC-003; no verificado) |
-| `gemini-2.5-flash-lite` | razonamiento si no se configura; apagar | apagado, no se envia nada; apagar es no-op | default apagado: documentacion de Google, 2026-12-05; presupuestos: pendiente de API real (fase 6) |
+| `gemini-2.5-flash-lite` | razonamiento si no se configura; apagar | apagado, no se envia nada; apagar es no-op | default apagado: documentacion de Google, 2026-12-05; presupuestos: solo sin red (la API real responde 404 a cuentas nuevas, 2026-12-05) |
 | `gemini-4-neon`, `gemini-4-hydrogen` | effort aceptado | low, medium, high, xhigh (`thinkingLevel: "xhigh"`) | documentacion de Google, 2026-12-05 |
 
 Verificacion de las reglas por generacion (2026-12-05, documentacion de Google
@@ -305,8 +305,11 @@ Enmiendas (al Cierre):
   las comparaciones entre modelos parten del mismo nivel.
 - `xhigh` solo donde Google lo acepta, como excepcion (decision del usuario,
   2026-12-05): el vocabulario de effort ya lo incluye (SPEC-103 FR-008).
-- 2.5 solo como estudiante en SC-003 (decision del usuario, 2026-12-05): el unico
-  2.5 estable disponible es `gemini-2.5-flash-lite`, debil como profesor.
+- Generacion 2.5 sin API real en SC-003 (decision del usuario, 2026-12-05): el
+  unico 2.5 estable de la lista, `gemini-2.5-flash-lite`, responde 404 a la clave
+  del usuario ("no longer available to new users"). La generacion 2.5 queda
+  cubierta por SC-001 (cuerpo HTTP sin red) y sus reglas siguen vigentes para
+  quien tenga acceso; la corrida A usa `gemini-3.6-flash` como estudiante.
 - Precio de 2027 para modelos con cambio de tarifa anunciado (decision del
   usuario, 2026-12-05): `DEFAULT_PRICING` registra la tarifa desde 2027-01-01, que
   es la que rige la mayor parte de la vida de los experimentos; una corrida de
@@ -322,8 +325,8 @@ Enmiendas (al Cierre):
 - SC-002 El 100% de las combinaciones invalidas falla al validar, antes de la
   primera llamada, nombrando modelo y parametro.
 - SC-003 El caso Email Urgency corre de punta a punta con API real en ambos
-  subproyectos con al menos un modelo por generacion como estudiante y uno de 3+
-  como profesor, mas una corrida mixta (Gemini estudiante, otro proveedor
+  subproyectos con dos estudiantes 3+ distintos (uno lite y uno flash) y uno de
+  3+ de generacion 4 como profesor, mas una corrida mixta (Gemini estudiante, otro proveedor
   profesor), con 0 errores 4xx, en Paid Tier. Los modelos MUST ser estables segun Google (ni `preview` ni
   `experimental` ni alias movil) y salir de la lista aprobada por el usuario.
   Gasto total MUST NOT superar USD 5, estimado antes de lanzar.
