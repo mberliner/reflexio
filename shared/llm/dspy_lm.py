@@ -310,7 +310,8 @@ class CheckedEngine:
     def request_kwargs(self, request: Request) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """`(messages, kwargs)` que recibe `checked_response` para `request`."""
         messages, overrides = request_to_chat(request, self.max_tokens_param)
-        return messages, {**self.params, **overrides, "model": self.model}
+        params = profile_for(self.model).request_params(self.model, self.params, overrides)
+        return messages, {**params, "model": self.model}
 
     def complete(self, request: Request) -> Response:
         messages, kwargs = self.request_kwargs(request)

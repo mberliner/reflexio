@@ -155,6 +155,14 @@ class TestRegistry:
             ("openai/gpt-4o-mini", "openai", "api.openai.com", False, False, False),
             ("gpt-4o-mini", "openai", "api.openai.com", False, False, False),
             ("anthropic/claude-sonnet-5-5", "anthropic", "api.anthropic.com", False, True, True),
+            (
+                "gemini/gemini-3.8-flash",
+                "gemini",
+                "generativelanguage.googleapis.com",
+                False,
+                True,
+                True,
+            ),
             ("bedrock/anthropic.claude-v2", "default", None, False, False, False),
         ],
     )
@@ -203,9 +211,8 @@ class TestRegistry:
             "gpt-4o-mini",
             "anthropic/claude-sonnet-5-5",
             "bedrock/x",
-            "gemini/gemini-3.8-flash",
         ],
     )
     def test_no_profile_defines_engine_capabilities_yet(self, model) -> None:
-        # FR-019: el gancho existe; anthropic/azure/openai/default MUST NOT definirlas.
+        # FR-019: anthropic/azure/openai/default MUST NOT definirlas (solo Gemini).
         assert profile_for(model).engine_capabilities(model) is None

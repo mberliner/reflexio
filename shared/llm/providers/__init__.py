@@ -12,9 +12,10 @@ from __future__ import annotations
 from .anthropic import ANTHROPIC
 from .base import ConstrainedParams, EngineCapabilities, ProviderProfile
 from .default import AZURE, DEFAULT, OPENAI
+from .gemini import GEMINI
 
 # Orden de registro = orden en que `normalize_model_id` quita prefijos.
-_REGISTERED: tuple[ProviderProfile, ...] = (AZURE, OPENAI, ANTHROPIC)
+_REGISTERED: tuple[ProviderProfile, ...] = (AZURE, OPENAI, ANTHROPIC, GEMINI)
 _BY_NAME = {profile.name: profile for profile in _REGISTERED}
 
 

@@ -156,6 +156,12 @@ class ProviderProfile:
         """ID canonico para precios de un ID sin prefijo; None si no lo reconoce."""
         return None
 
+    def request_params(
+        self, model: str, params: dict[str, Any], overrides: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Pedido final del engine de DSPy: los `overrides` del Request pisan a `params`."""
+        return {**params, **overrides}
+
     def engine_capabilities(self, model: str) -> EngineCapabilities | None:
         """Capacidades para DSPy (FR-019); None = las resuelve LiteLLM."""
         return None
