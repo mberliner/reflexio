@@ -267,6 +267,12 @@ Enmiendas (al Cierre):
   `preview` puede cambiar o retirarse a mitad de un experimento y rompe la
   comparacion. Los `preview` siguen admitidos por las reglas (la generacion se
   lee del ID) y pueden usarse en tests sin red.
+- 2.5 solo como estudiante en SC-003 (decision del usuario, 2026-12-05): el unico
+  2.5 estable disponible es `gemini-2.5-flash-lite`, debil como profesor.
+- Precio de 2027 para modelos con cambio de tarifa anunciado (decision del
+  usuario, 2026-12-05): `DEFAULT_PRICING` registra la tarifa desde 2027-01-01, que
+  es la que rige la mayor parte de la vida de los experimentos; una corrida de
+  diciembre de 2026 sobreestima su costo.
 
 ## Criterios de exito (medibles, agnosticos a tecnologia)
 
@@ -277,9 +283,9 @@ Enmiendas (al Cierre):
 - SC-002 El 100% de las combinaciones invalidas falla al validar, antes de la
   primera llamada, nombrando modelo y parametro.
 - SC-003 El caso Email Urgency corre de punta a punta con API real en ambos
-  subproyectos con al menos un modelo por generacion como estudiante y profesor,
-  mas una corrida mixta (Gemini estudiante, otro proveedor profesor), con 0
-  errores 4xx. Los modelos MUST ser estables segun Google (ni `preview` ni
+  subproyectos con al menos un modelo por generacion como estudiante y uno de 3+
+  como profesor, mas una corrida mixta (Gemini estudiante, otro proveedor
+  profesor), con 0 errores 4xx, en Paid Tier. Los modelos MUST ser estables segun Google (ni `preview` ni
   `experimental` ni alias movil) y salir de la lista aprobada por el usuario.
   Gasto total MUST NOT superar USD 5, estimado antes de lanzar.
 - SC-004 En esas corridas, menos del 1% de las predicciones terminan sin texto o

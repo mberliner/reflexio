@@ -77,6 +77,9 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 - Plan: la fase 1 produce la lista de modelos (ID, generacion, estado, excepciones,
   precio, rol, costo estimado de SC-003) y para hasta que el usuario la apruebe; la
   fase 4 (precios) no empieza sin ella.
+- Listado del usuario registrado en el plan (8 modelos, generaciones 2.5, 3.x y 4).
+  Decisiones del usuario: `gemini-2.5-flash-lite` solo como estudiante (SC-003 pide
+  profesor solo de 3+); precio de 2027 para `3.6-flash` y `3.8-flash`; Paid Tier.
 
 ```
 [SDD-Check]

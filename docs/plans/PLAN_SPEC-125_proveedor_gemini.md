@@ -160,18 +160,15 @@ A resolver en la fase 1 antes de proponer la lista:
   `temperature`; si no, la spec suma una generacion o excepciones. Verificar
   tambien como trata LiteLLM 1.108.5 esos IDs (fuera de su model map) en
   `CheckedEngine` y en el costo.
-- Generacion 2.5: el unico 2.5 es `gemini-2.5-flash-lite` (razonamiento apagado
-  por defecto, excepcion de la spec). SC-003 pide un modelo por generacion como
-  estudiante y profesor: confirmar con el usuario si flash-lite como profesor es
-  aceptable o si SC-003 se relaja para 2.5; y que la cuenta tiene acceso.
-- Precio con fecha de cambio (`3.6-flash`, `3.8-flash`): `DEFAULT_PRICING` tiene un
-  precio por modelo. Decidir si se registra el vigente al correr SC-003 (y se
-  actualiza el 2027-01-01) o el de 2027.
+- Generacion 2.5 (resuelto con el usuario, 2026-12-05): `gemini-2.5-flash-lite`
+  solo como estudiante; la cuenta tiene acceso. SC-003 enmendado.
+- Precio con fecha de cambio (resuelto con el usuario, 2026-12-05): se registra la
+  tarifa desde 2027-01-01 (1.50 / 7.50) para `3.6-flash` y `3.8-flash`.
 - Tramo por largo de prompt: el listado no lo indica; confirmarlo en la pagina de
   precios (FR-012 exige registrarlo).
 - `gemini-3.1-flash-lite` tiene retiro anunciado: preferir `gemini-3.5-flash-lite`.
-- Free Tier: limites de tasa mas bajos (429, D-040) y otras condiciones de uso de
-  datos; las corridas de SC-003 SHOULD usar Paid Tier.
+- Tier (resuelto con el usuario, 2026-12-05): la clave es Paid Tier; SC-003 corre
+  en Paid Tier.
 
 ## Pendiente antes de la fase 3
 
