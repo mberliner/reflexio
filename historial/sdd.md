@@ -35,6 +35,8 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 | D-038 | La salida 75 de los runners bajo Git Bash y winpty (SPEC-115 FR-010) no tiene test: la cubren los tests de runners con python simulado en Linux, y la verificacion de la fase 6 corrio en Linux | SPEC-115 cierre (fase 6 del plan) | Abierta. Verificar en el equipo Windows con una corrida corta de un runner |
 | D-039 | Observaciones preventivas del fix RAG `judge_max_tokens` (E4.2, 2026-12-02): (a) los topes fijos `SimpleRAGAdapter.task_max_tokens=400` y `SimpleSQLAdapter.task_max_tokens=200` no presentan cortes en los datasets actuales (`rag_qa.csv`, `text_to_sql.csv`), pero quedan expuestos si se corren datasets de respuestas largas o queries multi-CTE con `thinking=off` (donde SPEC-103 FR-006 no eleva a `16000`); (b) la verificacion empirica en API real de `claude-sonnet-5-5` con `LLM_THINKING_JUDGE=off` (`between_tools`) y `judge_max_tokens=600` queda opcional si se re-corre el brazo `E4.2` | Fix RAG `judge_max_tokens` / E4.2 (`docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`) | **Abierta solo por (a) (baja / preventiva).** **(b) cerrada 2026-12-03:** piloto `E4.2` post-fix (`N=1`, run `99d3bd28`, `$0.4600`) verificado en API real con `thinking_param={"type": "between_tools"}` y `max_tokens=600` (`70/70` llamadas del juez con `0` cortes `presupuesto`, `0` fallas, `4/4` val y `2/2` test evaluados) |
 | D-040 | El 429 de Gemini informa la espera en el cuerpo (`RetryInfo.retryDelay`) y no en un header; LiteLLM 1.108.5 no lo interpreta, asi que SPEC-115 usa el backoff sin header y puede esperar de mas o de menos. Leerlo exigiria interpretar el cuerpo del error en el punto de llamada | SPEC-125 (Contexto, 2026-12-04) | Abierta. Excluida de SPEC-125; revisar si los 429 de Gemini cortan corridas |
+| D-041 | Un 400 de seguridad de Gemini (`INVALID_ARGUMENT`, "blocked due to safety reasons") sale de LiteLLM 1.108.5 como `BadRequestError` y SPEC-104 lo clasifica `configuracion`, que aborta la corrida; la causa real es de entrada. Payload armado con el formato de error de Google, no capturado de la API real | SPEC-125 fase 1 (verificacion sin red, 2026-12-05) | Abierta. Confirmar con un payload real si aparece en SC-003 |
+| D-042 | Un 200 de Gemini con `promptFeedback.blockReason` y sin `usageMetadata` hace fallar el parser de LiteLLM 1.108.5 (`KeyError`) y sale como `APIConnectionError`: SPEC-104 lo clasifica `infraestructura`, reintenta 3 veces y registra la causa equivocada. Con `usageMetadata` el mismo bloqueo sale bien (`filtro_salida`) | SPEC-125 fase 1 (verificacion sin red, 2026-12-05) | Abierta. No se parchea LiteLLM (Alcance de SPEC-125) |
 
 ## Deuda resuelta
 
@@ -67,6 +69,46 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 ---
 
 ## Log de fases
+
+### 2026-12-05 (cont.) — SPEC-125 fase 1: verificacion sin red de Gemini
+
+- Reglas contrastadas con la documentacion de Google AI Studio (thinking, pricing,
+  models, deprecations, guias de 3.6, 3.8 y 4): la generacion 4 entra en "3+"
+  (`thinkingLevel` low/medium/high, sin apagado); `temperature` ignorada desde 3.6
+  (400 fuera de rango en neon e hydrogen); `thinkingLevel` en 2.5 es error; el unico
+  Pro que rechazaba `medium` fue retirado (cierra el NEEDS CLARIFICATION).
+  Decisiones del usuario: `xhigh` como excepcion en neon e hydrogen; `medium` como
+  default para todos. La regla de generacion excluye variantes `-live`, `-image`,
+  `-tts` y `-audio`.
+- LiteLLM 1.108.5 sin red: `thinkingConfig` intacto en los 8 IDs con `drop_params`
+  en True y False; `temperature` se envia tal cual (el perfil debe quitarla);
+  `max_output_tokens`; clave en `x-goog-api-key`; `api_version` descartado;
+  `response_format` traducido a `response_json_schema`.
+- Hallazgo transversal: LiteLLM descarga su mapa de modelos al importar. Con el
+  mapa incluido, `gemini-4-*` son desconocidos y `JSONAdapter` manda JSON sin
+  esquema; con el remoto, con esquema. Para Anthropic, Azure y OpenAI en uso, ambos
+  mapas dan lo mismo. Decision del usuario: FR-018 (mapa fijo) y FR-019
+  (capacidades desde el perfil), al refactor (fase 2) y al perfil Gemini (fase 3).
+- Payloads Gemini en `tests/litellm_failure_payloads.py` (formato de Google,
+  armados, no capturados): 237 tests nuevos en todos los caminos de llamada. Deuda
+  D-041 (400 de seguridad -> configuracion, aborta) y D-042 (200 bloqueado sin
+  `usageMetadata` -> infraestructura con reintentos).
+- Fuera de alcance, preexistente: `test_dspy_call_failures.py::...[openai_retry_422_unprocessable]`
+  falla solo al correr junto a un subconjunto de archivos (dependencia de orden);
+  la suite completa pasa. No se toca.
+- Propuesta de lista de modelos y costo estimado de SC-003 (USD 3.62 contra 5) en
+  el plan; parada obligatoria hasta la aprobacion del usuario.
+
+```
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-125, docs/plans/PLAN_SPEC-125, docs/CONTRIBUTING.md (dobles), shared/llm/dspy_lm.py, shared/llm/call.py, tests/litellm_failure_payloads.py y consumidores, documentacion de Google AI Studio (2026-12-05), LiteLLM 1.108.5 (paquete y mapa incluido)
+- Incluye/Excluye verificado: incluye tests de cuerpo HTTP, payloads Gemini, mapa de modelos y camino JSONAdapter, FR-018/FR-019, deuda D-041/D-042, propuesta de modelos; excluye codigo de produccion (fases 2 y 3)
+- Validaciones aplicadas: ci_local verde (3526 tests, cobertura 98.54%); sin red en tests (fixture sobre httpx.Client.send); dobles con respuestas reales de httpx; sin emoticones
+- SSOT afectado: specs/SPEC-125-proveedor-gemini.md, docs/plans/PLAN_SPEC-125_proveedor_gemini.md, historial/sdd.md, tests/conftest.py, tests/litellm_failure_payloads.py, tests/test_litellm_regression.py
+- Derivados a revisar: precios en DEFAULT_PRICING (fase 4) segun la lista aprobada
+- Deuda arrastrada: D-040 abierta; nuevas D-041 y D-042
+- Riesgos/reservas: payloads Gemini no capturados de la API real; presupuestos de 2.5-flash-lite sin verificar (fase 6); margen de costo de SC-003 ~27%
+```
 
 ### 2026-12-05 (cont.) — SPEC-125: corridas reales solo con modelos estables
 

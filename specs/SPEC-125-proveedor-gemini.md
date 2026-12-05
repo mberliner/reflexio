@@ -97,8 +97,12 @@ conocida recibe sus reglas sin cambiar codigo, y la tabla de excepciones solo
 registra lo que difiere dentro de una generacion.
 
 Generacion: se lee del ID sin prefijo. `gemini-2.5-<variante>` es 2.5;
-`gemini-<N>[.<m>]-<variante>` con `N >= 3` es "3+". Todo otro ID `gemini/` queda
-fuera de las reglas.
+`gemini-<N>[.<m>]-<variante>` con `N >= 3` es "3+" (incluye la generacion 4). Un
+ID cuya variante termina en `-live`, `-image`, `-tts` o `-audio`, o que contiene
+`-live-`, queda fuera de las reglas aunque su prefijo coincida (son capacidades
+excluidas del Alcance y Google les asigna otros niveles; p. ej.
+`gemini-3.1-flash-lite-image` acepta solo `minimal` y `high`). Todo otro ID
+`gemini/` queda fuera de las reglas.
 
 | Generacion | `temperature` | Effort aceptado | Traduccion del effort | Razonamiento si no se configura | Apagar razonamiento |
 |---|---|---|---|---|---|
@@ -109,9 +113,17 @@ Excepciones:
 
 | Modelo | Difiere en | Valor | Verificacion |
 |---|---|---|---|
-| `gemini-2.5-flash` | apagar razonamiento | `thinkingBudget: 0` | pendiente |
-| `gemini-2.5-flash-lite` | razonamiento si no se configura; apagar | apagado, no se envia nada; apagar es no-op | pendiente |
-| (Pro de 3+ que no acepten `medium`) | effort aceptado | [NEEDS CLARIFICATION: confirmar contra la documentacion de Google si algun Pro de 3+ rechaza `medium`; si es asi, registrar su ID y el default que se envia] | pendiente |
+| `gemini-2.5-flash` | apagar razonamiento | `thinkingBudget: 0` | pendiente (fuera de la lista de SC-003; no verificado) |
+| `gemini-2.5-flash-lite` | razonamiento si no se configura; apagar | apagado, no se envia nada; apagar es no-op | default apagado: documentacion de Google, 2026-12-05; presupuestos: pendiente de API real (fase 6) |
+| `gemini-4-neon`, `gemini-4-hydrogen` | effort aceptado | low, medium, high, xhigh (`thinkingLevel: "xhigh"`) | documentacion de Google, 2026-12-05 |
+
+Verificacion de las reglas por generacion (2026-12-05, documentacion de Google
+AI Studio y LiteLLM 1.108.5 sin red): todos los modelos 3.x y 4 de la lista de
+SC-003 usan `thinkingLevel`, aceptan low, medium y high y no permiten apagar el
+razonamiento; Google ignora `temperature` desde 3.6 y anuncia 400 en
+generaciones futuras (neon e hydrogen ya devuelven 400 fuera de rango); enviar
+`thinkingLevel` a un modelo 2.5 es un error. Ningun Pro vigente rechaza `medium`
+(el unico, `gemini-3-pro-preview`, fue retirado en marzo de 2026).
 
 Notas:
 
@@ -176,7 +188,8 @@ Gemini (P2):
   FR-008). MUST enviarse la traduccion de las reglas. Sin configurar, y con
   `LLM_THINKING_<ROL>` distinto de `off`, MUST enviarse `medium` a los modelos con
   razonamiento activo por defecto, y nada a los que lo tienen apagado. Un valor
-  no aceptado (`xhigh`, `max`, o el que una excepcion excluya) MUST producir un
+  no aceptado (`xhigh` salvo excepcion que lo admita, `max`, o el que una
+  excepcion excluya) MUST producir un
   error de configuracion al validar que liste los aceptados.
 - FR-006 Razonamiento por rol con `LLM_THINKING_<ROL>` (`default` | `off`). Con
   `off`, MUST enviarse el mecanismo de apagado (nada en no-op) o fallar al validar
@@ -224,6 +237,25 @@ Gemini (P2):
   (hoy `anthropic` y `gemini`), y sus mensajes MUST NOT nombrar a un proveedor
   ("Claude").
 
+Capacidades reproducibles (descubierto en la verificacion, 2026-12-05):
+
+- FR-018 Mapa de modelos fijo. Las consultas de capacidad y de modelos de LiteLLM
+  MUST usar el mapa que trae la version fijada de la libreria, sin descargarlo al
+  importar: `LITELLM_LOCAL_MODEL_COST_MAP=True` MUST quedar fijado antes del
+  primer import de `litellm` en produccion (`shared/`) y en tests. Con red,
+  LiteLLM 1.108.5 descarga hoy el mapa remoto y las capacidades de un modelo
+  posterior a la libreria (p. ej. `gemini-4-carbon`) cambian segun haya red o no;
+  para los modelos de Anthropic, Azure y OpenAI en uso las respuestas son las
+  mismas con ambos mapas (verificado), asi que FR-002 se mantiene.
+- FR-019 Capacidades desde el perfil. Las pistas de capacidad que `CheckedEngine`
+  da a DSPy (`supports_response_schema`, `supports_reasoning`, `supported_params`)
+  MUST resolverse primero en el perfil del proveedor y, solo si el perfil no las
+  define para ese modelo, en LiteLLM. El perfil Gemini MUST definirlas para todo
+  ID dentro de las reglas (esquema de respuesta y razonamiento soportados), de
+  modo que `JSONAdapter` arme el mismo pedido para 3.x y 4 con o sin red. Los
+  perfiles `anthropic`, `azure`, `openai` y por defecto MUST NOT definirlas
+  (FR-002).
+
 Enmiendas (al Cierre):
 
 - FR-014 SPEC-103 MUST enmendarse: FR-002 resuelve las restricciones en el perfil
@@ -267,6 +299,12 @@ Enmiendas (al Cierre):
   `preview` puede cambiar o retirarse a mitad de un experimento y rompe la
   comparacion. Los `preview` siguen admitidos por las reglas (la generacion se
   lee del ID) y pueden usarse en tests sin red.
+- `medium` como nivel por defecto para todo modelo con razonamiento activo
+  (decision del usuario, 2026-12-05), aunque el default de Google varie (`high`
+  en `gemini-4-neon` y `gemini-4-hydrogen`, `minimal` en los flash-lite de 3.x):
+  las comparaciones entre modelos parten del mismo nivel.
+- `xhigh` solo donde Google lo acepta, como excepcion (decision del usuario,
+  2026-12-05): el vocabulario de effort ya lo incluye (SPEC-103 FR-008).
 - 2.5 solo como estudiante en SC-003 (decision del usuario, 2026-12-05): el unico
   2.5 estable disponible es `gemini-2.5-flash-lite`, debil como profesor.
 - Precio de 2027 para modelos con cambio de tarifa anunciado (decision del
@@ -279,7 +317,8 @@ Enmiendas (al Cierre):
 - SC-001 Para cada generacion, cada excepcion y cada combinacion valida de effort
   y razonamiento, el cuerpo HTTP interceptado (sin llamar a la API) de todos los
   caminos de llamada coincide con las reglas y no contiene parametros que el
-  modelo rechace.
+  modelo rechace; con `JSONAdapter`, un modelo 3.x y uno 4 reciben el mismo
+  mecanismo de salida estructurada.
 - SC-002 El 100% de las combinaciones invalidas falla al validar, antes de la
   primera llamada, nombrando modelo y parametro.
 - SC-003 El caso Email Urgency corre de punta a punta con API real en ambos
@@ -342,6 +381,9 @@ Enmiendas (al Cierre):
   solo estables, pero un usuario MAY configurarlos); una generacion nueva
   (por ejemplo una 4 con otro mecanismo) puede no seguir las reglas de 3+: lo
   detecta SC-001 al agregar su caso, y se registra como excepcion o generacion.
+- La generacion 4 rota rapido (`gemini-4-argon`: lanzado en octubre de 2026,
+  retirado el 15 de diciembre de 2026, redirige a `gemini-4-carbon`): revisar la
+  pagina de deprecaciones de Google antes de cada corrida de SC-003.
 - Si LiteLLM deja de pasar `thinkingConfig` intacto, el pedido cambia en
   silencio: lo detectan SC-001 y el contrato de FR-011.
 - La temperatura fija de 3+ hace mas ruidosas las comparaciones: medir con N
@@ -359,17 +401,19 @@ Enmiendas (al Cierre):
 | FR-004 | idem FR-003 (pendiente) |
 | FR-005 | idem FR-003 (pendiente) |
 | FR-006 | idem FR-003 (pendiente) |
-| FR-007 | perfil Gemini; `tests/test_litellm_regression.py` (pendiente) |
+| FR-007 | perfil Gemini (pendiente); `tests/test_litellm_regression.py::TestGeminiWireContract` (nivel LiteLLM, fase 1) |
 | FR-008 | idem FR-003 (pendiente) |
 | FR-009 | perfiles con conexion propia, `LLMConfig.from_env`/`validate`; `tests/test_role_connection.py` (pendiente) |
-| FR-010 | `tests/litellm_failure_payloads.py`, `tests/test_litellm_failure_mapping.py`, `tests/test_rate_limit_wait.py`, `tests/test_shared_usage.py`; deuda en `historial/sdd.md` si aplica (pendiente) |
-| FR-011 | `tests/test_lib_contracts.py`, `tests/test_dspy_engine.py` (pendiente) |
+| FR-010 | `tests/litellm_failure_payloads.py` (casos `gemini_*`, fase 1) recorridos por `tests/test_litellm_failure_mapping.py` y los demas consumidores; deuda D-041 y D-042 en `historial/sdd.md`; `tests/test_rate_limit_wait.py`, `tests/test_shared_usage.py` (pendiente) |
+| FR-011 | `tests/test_litellm_regression.py::TestGeminiModelMapAndDSPyPath` (fase 1); `tests/test_lib_contracts.py`, `tests/test_dspy_engine.py` (pendiente) |
 | FR-012 | `shared/analysis/roi_calculator.py` (`DEFAULT_PRICING`); `tests/test_describe_effective.py` (pendiente) |
 | FR-013 | `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py`; `tests/test_seed_protocol.py`, `tests/test_seed_triage.py` (pendiente) |
 | FR-014 | `specs/SPEC-103-proveedor-anthropic.md` (pendiente, Cierre) |
 | FR-015 | `specs/SPEC-106-roles-intercambiables.md` (pendiente, Cierre) |
 | FR-016 | `specs/SPEC-111-parametros-efectivos-registrados.md` (pendiente, Cierre) |
 | FR-017 | `docs/LLM_CONFIG.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/METADATA_REPRODUCIBILIDAD.md`, `dspy_gepa_poc/.env.example`, `gepa_standalone/.env.example` (pendiente) |
+| FR-018 | `shared/` (fijacion previa al import de `litellm`), `tests/conftest.py`; test de contrato en `tests/test_lib_contracts.py` (pendiente) |
+| FR-019 | `shared/llm/dspy_lm.py` (`CheckedEngine`), perfil Gemini; `tests/test_dspy_engine.py` (pendiente) |
 | SC-001 | `tests/test_gemini_rules.py`, `tests/test_litellm_regression.py` (pendiente) |
 | SC-002 | `tests/test_gemini_rules.py` (pendiente) |
 | SC-003 | corridas con API real registradas en `historial/sdd.md` (pendiente) |

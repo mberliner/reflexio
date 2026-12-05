@@ -22,6 +22,12 @@ Referencias:
 
 Los payloads HTTP, codigos de estado, mensajes y excepciones de transporte se
 conservan tal cual fueron probados en la verificacion del 2026-11-23.
+
+Gemini (SPEC-125 FR-010, fase 1, 2026-12-05): payloads armados con el formato de
+error de Google (`{"error": {"code", "message", "status", "details"}}`) y de
+respuesta de `generateContent`, verificados sin red contra el mismo stack; no
+son capturas de la API real. Las clases que no coinciden con la causa real
+llevan `debt_id` (D-041, D-042 en `historial/sdd.md`).
 """
 
 from __future__ import annotations
@@ -54,9 +60,13 @@ PROVIDER_KWARGS: dict[str, dict[str, Any]] = {
         "model": "anthropic/claude-sonnet-5-5",
         "api_key": "fake-anthropic-key",
     },
+    "gemini": {
+        "model": "gemini/gemini-3.8-flash",
+        "api_key": "fake-gemini-key",
+    },
 }
 
-ProviderName = Literal["azure", "openai", "anthropic"]
+ProviderName = Literal["azure", "openai", "anthropic", "gemini"]
 CaseTable = Literal["input_filter", "context_window", "http_200", "retry", "rate_limit"]
 CaseType = Literal["http_error", "http_200", "transport_error"]
 Spec104Class = Literal[
@@ -104,6 +114,9 @@ class FailurePayloadCase:
     expected_http_calls: dict[str, int] | None = None
     # Marca los casos que reflejan un bug o limite actual documentado en D-023
     d023_quirk: bool = False
+    # Deuda de `historial/sdd.md` que documenta una clase distinta de la causa real
+    # (fuera de D-023; p. ej. D-041 y D-042 de Gemini).
+    debt_id: str | None = None
     # SPEC-115 (tabla "rate_limit"): (segundos, cabecera de origen) que debe leer el
     # sistema de la respuesta; None = sin cabecera valida.
     expected_retry_after: tuple[float, str] | None = None
@@ -148,6 +161,46 @@ def _anth_200_body(
         "usage": {"input_tokens": 10, "output_tokens": 5},
         **(extra_root or {}),
     }
+
+
+def _gem_error(code: int, status: str, message: str, details: list[Any] | None = None):
+    error: dict[str, Any] = {"code": code, "message": message, "status": status}
+    if details is not None:
+        error["details"] = details
+    return {"error": error}
+
+
+_GEM_USAGE: dict[str, int] = {
+    "promptTokenCount": 10,
+    "candidatesTokenCount": 5,
+    "totalTokenCount": 15,
+}
+_GEM_SAFETY_RATINGS: list[dict[str, Any]] = [
+    {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "probability": "HIGH", "blocked": True}
+]
+
+
+def _gem_200_body(
+    candidates: list[dict[str, Any]] | None,
+    usage: dict[str, int] | None = _GEM_USAGE,
+    extra_root: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    body: dict[str, Any] = {"modelVersion": "gemini-3.8-flash", "responseId": "r1"}
+    if candidates is not None:
+        body["candidates"] = candidates
+    if usage is not None:
+        body["usageMetadata"] = usage
+    return {**body, **(extra_root or {})}
+
+
+def _gem_candidate(finish_reason: str, text: str | None) -> dict[str, Any]:
+    content: dict[str, Any] = {"role": "model"}
+    if text is not None:
+        content["parts"] = [{"text": text}]
+    candidate: dict[str, Any] = {"content": content, "finishReason": finish_reason, "index": 0}
+    if finish_reason not in ("STOP", "MAX_TOKENS"):
+        return {"finishReason": finish_reason, "index": 0, "safetyRatings": _GEM_SAFETY_RATINGS}
+    return candidate
 
 
 # ==================== Tabla 1: Filtros de entrada (HTTP 400) ====================
@@ -438,12 +491,48 @@ INPUT_FILTER_CASES: tuple[FailurePayloadCase, ...] = (
         expected_body_preserved=False,
         spec104_class="configuracion",
     ),
+    # Comportamiento actual de LiteLLM 1.108.5, no deseado: ver D-041. La causa es de
+    # entrada, pero sale como BadRequestError y aborta la corrida (configuracion).
+    FailurePayloadCase(
+        id="gemini_400_safety_block",
+        table="input_filter",
+        provider="gemini",
+        model=PROVIDER_KWARGS["gemini"]["model"],
+        case_type="http_error",
+        status_code=400,
+        headers=dict(JSON_HEADERS),
+        body=_gem_error(400, "INVALID_ARGUMENT", "The request was blocked due to safety reasons."),
+        expected_exception="BadRequestError",
+        expected_status_code=400,
+        expected_body_preserved=False,
+        spec104_class="configuracion",
+        debt_id="D-041",
+    ),
 )
 
 
 # ==================== Tabla 2: Ventana de contexto excedida ====================
 
 CONTEXT_WINDOW_CASES: tuple[FailurePayloadCase, ...] = (
+    FailurePayloadCase(
+        id="gemini_400_input_token_count",
+        table="context_window",
+        provider="gemini",
+        model=PROVIDER_KWARGS["gemini"]["model"],
+        case_type="http_error",
+        status_code=400,
+        headers=dict(JSON_HEADERS),
+        body=_gem_error(
+            400,
+            "INVALID_ARGUMENT",
+            "The input token count (1200000) exceeds the maximum number of tokens "
+            "allowed (1048576).",
+        ),
+        expected_exception="ContextWindowExceededError",
+        expected_status_code=400,
+        expected_body_preserved=False,
+        spec104_class="entrada",
+    ),
     FailurePayloadCase(
         id="azure_400_context_window_clasico",
         table="context_window",
@@ -1074,11 +1163,105 @@ HTTP_200_CASES: tuple[FailurePayloadCase, ...] = (
         expected_has_refusal_attr=False,
         spec104_class="sin_texto",
     ),
+    *(
+        FailurePayloadCase(
+            id=f"gemini_200_{slug}",
+            table="http_200",
+            provider="gemini",
+            model=PROVIDER_KWARGS["gemini"]["model"],
+            case_type="http_200",
+            status_code=200,
+            headers=dict(JSON_HEADERS),
+            body=body,
+            expected_finish_reason=finish_reason,
+            expected_content=content,
+            expected_refusal=None,
+            expected_has_refusal_attr=False,
+            expected_choice_psf=psf,
+            spec104_class=clase,
+        )
+        for slug, body, finish_reason, content, psf, clase in (
+            (
+                "normal",
+                _gem_200_body([_gem_candidate("STOP", "ok")]),
+                "stop",
+                "ok",
+                {"native_finish_reason": "STOP"},
+                "ok",
+            ),
+            # Pensamiento contado como salida una sola vez (SPEC-125 FR-010).
+            (
+                "stop_con_pensamiento",
+                _gem_200_body(
+                    [_gem_candidate("STOP", "ok")],
+                    {
+                        "promptTokenCount": 10,
+                        "candidatesTokenCount": 5,
+                        "thoughtsTokenCount": 100,
+                        "totalTokenCount": 115,
+                    },
+                ),
+                "stop",
+                "ok",
+                {"native_finish_reason": "STOP"},
+                "ok",
+            ),
+            (
+                "max_tokens_parcial",
+                _gem_200_body([_gem_candidate("MAX_TOKENS", "Partial answer")]),
+                "length",
+                "Partial answer",
+                {"native_finish_reason": "MAX_TOKENS"},
+                "presupuesto",
+            ),
+            # El limite de salida de Gemini incluye el pensamiento (SPEC-125 FR-008).
+            (
+                "max_tokens_solo_pensamiento",
+                _gem_200_body(
+                    [_gem_candidate("MAX_TOKENS", None)],
+                    {"promptTokenCount": 10, "thoughtsTokenCount": 16000, "totalTokenCount": 16010},
+                ),
+                "length",
+                None,
+                {"native_finish_reason": "MAX_TOKENS"},
+                "presupuesto",
+            ),
+            (
+                "safety",
+                _gem_200_body([_gem_candidate("SAFETY", None)]),
+                "content_filter",
+                None,
+                None,
+                "filtro_salida",
+            ),
+            (
+                "recitation",
+                _gem_200_body([_gem_candidate("RECITATION", None)]),
+                "content_filter",
+                None,
+                None,
+                "filtro_salida",
+            ),
+            (
+                "prompt_bloqueado",
+                _gem_200_body(
+                    None,
+                    {"promptTokenCount": 10, "totalTokenCount": 10},
+                    {"promptFeedback": {"blockReason": "SAFETY"}},
+                ),
+                "content_filter",
+                None,
+                None,
+                "filtro_salida",
+            ),
+        )
+    ),
 )
 
 
 # ==================== Tabla 4: Matriz de reintentos por error y proveedor ====================
-# Exactamente los 20 errores x 3 proveedores de probe_litellm_spec104.orig.py.
+# Exactamente los 20 errores x 3 proveedores de probe_litellm_spec104.orig.py, mas los
+# 11 de Gemini (SPEC-125 FR-010, formato de error de Google).
 
 _RETRY_SHARED_HTTP_PAYLOADS: dict[str, tuple[int, dict[str, Any]]] = {
     "400_generic": (400, {"error": {"message": "bad param", "type": "invalid_request_error"}}),
@@ -1166,6 +1349,57 @@ _RETRY_PROVIDER_400_PAYLOADS: dict[tuple[ProviderName, str], tuple[int, dict[str
                 "message": "prompt is too long: 205000 tokens > 200000 maximum",
             },
         },
+    ),
+}
+
+# Gemini (SPEC-125 FR-010): formato de error de Google. `200_prompt_bloqueado_sin_uso`
+# es un 200 que LiteLLM 1.108.5 no logra parsear y convierte en error (D-042).
+_RETRY_GEMINI_PAYLOADS: dict[str, tuple[int, dict[str, Any]]] = {
+    "400_invalid_argument": (
+        400,
+        _gem_error(400, "INVALID_ARGUMENT", "Invalid value at 'generation_config'"),
+    ),
+    "400_api_key_invalid": (
+        400,
+        _gem_error(
+            400,
+            "INVALID_ARGUMENT",
+            "API key not valid. Please pass a valid API key.",
+            [
+                {
+                    "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                    "reason": "API_KEY_INVALID",
+                    "domain": "googleapis.com",
+                }
+            ],
+        ),
+    ),
+    "403_perm": (403, _gem_error(403, "PERMISSION_DENIED", "Permission denied")),
+    "404_not_found": (
+        404,
+        _gem_error(404, "NOT_FOUND", "models/gemini-9 is not found for API version v1alpha"),
+    ),
+    "429_rate_limit": (
+        429,
+        _gem_error(
+            429,
+            "RESOURCE_EXHAUSTED",
+            "You exceeded your current quota.",
+            [{"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "17s"}],
+        ),
+    ),
+    "500_internal": (500, _gem_error(500, "INTERNAL", "An internal error has occurred.")),
+    "503_unavailable": (
+        503,
+        _gem_error(503, "UNAVAILABLE", "The model is overloaded. Please try again later."),
+    ),
+    "504_gw_timeout": (
+        504,
+        _gem_error(504, "DEADLINE_EXCEEDED", "Deadline expired before operation could complete."),
+    ),
+    "200_prompt_bloqueado_sin_uso": (
+        200,
+        {"promptFeedback": {"blockReason": "SAFETY"}, "modelVersion": "gemini-3.8-flash"},
     ),
 }
 
@@ -1990,7 +2224,154 @@ _RETRY_SPECS: tuple[
         _CALLS_1_1_4_4,
         False,
     ),
+    # --- Gemini (SPEC-125 FR-010) ---
+    (
+        "gemini",
+        "400_invalid_argument",
+        "BadRequestError",
+        400,
+        False,
+        False,
+        None,
+        None,
+        "configuracion",
+        _CALLS_1_1_4_4,
+        False,
+    ),
+    (
+        "gemini",
+        "400_api_key_invalid",
+        "AuthenticationError",
+        401,
+        False,
+        False,
+        None,
+        None,
+        "configuracion",
+        _CALLS_1_1_4_4,
+        False,
+    ),
+    (
+        "gemini",
+        "403_perm",
+        "BadRequestError",
+        403,
+        False,
+        False,
+        None,
+        None,
+        "configuracion",
+        _CALLS_1_1_4_4,
+        False,
+    ),
+    (
+        "gemini",
+        "404_not_found",
+        "NotFoundError",
+        404,
+        False,
+        False,
+        None,
+        None,
+        "configuracion",
+        _CALLS_1_1_4_4,
+        False,
+    ),
+    (
+        "gemini",
+        "429_rate_limit",
+        "RateLimitError",
+        429,
+        False,
+        False,
+        None,
+        None,
+        "infraestructura",
+        _CALLS_1_1_4_4,
+        False,
+    ),
+    (
+        "gemini",
+        "500_internal",
+        "InternalServerError",
+        500,
+        False,
+        False,
+        None,
+        None,
+        "infraestructura",
+        _CALLS_1_1_4_4,
+        False,
+    ),
+    (
+        "gemini",
+        "503_unavailable",
+        "InternalServerError",
+        500,
+        False,
+        False,
+        None,
+        None,
+        "infraestructura",
+        _CALLS_1_1_4_4,
+        False,
+    ),
+    (
+        "gemini",
+        "504_gw_timeout",
+        "Timeout",
+        504,
+        False,
+        False,
+        None,
+        None,
+        "infraestructura",
+        _CALLS_1_1_4_4,
+        False,
+    ),
+    (
+        "gemini",
+        "200_prompt_bloqueado_sin_uso",
+        "APIConnectionError",
+        500,
+        False,
+        False,
+        None,
+        None,
+        "infraestructura",
+        _CALLS_1_1_4_4,
+        False,
+    ),
+    (
+        "gemini",
+        "read_timeout",
+        "Timeout",
+        408,
+        False,
+        False,
+        None,
+        None,
+        "infraestructura",
+        _CALLS_1_1_4_4,
+        False,
+    ),
+    (
+        "gemini",
+        "connect_error",
+        "APIConnectionError",
+        500,
+        False,
+        False,
+        None,
+        None,
+        "infraestructura",
+        _CALLS_1_1_4_4,
+        False,
+    ),
 )
+
+
+_RETRY_DEBT_IDS: dict[str, str] = {"gemini_retry_200_prompt_bloqueado_sin_uso": "D-042"}
 
 
 def _build_retry_case(
@@ -2043,7 +2424,10 @@ def _build_retry_case(
             expected_http_calls=dict(calls),
             d023_quirk=d023_quirk,
         )
-    pair = _RETRY_PROVIDER_400_PAYLOADS.get((provider, slug))
+    if provider == "gemini":
+        pair = _RETRY_GEMINI_PAYLOADS[slug]
+    else:
+        pair = _RETRY_PROVIDER_400_PAYLOADS.get((provider, slug))
     if pair is None:
         pair = _RETRY_SHARED_HTTP_PAYLOADS[slug]
     status_code, payload = pair
@@ -2065,6 +2449,7 @@ def _build_retry_case(
         spec104_class=spec104_class,
         expected_http_calls=dict(calls),
         d023_quirk=d023_quirk,
+        debt_id=_RETRY_DEBT_IDS.get(case_id),
     )
 
 
@@ -2215,5 +2600,20 @@ RATE_LIMIT_CASES: tuple[FailurePayloadCase, ...] = (
         },
         None,
         expected_body_code="rate_limit_exceeded",
+    ),
+    # SPEC-125 FR-010 y D-040: la espera viene en el cuerpo (`RetryInfo.retryDelay`), sin
+    # cabecera; LiteLLM no la interpreta y el sistema usa el backoff sin cabecera.
+    _rate_limit_case(
+        "gemini_429_retry_info",
+        "gemini",
+        {},
+        _gem_error(
+            429,
+            "RESOURCE_EXHAUSTED",
+            "You exceeded your current quota.",
+            [{"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "17s"}],
+        ),
+        None,
+        expected_body_preserved=False,
     ),
 )

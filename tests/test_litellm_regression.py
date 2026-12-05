@@ -1,5 +1,6 @@
 """
-Offline regression tests for LiteLLM request serialization (Anthropic and Azure OpenAI).
+Offline regression tests for LiteLLM request serialization (Anthropic, Azure OpenAI
+and Gemini).
 
 Verifies wire-level HTTP payloads and headers built by the pinned LiteLLM version
 without making real network requests:
@@ -9,8 +10,13 @@ without making real network requests:
 - Anthropic support matrix (SPEC-103): models that preserve vs drop temperature.
 - Azure OpenAI Chat Completions payloads (max_tokens vs max_completion_tokens,
   temperature, deployment routing, api-version) directly and through LLMConfig.
+- Gemini via Google AI Studio (SPEC-125 FR-007, FR-009, FR-011, SC-001 at LiteLLM
+  level): `thinkingConfig` passed intact, `temperature` passed as-is (the repo must
+  omit it in 3+), `max_output_tokens`, host, key in header and `api_version`
+  dropped, `response_format` translation. Model IDs: the SC-003 candidate list.
 """
 
+import json
 from importlib.metadata import version as pkg_version
 from pathlib import Path
 from unittest import mock
@@ -19,6 +25,7 @@ import litellm
 import pytest
 
 from shared.llm.config import LLMConfig
+from tests.conftest import GEMINI_OK_BODY
 
 EXPECTED_LITELLM_VERSION = "1.108.5"
 EXPECTED_ANTHROPIC_VERSION_HEADER = "2023-06-01"
@@ -281,3 +288,171 @@ class TestAzureOpenAIWireRegression:
         assert body["temperature"] == 1.0
         assert body["max_completion_tokens"] == 16000
         assert "max_tokens" not in body
+
+
+# ==================== Gemini Wire Contract (SPEC-125, fase 1) ====================
+
+GEMINI_3_PLUS_IDS = [
+    "gemini-4-carbon",
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+]
+GEMINI_2_5_IDS = ["gemini-2.5-flash-lite"]
+GEMINI_HOST = "https://generativelanguage.googleapis.com/"
+
+
+def _gemini_completion(model: str, **kwargs):
+    return litellm.completion(
+        model=f"gemini/{model}",
+        messages=[{"role": "user", "content": "hi"}],
+        api_key="fake-gemini-key",
+        num_retries=0,
+        **kwargs,
+    )
+
+
+class TestGeminiWireContract:
+    @pytest.mark.parametrize("drop_params", [True, False])
+    @pytest.mark.parametrize(
+        ("model", "thinking_config"),
+        [
+            *[
+                (m, {"thinkingLevel": "medium", "includeThoughts": False})
+                for m in GEMINI_3_PLUS_IDS
+            ],
+            ("gemini-4-neon", {"thinkingLevel": "xhigh", "includeThoughts": False}),
+            *[(m, {"thinkingBudget": 1024, "includeThoughts": False}) for m in GEMINI_2_5_IDS],
+            *[(m, {"thinkingBudget": 0, "includeThoughts": False}) for m in GEMINI_2_5_IDS],
+        ],
+    )
+    def test_thinking_config_passed_intact(
+        self, capture_gemini_send, model, thinking_config, drop_params
+    ):
+        response = _gemini_completion(
+            model, max_tokens=16000, drop_params=drop_params, thinkingConfig=thinking_config
+        )
+
+        assert response.choices[0].message.content == "ok"
+        generation_config = capture_gemini_send.requests[0]["body"]["generationConfig"]
+        assert generation_config["thinkingConfig"] == thinking_config
+        assert generation_config["max_output_tokens"] == 16000
+        assert "max_tokens" not in generation_config
+
+    @pytest.mark.parametrize("model", GEMINI_3_PLUS_IDS + GEMINI_2_5_IDS)
+    def test_temperature_sent_as_is_so_profile_must_omit_it(self, capture_gemini_send, model):
+        # LiteLLM no la quita en 3+ ni con drop_params: omitirla es tarea del repo (FR-004).
+        _gemini_completion(model, max_tokens=100, temperature=0.1, drop_params=True)
+
+        assert capture_gemini_send.requests[0]["body"]["generationConfig"]["temperature"] == 0.1
+
+    def test_no_thinking_config_unless_sent(self, capture_gemini_send):
+        # Sin `thinkingConfig` ni `reasoning_effort`, LiteLLM no agrega nada (FR-007).
+        _gemini_completion("gemini-3.8-flash", max_tokens=100, drop_params=True)
+
+        assert "thinkingConfig" not in capture_gemini_send.requests[0]["body"]["generationConfig"]
+
+    @pytest.mark.parametrize("model", GEMINI_3_PLUS_IDS + GEMINI_2_5_IDS)
+    def test_host_key_header_and_api_version_dropped(self, capture_gemini_send, model):
+        _gemini_completion(
+            model, max_tokens=100, drop_params=True, api_version="2024-02-15-preview"
+        )
+
+        sent = capture_gemini_send.requests[0]
+        assert sent["url"].startswith(GEMINI_HOST)
+        assert sent["url"].endswith(f"/models/{model}:generateContent")
+        assert sent["headers"]["x-goog-api-key"] == "fake-gemini-key"
+        assert "fake-gemini-key" not in sent["url"]
+        assert "api_version" not in json.dumps(sent["body"])
+        assert "2024-02-15-preview" not in sent["url"]
+
+    def test_response_format_json_schema_translated(self, capture_gemini_send):
+        schema = {
+            "type": "object",
+            "properties": {"answer": {"type": "string"}},
+            "required": ["answer"],
+            "additionalProperties": False,
+        }
+        _gemini_completion(
+            "gemini-3.8-flash",
+            max_tokens=100,
+            drop_params=True,
+            response_format={
+                "type": "json_schema",
+                "json_schema": {"name": "response", "schema": schema, "strict": True},
+            },
+        )
+
+        generation_config = capture_gemini_send.requests[0]["body"]["generationConfig"]
+        assert generation_config["response_mime_type"] == "application/json"
+        assert generation_config["response_json_schema"] == schema
+
+    def test_response_format_json_object_translated(self, capture_gemini_send):
+        _gemini_completion(
+            "gemini-3.8-flash",
+            max_tokens=100,
+            drop_params=True,
+            response_format={"type": "json_object"},
+        )
+
+        generation_config = capture_gemini_send.requests[0]["body"]["generationConfig"]
+        assert generation_config["response_mime_type"] == "application/json"
+        assert "response_json_schema" not in generation_config
+
+
+class TestGeminiModelMapAndDSPyPath:
+    """
+    Mapa de modelos que trae LiteLLM 1.108.5 y camino de DSPy con `JSONAdapter`
+    (SPEC-125 FR-011, FR-018 y FR-019). El mapa incluido en el paquete no conoce la
+    generacion 4: sin FR-019 su salida estructurada dependeria de bajar el mapa
+    remoto. Si una version nueva de LiteLLM la incluye, este test falla y hay que
+    revisar FR-019.
+    """
+
+    @staticmethod
+    def _bundled_map() -> dict:
+        from importlib.resources import files
+
+        raw = files("litellm").joinpath("model_prices_and_context_window_backup.json")
+        return json.loads(raw.read_bytes())
+
+    @pytest.mark.parametrize("model", GEMINI_3_PLUS_IDS[3:] + GEMINI_2_5_IDS)
+    def test_bundled_map_knows_gemini_2_5_and_3_x(self, model):
+        entry = self._bundled_map()[f"gemini/{model}"]
+
+        assert entry["supports_reasoning"] is True
+        assert entry["supports_response_schema"] is True
+
+    @pytest.mark.parametrize("model", GEMINI_3_PLUS_IDS[:3])
+    def test_bundled_map_does_not_know_gemini_4(self, model):
+        assert f"gemini/{model}" not in self._bundled_map()
+
+    def test_json_adapter_sends_schema_for_known_model(self, capture_gemini_send):
+        import dspy
+
+        class QA(dspy.Signature):
+            question: str = dspy.InputField()
+            answer: str = dspy.OutputField()
+
+        capture_gemini_send.response_body = {
+            **GEMINI_OK_BODY,
+            "candidates": [
+                {
+                    "content": {"parts": [{"text": '{"answer": "x"}'}], "role": "model"},
+                    "finishReason": "STOP",
+                    "index": 0,
+                }
+            ],
+        }
+        lm = LLMConfig(
+            model="gemini/gemini-3.8-flash", api_key="fake-gemini-key", role="task", cache=False
+        ).get_dspy_lm()
+        with dspy.context(lm=lm, adapter=dspy.JSONAdapter()):
+            assert dspy.Predict(QA)(question="q").answer == "x"
+
+        generation_config = capture_gemini_send.requests[0]["body"]["generationConfig"]
+        assert generation_config["response_mime_type"] == "application/json"
+        assert generation_config["response_json_schema"]["required"] == ["answer"]

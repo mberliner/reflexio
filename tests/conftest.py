@@ -391,6 +391,59 @@ def capture_anthropic_post(monkeypatch):
     return captured
 
 
+GEMINI_OK_BODY: dict = {
+    "candidates": [
+        {
+            "content": {"parts": [{"text": "ok"}], "role": "model"},
+            "finishReason": "STOP",
+            "index": 0,
+        }
+    ],
+    "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 1, "totalTokenCount": 2},
+    "modelVersion": "m",
+}
+
+
+class GeminiCapture:
+    """POSTs interceptados (`requests`) y cuerpo 200 que se responde (`response_body`)."""
+
+    def __init__(self) -> None:
+        self.requests: list[dict] = []
+        self.response_body: dict = GEMINI_OK_BODY
+
+
+@pytest.fixture
+def capture_gemini_send(monkeypatch) -> GeminiCapture:
+    """
+    Intercept `httpx.Client.send` for Gemini (`gemini/`) calls without touching the
+    network: records URL, headers and JSON body of every POST and answers 200 with
+    `response_body`.
+    """
+    import httpx
+
+    capture = GeminiCapture()
+
+    def fake_send(self, request, *args, **kwargs):
+        if request.method != "POST":
+            return httpx.Response(404, request=request)
+        capture.requests.append(
+            {
+                "url": str(request.url),
+                "headers": {k.lower(): v for k, v in request.headers.items()},
+                "body": json.loads(request.content),
+            }
+        )
+        return httpx.Response(
+            200,
+            headers={"content-type": "application/json"},
+            content=json.dumps(capture.response_body).encode("utf-8"),
+            request=request,
+        )
+
+    monkeypatch.setattr(httpx.Client, "send", fake_send)
+    return capture
+
+
 @pytest.fixture
 def capture_azure_post(monkeypatch):
     """Intercept SyncAPIClient.post for Azure OpenAI calls without touching the network."""
