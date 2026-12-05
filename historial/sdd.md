@@ -68,6 +68,27 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-05 (cont.) — SPEC-125: corridas reales solo con modelos estables
+
+- Decision del usuario: las corridas de SC-003 usan solo modelos Gemini estables (ni
+  `preview`, ni `experimental`, ni alias movil), tomados de un listado que aporta el
+  usuario. SC-003 y Decisiones de la spec lo fijan; las reglas siguen admitiendo
+  `preview` para quien lo configure.
+- Plan: la fase 1 produce la lista de modelos (ID, generacion, estado, excepciones,
+  precio, rol, costo estimado de SC-003) y para hasta que el usuario la apruebe; la
+  fase 4 (precios) no empieza sin ella.
+
+```
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-125 (SC-003, Decisiones, Riesgos), docs/plans/PLAN_SPEC-125
+- Incluye/Excluye verificado: incluye spec, plan e historial; excluye la lista concreta (pendiente del usuario)
+- Validaciones aplicadas: la restriccion aplica a corridas, no a las reglas ni a tests sin red; sin emoticones
+- SSOT afectado: specs/SPEC-125-proveedor-gemini.md, docs/plans/PLAN_SPEC-125_proveedor_gemini.md, historial/sdd.md
+- Derivados a revisar: precios de la fase 4 sobre la lista aprobada
+- Deuda arrastrada: ninguna nueva
+- Riesgos/reservas: un modelo del listado puede no tener precio publicado o pasar a deprecado; se resuelve en la fase 1
+```
+
 ### 2026-12-05 — SPEC-125 iteracion 3: consistencia con el codigo (draft)
 
 - Revision externa de la iteracion 2 contra el codigo y las suites vigentes. Hallazgos

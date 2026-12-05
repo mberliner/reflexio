@@ -263,6 +263,10 @@ Enmiendas (al Cierre):
   dentro del mismo modelo, y el detalle exacto queda en `thinking_param`.
 - Perfiles en modulo propio y no en `config.py` (decision del usuario,
   2026-12-04): agregar un proveedor no agrega ramas al codigo comun.
+- Corridas reales solo con modelos estables (decision del usuario, 2026-12-05): un
+  `preview` puede cambiar o retirarse a mitad de un experimento y rompe la
+  comparacion. Los `preview` siguen admitidos por las reglas (la generacion se
+  lee del ID) y pueden usarse en tests sin red.
 
 ## Criterios de exito (medibles, agnosticos a tecnologia)
 
@@ -275,7 +279,9 @@ Enmiendas (al Cierre):
 - SC-003 El caso Email Urgency corre de punta a punta con API real en ambos
   subproyectos con al menos un modelo por generacion como estudiante y profesor,
   mas una corrida mixta (Gemini estudiante, otro proveedor profesor), con 0
-  errores 4xx. Gasto total MUST NOT superar USD 5, estimado antes de lanzar.
+  errores 4xx. Los modelos MUST ser estables segun Google (ni `preview` ni
+  `experimental` ni alias movil) y salir de la lista aprobada por el usuario.
+  Gasto total MUST NOT superar USD 5, estimado antes de lanzar.
 - SC-004 En esas corridas, menos del 1% de las predicciones terminan sin texto o
   cortadas, y todas aparecen en el log con su clase y causa.
 - SC-005 El costo de cada corrida de SC-003 sale del uso medido y de la tabla de
@@ -326,7 +332,8 @@ Enmiendas (al Cierre):
 
 ## Riesgos
 
-- Los modelos `preview` cambian o se retiran con poco aviso; una generacion nueva
+- Los modelos `preview` cambian o se retiran con poco aviso (por eso SC-003 usa
+  solo estables, pero un usuario MAY configurarlos); una generacion nueva
   (por ejemplo una 4 con otro mecanismo) puede no seguir las reglas de 3+: lo
   detecta SC-001 al agregar su caso, y se registra como excepcion o generacion.
 - Si LiteLLM deja de pasar `thinkingConfig` intacto, el pedido cambia en
