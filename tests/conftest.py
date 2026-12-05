@@ -10,6 +10,10 @@ import threading
 from collections.abc import Callable, Iterator
 from unittest.mock import MagicMock
 
+# isort: off
+import shared  # noqa: F401  (SPEC-125 FR-018: fija el mapa local antes de importar litellm)
+
+# isort: on
 import litellm
 import openai._base_client as openai_base_client
 import pytest

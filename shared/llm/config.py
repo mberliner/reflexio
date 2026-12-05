@@ -8,21 +8,18 @@ Provides a unified configuration dataclass that works with both:
 
 import logging
 import os
-import re
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from typing import Any, Literal
+from typing import Any
+
+# Reexportados (SPEC-125 FR-001): las suites y modulos vigentes los importan de aca.
+from .providers import ConstrainedParams, ProviderProfile, profile_for
+from .providers import provider_of as provider_of
+from .providers.anthropic import ANTHROPIC_FAMILIES as ANTHROPIC_FAMILIES
+from .providers.anthropic import resolve_anthropic_family as resolve_anthropic_family
+from .providers.anthropic import strip_snapshot_suffix as strip_snapshot_suffix
 
 logger = logging.getLogger(__name__)
-
-# Same regex DSPy uses internally to detect reasoning models (o1/3/4/5, gpt-5 family).
-# El sufijo de la familia gpt-5 admite tanto '-' (gpt-5-mini) como '.' para versiones
-# menores con punto (gpt-5.4, gpt-5.4-mini): ambos exigen temperature=1.0.
-_REASONING_MODEL_PATTERN = re.compile(
-    r"^(?:o[1345](?:-(?:mini|nano|pro))?(?:-\d{4}-\d{2}-\d{2})?|gpt-5(?!-chat)(?:[.-].*)?)$"
-)
-_REASONING_TEMPERATURE = 1.0
-_REASONING_MIN_MAX_TOKENS = 16000
 
 
 def complete_text(kwargs: dict[str, Any], messages: list[dict[str, Any]], role: str) -> str:
@@ -44,96 +41,6 @@ def is_empty_text(content: Any) -> bool:
     return content is None or not str(content).strip()
 
 
-def _is_reasoning(model: str) -> bool:
-    return bool(_REASONING_MODEL_PATTERN.match(model.split("/")[-1].lower()))
-
-
-# ==================== SPEC-103: matriz de soporte Anthropic (FR-001, FR-002) ====================
-# Unico lugar del codigo que implementa la matriz de specs/SPEC-103-proveedor-anthropic.md.
-# Esqueleto de la subfase 1b: la tabla es definitiva; las funciones las implementa 1c.
-
-_ANTHROPIC_PREFIX = "anthropic/"
-# Orden canonico de effort: se usa para listar valores aceptados y comparar contra
-# off_max_effort. Los frozenset de la tabla no tienen orden.
-_EFFORTS: tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
-_DEFAULT_EFFORT = "medium"
-_THINKING_VALUES: tuple[str, ...] = ("default", "off")
-_SNAPSHOT_SUFFIX = re.compile(r"-\d{8}$")
-
-
-def strip_snapshot_suffix(model: str) -> str:
-    """Quita un sufijo de snapshot `-YYYYMMDD` (exactamente 8 digitos al final)."""
-    return _SNAPSHOT_SUFFIX.sub("", model)
-
-
-ReasoningDefault = Literal["off", "adaptive", "always"]
-OffMechanism = Literal["noop", "disabled", "between_tools"]
-
-
-@dataclass(frozen=True)
-class AnthropicFamily:
-    """
-    Una fila de la matriz de soporte de SPEC-103.
-
-    Attributes:
-        aliases: IDs sin prefijo `anthropic/` ni sufijo de snapshot que comparten fila.
-        sends_temperature: False = `temperature` se quita de los kwargs (FR-003).
-        efforts: Valores de `output_config.effort` aceptados; None = el modelo no
-            acepta effort y no se envia nada (FR-004).
-        default_reasoning: Razonamiento si no se configura: "off" (apagado),
-            "adaptive" o "always" (siempre activo). Con "adaptive"/"always" y
-            thinking != "off" se eleva `max_tokens` (FR-006).
-        off_mechanism: Que envia `LLM_THINKING_<ROL>=off`: "noop" (nada),
-            "disabled" / "between_tools" (`thinking={"type": <valor>}`); None = no
-            se permite apagar (error al validar, FR-005).
-        off_max_effort: Tope de effort cuando thinking == "off" (comparado con
-            `_EFFORTS`); None = sin tope. Solo tiene sentido si off_mechanism no es None.
-    """
-
-    aliases: tuple[str, ...]
-    sends_temperature: bool
-    efforts: frozenset[str] | None
-    default_reasoning: ReasoningDefault
-    off_mechanism: OffMechanism | None
-    off_max_effort: str | None = None
-
-
-_EFFORTS_LOW_HIGH = frozenset({"low", "medium", "high"})
-_EFFORTS_LOW_MAX_NO_XHIGH = frozenset({"low", "medium", "high", "max"})
-_EFFORTS_ALL = frozenset(_EFFORTS)
-
-ANTHROPIC_FAMILIES: tuple[AnthropicFamily, ...] = (
-    AnthropicFamily(("claude-haiku-4-5",), True, None, "off", "noop"),
-    AnthropicFamily(("claude-opus-4-5",), True, _EFFORTS_LOW_HIGH, "off", "noop"),
-    AnthropicFamily(("claude-sonnet-4-6",), True, _EFFORTS_LOW_MAX_NO_XHIGH, "off", "noop"),
-    AnthropicFamily(("claude-opus-4-6",), True, _EFFORTS_LOW_MAX_NO_XHIGH, "off", "noop"),
-    AnthropicFamily(("claude-opus-4-7", "claude-opus-4-8"), False, _EFFORTS_ALL, "off", "noop"),
-    AnthropicFamily(("claude-sonnet-5",), False, _EFFORTS_ALL, "adaptive", "disabled"),
-    AnthropicFamily(("claude-opus-5",), False, _EFFORTS_ALL, "adaptive", "disabled", "high"),
-    AnthropicFamily(("claude-haiku-5-5",), False, _EFFORTS_ALL, "adaptive", "disabled", "high"),
-    AnthropicFamily(
-        ("claude-sonnet-5-5",), False, _EFFORTS_ALL, "adaptive", "between_tools", "high"
-    ),
-    AnthropicFamily(("claude-opus-5-5",), False, _EFFORTS_ALL, "adaptive", None),
-    AnthropicFamily(
-        ("claude-fable-5", "claude-fable-5-1", "claude-fable-5-2"),
-        False,
-        _EFFORTS_ALL,
-        "always",
-        None,
-    ),
-)
-
-
-def provider_of(model: str) -> str:
-    """
-    Proveedor de un modelo (SPEC-106 D1): prefijo antes de la primera `/` en
-    minusculas; sin `/` es `openai` (convencion de LiteLLM). Unica fuente del
-    proveedor para `config.py`, `errors.py` y `dspy_lm.py`.
-    """
-    return model.split("/", 1)[0].lower() if "/" in model else "openai"
-
-
 def effective_reasoning(
     model: str, effort: str | None, thinking: str | None, role: str
 ) -> tuple[str | None, str | None]:
@@ -153,52 +60,11 @@ def effective_reasoning(
     return params["effort"], params["thinking"]
 
 
-_PROVIDER_DEFAULT_HOSTS = {"openai": "api.openai.com", "anthropic": "api.anthropic.com"}
-
-
 def _env(name: str) -> str | None:
     """Variable de entorno con `strip()`; vacia cuenta como no definida (FR-001)."""
     value = os.getenv(name)
     value = value.strip() if value else ""
     return value or None
-
-
-def _is_anthropic(model: str) -> bool:
-    """
-    True si `model` usa el proveedor Anthropic directo (prefijo `anthropic/`).
-
-    La rama Anthropic de `apply_constraints` y los avisos de `validate()` se
-    activan solo con este prefijo; IDs `claude-*` sin prefijo no se tratan como
-    Anthropic en el armado de kwargs (FR-001 habla de `anthropic/<id>`).
-    """
-    return model.startswith(_ANTHROPIC_PREFIX)
-
-
-def resolve_anthropic_family(model: str) -> AnthropicFamily | None:
-    """
-    Resuelve un ID de modelo a su fila de la matriz (D2).
-
-    Pasos: quitar el prefijo `anthropic/` si esta; si queda otro prefijo con "/"
-    (p. ej. `azure/...`) devolver None; quitar un sufijo de snapshot `-YYYYMMDD`
-    (`strip_snapshot_suffix`, exactamente 8 digitos al final); buscar coincidencia
-    exacta en `AnthropicFamily.aliases`. Sin prefijos parciales:
-    `claude-opus-5` no resuelve `claude-opus-5-5`, y `claude-opus-5-5-preview` o
-    `claude-opus-5-5-2026` devuelven None. Acepta IDs sin prefijo (lo usa
-    `normalize_model` en 3b para precios).
-
-    Returns:
-        La instancia de `ANTHROPIC_FAMILIES` (misma identidad para alias,
-        alias compartidos y snapshots de una fila) o None fuera de la matriz.
-    """
-    if model.startswith(_ANTHROPIC_PREFIX):
-        model = model[len(_ANTHROPIC_PREFIX) :]
-    if "/" in model:
-        return None
-    model = strip_snapshot_suffix(model)
-    for family in ANTHROPIC_FAMILIES:
-        if model in family.aliases:
-            return family
-    return None
 
 
 _JUDGE_ROLE_VARS = (
@@ -274,15 +140,21 @@ class LLMConfig:
     # SPEC-106 D13: rol cuyas variables de entorno se usaron (None = el propio `role`).
     # El juez heredado del profesor lo fija en "reflection".
     env_role: str | None = field(default=None, repr=False, compare=False)
-    # True si hay LLM_API_BASE global que este rol `anthropic/` no hereda (aviso D3).
+    # True si hay LLM_API_BASE global que este rol no hereda por tener endpoint propio
+    # (perfil con `own_endpoint`, aviso de SPEC-106 D3).
     _global_base_ignored: bool = field(default=False, init=False, repr=False, compare=False)
     # Aviso de arranque una sola vez por config (D5).
     _warned: bool = field(default=False, init=False, repr=False, compare=False)
 
     @property
+    def profile(self) -> ProviderProfile:
+        """Perfil del proveedor del modelo (SPEC-125 FR-001)."""
+        return profile_for(self.model)
+
+    @property
     def is_reasoning_model(self) -> bool:
         """True when the model requires temperature=1.0 and max_tokens>=16000."""
-        return _is_reasoning(self.model)
+        return self.profile.is_reasoning(self.model)
 
     def _param_names(self) -> tuple[str, str]:
         suffix = (self.env_role or self.role).upper()
@@ -290,101 +162,36 @@ class LLMConfig:
 
     def _check_params(self) -> None:
         """
-        Reglas de validez de effort/thinking (D5), sin avisos.
-
-        El orden de chequeo define que parametro nombra el error.
+        Reglas de validez de effort/thinking (D5), sin avisos: las del perfil.
 
         Raises:
             LLMConfigError: combinacion invalida para el modelo.
         """
-        from .errors import LLMConfigError
-
         effort_var, thinking_var = self._param_names()
-        if self.effort is not None and self.effort not in _EFFORTS:
-            raise LLMConfigError(
-                f"{effort_var}={self.effort!r} is not valid for {self.model} "
-                f"(role {self.role}). Accepted: {', '.join(_EFFORTS)}",
-                self.model,
-                effort_var,
-                _EFFORTS,
-            )
-        if self.thinking not in _THINKING_VALUES:
-            raise LLMConfigError(
-                f"{thinking_var}={self.thinking!r} is not valid for {self.model} "
-                f"(role {self.role}). Accepted: {', '.join(_THINKING_VALUES)}",
-                self.model,
-                thinking_var,
-                _THINKING_VALUES,
-            )
-        family = resolve_anthropic_family(self.model) if _is_anthropic(self.model) else None
-        if family is None:
-            return
-
-        if self.effort is not None and family.efforts is None:
-            raise LLMConfigError(
-                f"{effort_var} is set but {self.model} (role {self.role}) does not accept effort",
-                self.model,
-                effort_var,
-            )
-        if self.effort is not None and family.efforts is not None:
-            if self.effort not in family.efforts:
-                accepted = [e for e in _EFFORTS if e in family.efforts]
-                raise LLMConfigError(
-                    f"{effort_var}={self.effort!r} is not accepted by {self.model} "
-                    f"(role {self.role}). Accepted: {', '.join(accepted)}",
-                    self.model,
-                    effort_var,
-                    accepted,
-                )
-        if self.thinking == "off":
-            if family.off_mechanism is None:
-                raise LLMConfigError(
-                    f"{thinking_var}=off is not supported by {self.model} "
-                    f"(role {self.role}): reasoning cannot be turned off",
-                    self.model,
-                    thinking_var,
-                    ["default"],
-                )
-            if family.off_max_effort is not None:
-                effective = self.effort or _DEFAULT_EFFORT
-                if _EFFORTS.index(effective) > _EFFORTS.index(family.off_max_effort):
-                    allowed = list(_EFFORTS[: _EFFORTS.index(family.off_max_effort) + 1])
-                    raise LLMConfigError(
-                        f"{thinking_var}=off with effort {effective!r} is not supported by "
-                        f"{self.model} (role {self.role}): with thinking off, "
-                        f"{effort_var} must be one of {', '.join(allowed)}",
-                        self.model,
-                        thinking_var,
-                        ["default"],
-                    )
+        self.profile.validate_params(
+            self.model, self.role, self.effort, self.thinking, effort_var, thinking_var
+        )
 
     def _warn_once(self) -> None:
-        """Avisos de arranque (D5): ID fuera de la matriz y LLM_API_BASE ignorado."""
-        if self._warned or not _is_anthropic(self.model):
+        """Avisos de arranque del perfil (D5), una sola vez por config."""
+        if self._warned:
             return
         self._warned = True
         effort_var, thinking_var = self._param_names()
-        if resolve_anthropic_family(self.model) is None:
-            logger.warning(
-                "Model %s is not in the SPEC-103 support matrix: sent without "
-                "restrictions (temperature, max_tokens as configured); %s and %s are "
-                "not sent.",
-                self.model,
-                effort_var,
-                thinking_var,
-            )
-        if self._global_base_ignored:
-            logger.warning(
-                "LLM_API_BASE is not inherited by role %s (%s): the global is not sent to "
-                "Anthropic. Set LLM_API_BASE_%s to use a gateway.",
-                self.role,
-                self.model,
-                self.role.upper(),
-            )
+        warnings = self.profile.startup_warnings(
+            self.model, self.role, effort_var, thinking_var, self._global_base_ignored
+        )
+        for message in warnings:
+            logger.warning("%s", message)
+
+    def _constrained(self, kwargs: dict[str, Any]) -> ConstrainedParams:
+        """Valida effort/thinking y aplica las restricciones del perfil (un solo calculo)."""
+        self._check_params()
+        return self.profile.constrain(kwargs, self.model, self.effort, self.thinking)
 
     def apply_constraints(self, kwargs: dict[str, Any]) -> dict[str, Any]:
         """
-        Punto unico de restricciones por modelo (SPEC-103 D4, FR-002 a FR-007).
+        Punto unico de restricciones por modelo (SPEC-103 D4, SPEC-125 FR-001).
 
         Devuelve un dict NUEVO; nunca muta `kwargs`. Es idempotente:
         `apply_constraints(apply_constraints(k)) == apply_constraints(k)`, asi los
@@ -393,71 +200,33 @@ class LLMConfig:
 
         Antes de transformar llama a `_check_params()` (misma regla que
         `validate()`, sin avisos): ningun camino envia una combinacion invalida
-        aunque el entry point no haya llamado a `validate()`.
-
-        - Rama OpenAI/Azure (no `anthropic/`): conducta actual de reasoning models
-          (temperature=1.0, max_tokens>=16000); el resto intacto (SC-006). effort y
-          thinking no se envian.
-        - Rama `anthropic/` (siempre): quita `api_version`; conserva `api_base` (solo
-          llega desde `LLM_API_BASE_<ROL>`, explicito; SPEC-106 D3).
-        - Rama `anthropic/` en la matriz (familia resuelta):
-          1. quita `temperature` si `not family.sends_temperature` (FR-003);
-          2. si `family.efforts` no es None: `output_config={"effort": effort or
-             "medium"}` (FR-004; nunca `reasoning_effort`);
-          3. si thinking == "off" y off_mechanism es "disabled"/"between_tools":
-             `thinking={"type": off_mechanism}` (FR-005; "noop" no envia nada);
-          4. si default_reasoning != "off" y thinking != "off": `max_tokens =
-             max(max_tokens or 0, _REASONING_MIN_MAX_TOKENS)` (FR-006).
-        - Rama `anthropic/` fuera de la matriz: solo lo de FR-007 (sin restricciones,
-          effort/thinking no se envian; FR-001).
+        aunque el entry point no haya llamado a `validate()`. Las restricciones
+        son las del perfil del proveedor (`shared/llm/providers/`).
 
         Raises:
             LLMConfigError: si effort/thinking son invalidos para el modelo.
         """
-        self._check_params()
-        result = dict(kwargs)
-
-        if not _is_anthropic(self.model):
-            if self.is_reasoning_model:
-                result["temperature"] = _REASONING_TEMPERATURE
-                if (result.get("max_tokens") or 0) < _REASONING_MIN_MAX_TOKENS:
-                    result["max_tokens"] = _REASONING_MIN_MAX_TOKENS
-            return result
-
-        result.pop("api_version", None)
-        family = resolve_anthropic_family(self.model)
-        if family is None:
-            return result
-
-        if not family.sends_temperature:
-            result.pop("temperature", None)
-        if family.efforts is not None:
-            result["output_config"] = {"effort": self.effort or _DEFAULT_EFFORT}
-        if self.thinking == "off" and family.off_mechanism in ("disabled", "between_tools"):
-            result["thinking"] = {"type": family.off_mechanism}
-        if family.default_reasoning != "off" and self.thinking != "off":
-            result["max_tokens"] = max(result.get("max_tokens") or 0, _REASONING_MIN_MAX_TOKENS)
-        return result
+        return self._constrained(kwargs).kwargs
 
     def effective_params(self, max_tokens: int | None = None) -> dict[str, Any]:
         """
         Parametros efectivos que se envian (SPEC-103 D6, FR-010, FR-012).
 
         Arma los kwargs base (sin restricciones), aplica `max_tokens` por llamada si
-        viene (valor del adapter, FR-010) y despues `apply_constraints`. Lo usan
-        `describe()` (4a) y `collect_model_info` (4b).
+        viene (valor del adapter, FR-010) y despues las restricciones del perfil.
+        Lo usan `describe()` (4a) y `collect_model_info` (4b).
 
         Returns:
             Dict con claves fijas:
             - model: ID tal cual se configuro.
             - temperature: valor enviado; None si se omite.
             - temperature_requested: valor de config.
-            - temperature_omitted: True si la familia no la envia.
-            - effort: valor de `output_config.effort` enviado; None si no se envia.
+            - temperature_omitted: True si el perfil no la envia.
+            - effort: effort enviado; None si no se envia.
             - thinking: modo de razonamiento efectivo: "adaptive", "always" u "off";
-              None si no se sabe (OpenAI/Azure no reasoning o `anthropic/` fuera de
-              la matriz). Para OpenAI reasoning models: "always".
-            - thinking_param: dict `thinking` enviado o None.
+              None si no se sabe (modelo sin razonamiento conocido o fuera de las
+              reglas de su perfil). Para OpenAI reasoning models: "always".
+            - thinking_param: parametro de razonamiento enviado o None.
             - max_tokens: valor enviado (tras FR-006).
             - max_tokens_requested: `max_tokens` del argumento o, si es None, de config.
             - provider: proveedor del modelo (`provider_of`, SPEC-106 D1).
@@ -466,27 +235,17 @@ class LLMConfig:
         base = self._base_kwargs()
         requested = self.max_tokens if max_tokens is None else max_tokens
         base["max_tokens"] = requested
-        sent = self.apply_constraints(base)
-
-        mode: str | None = None
-        if _is_anthropic(self.model):
-            family = resolve_anthropic_family(self.model)
-            if family is not None:
-                if self.thinking == "off":
-                    mode = "off"
-                else:
-                    mode = family.default_reasoning
-        elif self.is_reasoning_model:
-            mode = "always"
+        constrained = self._constrained(base)
+        sent = constrained.kwargs
 
         return {
             "model": self.model,
             "temperature": sent.get("temperature"),
             "temperature_requested": self.temperature,
             "temperature_omitted": "temperature" not in sent,
-            "effort": (sent.get("output_config") or {}).get("effort"),
-            "thinking": mode,
-            "thinking_param": sent.get("thinking"),
+            "effort": constrained.effort,
+            "thinking": constrained.thinking,
+            "thinking_param": constrained.thinking_param,
             "max_tokens": sent.get("max_tokens"),
             "max_tokens_requested": requested,
             "provider": provider_of(self.model),
@@ -604,7 +363,8 @@ class LLMConfig:
         anchor = provider_of(task_model) if task_model else None
         provider = provider_of(model)
         inherits = bool(model) and anchor is not None and provider == anchor
-        is_anthropic = bool(model) and provider == "anthropic"
+        # Perfil con endpoint propio (SPEC-125 FR-001): no hereda base ni version globales.
+        own_endpoint = bool(model) and profile_for(model).own_endpoint
         sources: dict[str, str] = {"model": f"LLM_MODEL_{suffix}" if model else "unset"}
 
         def _resolve(field_name: str, role_var: str, global_var: str, allow_global: bool):
@@ -618,15 +378,15 @@ class LLMConfig:
 
         api_key = _resolve("api_key", f"LLM_API_KEY_{suffix}", "LLM_API_KEY", inherits)
         api_base = _resolve(
-            "api_base", f"LLM_API_BASE_{suffix}", "LLM_API_BASE", inherits and not is_anthropic
+            "api_base", f"LLM_API_BASE_{suffix}", "LLM_API_BASE", inherits and not own_endpoint
         )
         api_version = _resolve(
             "api_version",
             f"LLM_API_VERSION_{suffix}",
             "LLM_API_VERSION",
-            inherits and not is_anthropic,
+            inherits and not own_endpoint,
         )
-        if api_version is None and inherits and not is_anthropic:
+        if api_version is None and inherits and not own_endpoint:
             api_version = "2024-02-15-preview"
             sources["api_version"] = "default"
         config = cls(
@@ -641,7 +401,7 @@ class LLMConfig:
         config.env_sources = sources
         config.inherits_global = inherits
         config._global_base_ignored = bool(
-            is_anthropic and not _env(f"LLM_API_BASE_{suffix}") and _env("LLM_API_BASE")
+            own_endpoint and not _env(f"LLM_API_BASE_{suffix}") and _env("LLM_API_BASE")
         )
         config.cache = os.getenv("LLM_CACHE", "false").lower() == "true"
         # Timeout por request (segundos). LLM_TIMEOUT=0 (o invalido) -> sin limite (None).
@@ -662,7 +422,7 @@ class LLMConfig:
         """
         Convert config to kwargs dict for LLM calls.
 
-        Model constraints (reasoning models, Anthropic matrix) are applied through
+        Model constraints (the provider profile's rules) are applied through
         `apply_constraints`.
 
         Returns:
@@ -694,7 +454,7 @@ class LLMConfig:
     def endpoint_host(self) -> str | None:
         """
         Host del endpoint efectivo (SPEC-106 D7): `hostname` del `api_base` enviado; si
-        no hay, el default del proveedor (openai, anthropic); si no se conoce, None.
+        no hay, el default del perfil del proveedor; si no se conoce, None.
         """
         return self._effective_host(self.apply_constraints(self._base_kwargs()))
 
@@ -705,7 +465,7 @@ class LLMConfig:
         api_base = sent.get("api_base")
         if api_base:
             return urlparse(api_base).hostname
-        return _PROVIDER_DEFAULT_HOSTS.get(provider_of(self.model))
+        return self.profile.default_host
 
     def connection_summary(self) -> str:
         """Linea `rol | proveedor | modelo | host`; nunca la credencial ni el `api_base`."""
@@ -743,10 +503,11 @@ class LLMConfig:
             )
         kwargs = self.to_kwargs()
         model = kwargs.pop("model")
-        # Igual que dspy.LM: en los reasoning models de OpenAI/Azure el tope va
-        # como max_completion_tokens.
-        if not _is_anthropic(self.model) and self.is_reasoning_model:
-            kwargs["max_completion_tokens"] = kwargs.pop("max_tokens", None)
+        # Nombre del tope de tokens segun el perfil (igual que dspy.LM: en los
+        # reasoning models de OpenAI/Azure va como max_completion_tokens).
+        max_tokens_param = self.profile.dspy_max_tokens_param(self.model)
+        if max_tokens_param != "max_tokens":
+            kwargs[max_tokens_param] = kwargs.pop("max_tokens", None)
         params = {key: value for key, value in kwargs.items() if value is not None}
         return checked_lm(CheckedEngine(model, role=self.role, params=params))
 
@@ -803,9 +564,8 @@ class LLMConfig:
         if not self.api_key:
             missing.append(_expected("API_KEY"))
 
-        # Azure requires api_base
-        if provider_of(self.model) == "azure" and not self.api_base:
-            missing.append(f"{_expected('API_BASE')} (required for Azure)")
+        if self.profile.requires_api_base and not self.api_base:
+            missing.append(self.profile.missing_api_base_message(_expected("API_BASE")))
 
         if missing:
             raise LLMConnectionError(

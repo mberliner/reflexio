@@ -42,8 +42,8 @@ from typing import Any
 
 import yaml
 
-from shared.llm.config import provider_of
 from shared.llm.failures import EXIT_RATE_LIMIT
+from shared.llm.providers import profile_for
 from shared.logging.metadata import load_run_json, resolve_run_dir
 from shared.paths import get_dspy_paths, get_gepa_paths
 
@@ -231,7 +231,7 @@ def param_key(row: dict[str, str], run_json: dict | None) -> ParamKey | None:
     key: list[tuple[str, str | None, str | None]] = []
     for role, col in ROLE_COLUMNS:
         model = (row.get(col) or "").strip()
-        if not model or provider_of(model) != "anthropic":
+        if not model or not profile_for(model).tracks_reasoning:
             continue
         models = run_json.get("models") if run_json else None
         data = models.get(role) if isinstance(models, dict) else None

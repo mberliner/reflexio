@@ -268,13 +268,15 @@ def format_abort_error(exc: Any, model: str | None = None, rate_limited: bool = 
     effort. Con `rate_limited` (lo decide el orquestador, SPEC-115 D17) agrega la
     causa del limite del proveedor y el codigo de salida 75.
     """
-    from shared.llm.config import _is_anthropic, resolve_anthropic_family
+    from shared.llm.providers import profile_for
 
     message = str(exc)
-    if getattr(exc, "clave", None) == "presupuesto" and model and _is_anthropic(model):
-        family = resolve_anthropic_family(model)
-        if family is not None and family.efforts is not None:
-            message += " Bajar el effort del rol (`LLM_EFFORT_<ROL>`)."
+    if (
+        getattr(exc, "clave", None) == "presupuesto"
+        and model
+        and profile_for(model).accepts_effort(model)
+    ):
+        message += " Bajar el effort del rol (`LLM_EFFORT_<ROL>`)."
     if rate_limited:
         message += " Causa: limite de tasa del proveedor; el batch se detiene (codigo 75)."
     return message

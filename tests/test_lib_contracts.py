@@ -22,6 +22,9 @@ from __future__ import annotations
 import ast
 import dataclasses
 import inspect
+import os
+import subprocess
+import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -35,7 +38,9 @@ import dspy.lm15
 import gepa
 import gepa.core.adapter
 import gepa.proposer.reflective_mutation.reflective_mutation as gepa_reflective_mutation
+import httpx
 import litellm
+import litellm.litellm_core_utils.get_model_cost_map as litellm_cost_map
 import pytest
 from dspy.teleprompt import LabeledFewShot
 from dspy.teleprompt.gepa.gepa import DspyGEPAResult
@@ -219,6 +224,10 @@ SURFACES: dict[str, str] = {
     "litellm.response": "`finish_reason`, `content`, `refusal` de la respuesta 200 (SPEC-104)",
     "litellm.capabilities": "`supports_*` y `get_supported_openai_params` (pistas del engine)",
     "litellm.drop_params": "kwarg `drop_params` de `completion` (`_raw_completion`, FR-014)",
+    "litellm.local_model_map": (
+        "`LITELLM_LOCAL_MODEL_COST_MAP=True` antes del import: mapa incluido, sin descarga "
+        "(SPEC-125 FR-018)"
+    ),
 }
 
 # D6: cada nombre publico de `LIBS` que usa produccion MUST mapear a una clave de `SURFACES`.
@@ -523,6 +532,65 @@ class TestLitellmContracts:
         assert "temperature" not in capture_anthropic_post["body"]
         with pytest.raises(litellm.UnsupportedParamsError):
             litellm.completion(**call, drop_params=False)
+
+
+class TestLocalModelMapContracts:
+    """
+    SPEC-125 FR-018: las capacidades de LiteLLM salen del mapa que trae la version
+    fijada, sin descargar el remoto al importar. `shared/__init__.py` fija
+    `LITELLM_LOCAL_MODEL_COST_MAP=True` antes del primer import de `litellm`
+    (y `tests/conftest.py` importa `shared` antes que `litellm`).
+    """
+
+    def test_env_var_skips_the_remote_fetch(self, monkeypatch) -> None:
+        calls: list[str] = []
+
+        class _Client:
+            def get(self, url: str, timeout: int) -> Any:
+                calls.append(url)
+                raise httpx.ConnectError("sin red")
+
+        monkeypatch.setenv("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+        cost_map = litellm.get_model_cost_map(
+            url="https://example.invalid/model_cost_map.json", max_attempts=1, client=_Client()
+        )
+        assert calls == []
+        assert "openai/gpt-4o-mini" in cost_map or "gpt-4o-mini" in cost_map
+
+    def test_this_session_uses_the_bundled_map(self) -> None:
+        # El mapa remoto conoce la generacion 4 de Gemini; el incluido en 1.108.5 no.
+        assert os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] == "True"
+        assert "gemini/gemini-4-carbon" not in litellm.model_cost
+
+    @pytest.mark.parametrize(
+        "module",
+        [
+            "shared",
+            "shared.utils.check_deployments",
+            "gepa_standalone.universal_optimizer",
+            "dspy_gepa_poc.reflexio_declarativa",
+        ],
+    )
+    def test_entry_points_pin_the_bundled_map(self, module: str) -> None:
+        # Aunque el entorno diga lo contrario, importar el entry point fija el mapa local.
+        code = (
+            f"import {module}, litellm\n"
+            "from litellm.litellm_core_utils.get_model_cost_map import "
+            "get_model_cost_map_source_info\n"
+            "print(get_model_cost_map_source_info()['is_env_forced'])\n"
+        )
+        env = {**os.environ, "LITELLM_LOCAL_MODEL_COST_MAP": "False"}
+        result = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=REPO,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr[-2000:]
+        assert result.stdout.strip().splitlines()[-1] == "True"
 
 
 class TestRateLimitContracts:
@@ -884,6 +952,18 @@ def _capability_signature_changed(mp: pytest.MonkeyPatch) -> None:
     mp.setattr(litellm, "supports_response_schema", lambda model_name: True)
 
 
+def _local_model_map_env_ignored(mp: pytest.MonkeyPatch) -> None:
+    class _Os:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(os, name)
+
+        @staticmethod
+        def getenv(key: str, default: Any = None) -> Any:
+            return default if key == "LITELLM_LOCAL_MODEL_COST_MAP" else os.getenv(key, default)
+
+    mp.setattr(litellm_cost_map, "os", _Os())
+
+
 def _example_without_with_inputs(mp: pytest.MonkeyPatch) -> None:
     mp.delattr(dspy.Example, "with_inputs")
 
@@ -1194,6 +1274,14 @@ MUTATIONS: tuple[Mutation, ...] = (
         _drop_params_kwarg_ignored,
         _drop_params_contract,
         litellm.UnsupportedParamsError,
+    ),
+    Mutation(
+        "litellm.local_model_map",
+        "LiteLLM deja de leer LITELLM_LOCAL_MODEL_COST_MAP y descarga el mapa",
+        _local_model_map_env_ignored,
+        lambda request: TestLocalModelMapContracts().test_env_var_skips_the_remote_fetch(
+            _mp(request)
+        ),
     ),
 )
 

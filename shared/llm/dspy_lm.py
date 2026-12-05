@@ -14,7 +14,8 @@ respuesta y las excepciones crudas de LiteLLM. dspy no reintenta
 
 El engine es dueno de la conexion y de los parametros de generacion de la
 config (`params`: `temperature`, `max_tokens` / `max_completion_tokens`,
-`api_key`, `api_base`, `api_version`, `timeout`, `output_config`, `thinking`):
+`api_key`, `api_base`, `api_version`, `timeout` y los de razonamiento que arma
+el perfil del proveedor):
 `dspy.LM` no recibe ninguno, asi dspy no aplica reglas propias de modelo
 (p. ej. su chequeo de reasoning models) sobre lo que ya resolvio
 `LLMConfig.apply_constraints`. El `Request` solo aporta los mensajes y lo que el
@@ -68,8 +69,8 @@ from dspy.lm15 import (
 )
 
 from .call import checked_response
-from .config import provider_of
 from .failures import LLMCallFailure, RunAborted
+from .providers import EngineCapabilities, profile_for, provider_of
 from .reflection import ReflectionProposer
 
 # Campos de `Config` que el engine envia, con su nombre en Chat Completions.
@@ -261,7 +262,13 @@ class CheckedEngine:
     def _provider(self) -> str:
         return provider_of(self.model)
 
+    @property
+    def _profile_capabilities(self) -> EngineCapabilities | None:
+        """Capacidades que define el perfil del proveedor (SPEC-125 FR-019); None = LiteLLM."""
+        return profile_for(self.model).engine_capabilities(self.model)
+
     # Pistas de capacidad que dspy lee del engine (adapters: `response_format`).
+    # Primero el perfil del proveedor; si no las define para el modelo, LiteLLM.
     @property
     def supports_function_calling(self) -> bool:
         import litellm
@@ -270,12 +277,18 @@ class CheckedEngine:
 
     @property
     def supports_reasoning(self) -> bool:
+        caps = self._profile_capabilities
+        if caps is not None:
+            return caps.supports_reasoning
         import litellm
 
         return litellm.supports_reasoning(self.model)
 
     @property
     def supports_response_schema(self) -> bool:
+        caps = self._profile_capabilities
+        if caps is not None:
+            return caps.supports_response_schema
         import litellm
 
         return litellm.supports_response_schema(
@@ -284,6 +297,9 @@ class CheckedEngine:
 
     @property
     def supported_params(self) -> set[str]:
+        caps = self._profile_capabilities
+        if caps is not None:
+            return set(caps.supported_params)
         import litellm
 
         params = litellm.get_supported_openai_params(

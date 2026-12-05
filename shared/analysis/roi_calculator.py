@@ -25,7 +25,7 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from shared.llm.config import resolve_anthropic_family, strip_snapshot_suffix
+from shared.llm.providers import normalize_model_id
 
 from .base import (
     extract_budget_from_rows,
@@ -38,8 +38,6 @@ from .base import (
 )
 
 logger = logging.getLogger(__name__)
-
-_PROVIDER_PREFIXES = ("azure/", "openai/", "anthropic/")
 
 
 @dataclass
@@ -152,17 +150,13 @@ DEFAULT_VAL_SIZES = {
 def normalize_model(model_name: str) -> str:
     """Normalize a model name for pricing/comparison.
 
-    Drops the ``azure/``, ``openai/`` and ``anthropic/`` prefixes. A dated
-    Anthropic snapshot (``claude-opus-5-5-20260514``) resolves to its alias
-    (``claude-opus-5-5``) through ``resolve_anthropic_family``; names outside
-    the Anthropic matrix keep their text.
+    Delegates to the provider registry (``normalize_model_id``, SPEC-125 FR-001):
+    drops any registered provider prefix and lets the profile that recognizes
+    the bare ID canonicalize it (a dated Anthropic snapshot
+    ``claude-opus-5-5-20260514`` resolves to ``claude-opus-5-5``); other names
+    keep their text.
     """
-    name = (model_name or "").lower()
-    for prefix in _PROVIDER_PREFIXES:
-        name = name.replace(prefix, "")
-    if resolve_anthropic_family(name) is not None:
-        name = strip_snapshot_suffix(name)
-    return name
+    return normalize_model_id(model_name)
 
 
 def lookup_by_case(case_name: str, table: dict, default):

@@ -25,8 +25,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from shared.llm.config import effective_reasoning, provider_of
+from shared.llm.config import effective_reasoning
 from shared.llm.errors import LLMConfigError
+from shared.llm.providers import profile_for
 from shared.utils.seed_protocol import (
     CEILING_BASELINE_PTS,
     COL_OPT,
@@ -179,7 +180,7 @@ def target_params(framework: str, adapter_type: str = "") -> ParamTarget:
     warnings: list[str] = []
     for role, suffix, model_var in roles:
         model = get(model_var)
-        if not model or provider_of(model) != "anthropic":
+        if not model or not profile_for(model).tracks_reasoning:
             continue
         try:
             key[role] = effective_reasoning(

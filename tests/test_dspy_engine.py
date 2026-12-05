@@ -325,6 +325,49 @@ class TestCheckedEngine:
         assert lm.cache is False
 
 
+class TestEngineCapabilitiesFromProfile:
+    """SPEC-125 FR-019: las pistas de capacidad salen primero del perfil."""
+
+    def test_profile_capabilities_win_over_litellm(self, monkeypatch) -> None:
+        from shared.llm import dspy_lm
+        from shared.llm.providers import EngineCapabilities, ProviderProfile
+
+        caps = EngineCapabilities(
+            supports_response_schema=True,
+            supports_reasoning=True,
+            supported_params=frozenset({"response_format", "temperature"}),
+        )
+
+        class _Profile(ProviderProfile):
+            def engine_capabilities(self, model: str) -> EngineCapabilities | None:
+                return caps
+
+        def _no_litellm(*args: Any, **kwargs: Any) -> Any:
+            raise AssertionError("LiteLLM no se consulta si el perfil define la capacidad")
+
+        for name in ("supports_reasoning", "supports_response_schema"):
+            monkeypatch.setattr(litellm, name, _no_litellm)
+        monkeypatch.setattr(litellm, "get_supported_openai_params", _no_litellm)
+        monkeypatch.setattr(dspy_lm, "profile_for", lambda model: _Profile(name="fake"))
+
+        engine = CheckedEngine("fake/model-x")
+        assert engine.supports_response_schema is True
+        assert engine.supports_reasoning is True
+        assert engine.supported_params == {"response_format", "temperature"}
+
+    @pytest.mark.parametrize("model", [MODEL, REASONING_MODEL, "anthropic/claude-sonnet-5-5"])
+    def test_without_profile_capabilities_litellm_answers(self, model) -> None:
+        engine = CheckedEngine(model)
+        provider = model.split("/", 1)[0]
+        assert engine.supports_reasoning is litellm.supports_reasoning(model)
+        assert engine.supports_response_schema is litellm.supports_response_schema(
+            model=model, custom_llm_provider=provider
+        )
+        assert engine.supported_params == set(
+            litellm.get_supported_openai_params(model=model, custom_llm_provider=provider)
+        )
+
+
 # ==================== Prompt de la tarea (FR-012) ====================
 
 
