@@ -147,3 +147,49 @@ class TestReasoningTokens:
             }
         }
         assert extract_usage(resp) == (10, 40)
+
+
+class TestGeminiThinkingTokens:
+    """SPEC-125 FR-010: `thoughtsTokenCount` cuenta como salida, una sola vez."""
+
+    @staticmethod
+    def _body(candidates: int, thoughts: int, total: int) -> dict:
+        return {
+            "candidates": [
+                {
+                    "content": {"parts": [{"text": "ok"}], "role": "model"},
+                    "finishReason": "STOP",
+                    "index": 0,
+                }
+            ],
+            "usageMetadata": {
+                "promptTokenCount": 10,
+                "candidatesTokenCount": candidates,
+                "thoughtsTokenCount": thoughts,
+                "totalTokenCount": total,
+            },
+            "modelVersion": "m",
+        }
+
+    @pytest.mark.parametrize(
+        ("candidates", "thoughts", "total"),
+        [
+            pytest.param(5, 100, 115, id="candidates-exclude-thoughts"),
+            pytest.param(105, 100, 115, id="candidates-include-thoughts"),
+        ],
+    )
+    def test_thinking_is_counted_once_as_output(
+        self, tracker, capture_gemini_send, candidates, thoughts, total
+    ):
+        from shared.llm.config import LLMConfig
+
+        capture_gemini_send.response_body = self._body(candidates, thoughts, total)
+        config = LLMConfig(
+            model="gemini/gemini-3.8-flash", api_key="fake-gemini-key", role="task", cache=False
+        )
+
+        assert config.get_lm_function(role="task")("hi") == "ok"
+
+        snapshot = tracker.snapshot()["task"]
+        assert snapshot["prompt_tokens"] == 10
+        assert snapshot["completion_tokens"] == 105

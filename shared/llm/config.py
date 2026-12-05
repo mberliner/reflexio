@@ -400,8 +400,13 @@ class LLMConfig:
         )
         config.env_sources = sources
         config.inherits_global = inherits
+        # El aviso solo aplica si el global era para este rol: ancla del mismo proveedor
+        # (SPEC-125 FR-009).
         config._global_base_ignored = bool(
-            own_endpoint and not _env(f"LLM_API_BASE_{suffix}") and _env("LLM_API_BASE")
+            own_endpoint
+            and provider == anchor
+            and not _env(f"LLM_API_BASE_{suffix}")
+            and _env("LLM_API_BASE")
         )
         config.cache = os.getenv("LLM_CACHE", "false").lower() == "true"
         # Timeout por request (segundos). LLM_TIMEOUT=0 (o invalido) -> sin limite (None).

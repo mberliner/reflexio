@@ -85,6 +85,19 @@ DEFAULT_PRICING = {
     "claude-fable-5": ModelPricing("Claude Fable 5", 10.00, 50.00),
     "claude-fable-5-1": ModelPricing("Claude Fable 5.1", 10.00, 50.00),
     "claude-fable-5-2": ModelPricing("Claude Fable 5.2", 8.00, 40.00),
+    # Gemini (Google AI Studio): pagina oficial de precios de la API de Gemini, tarifa
+    # estandar (Paid Tier) sin cache ni batch, verificada el 2026-12-05 (SPEC-125 FR-012,
+    # lista aprobada del plan). La salida incluye el pensamiento. Ningun modelo de la lista
+    # tiene tarifa distinta por largo de prompt. `3.6-flash` y `3.8-flash` registran la
+    # tarifa desde 2027-01-01 (1.50 / 7.50): hasta 2026-12-31 cuestan 0.75 / 3.75, asi que
+    # una corrida de diciembre de 2026 sobreestima su costo (decision del usuario).
+    "gemini-2.5-flash-lite": ModelPricing("Gemini 2.5 Flash-Lite", 0.10, 0.40),
+    "gemini-3.5-flash-lite": ModelPricing("Gemini 3.5 Flash-Lite", 0.30, 2.50),
+    "gemini-3.6-flash": ModelPricing("Gemini 3.6 Flash", 1.50, 7.50),
+    "gemini-3.8-flash": ModelPricing("Gemini 3.8 Flash", 1.50, 7.50),
+    "gemini-4-hydrogen": ModelPricing("Gemini 4 Hydrogen", 1.50, 7.50),
+    "gemini-4-neon": ModelPricing("Gemini 4 Neon", 3.00, 15.00),
+    "gemini-4-carbon": ModelPricing("Gemini 4 Carbon", 4.00, 20.00),
 }
 
 # Rough token estimates per use-case family, keyed by a substring that appears

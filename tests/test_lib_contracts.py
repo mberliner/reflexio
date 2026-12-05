@@ -224,6 +224,10 @@ SURFACES: dict[str, str] = {
     "litellm.response": "`finish_reason`, `content`, `refusal` de la respuesta 200 (SPEC-104)",
     "litellm.capabilities": "`supports_*` y `get_supported_openai_params` (pistas del engine)",
     "litellm.drop_params": "kwarg `drop_params` de `completion` (`_raw_completion`, FR-014)",
+    "litellm.gemini_thinking_config": (
+        "`thinkingConfig` pasado a `completion` llega intacto a `generationConfig` de `gemini/` "
+        "(SPEC-125 FR-007, FR-011)"
+    ),
     "litellm.local_model_map": (
         "`LITELLM_LOCAL_MODEL_COST_MAP=True` antes del import: mapa incluido, sin descarga "
         "(SPEC-125 FR-018)"
@@ -515,6 +519,41 @@ class TestLitellmContracts:
         assert litellm.supports_response_schema(model=MODEL, custom_llm_provider="openai") is True
         supported = litellm.get_supported_openai_params(model=MODEL, custom_llm_provider="openai")
         assert "response_format" in supported
+
+    @pytest.mark.parametrize("model", ["gemini-2.5-flash-lite", "gemini-3.8-flash"])
+    def test_capability_helpers_with_gemini_provider(self, model: str) -> None:
+        # Como los llama `CheckedEngine` con proveedor `gemini` cuando el perfil no define
+        # las capacidades (IDs fuera de las reglas); SPEC-125 FR-011.
+        assert litellm.supports_reasoning(f"gemini/{model}") is True
+        assert litellm.supports_response_schema(
+            model=f"gemini/{model}", custom_llm_provider="gemini"
+        )
+        supported = litellm.get_supported_openai_params(model=model, custom_llm_provider="gemini")
+        assert {"max_tokens", "stop", "response_format"} <= set(supported)
+
+    @pytest.mark.parametrize(
+        ("model", "thinking_config"),
+        [
+            ("gemini-3.8-flash", {"thinkingLevel": "medium", "includeThoughts": False}),
+            ("gemini-2.5-flash-lite", {"thinkingBudget": 1024, "includeThoughts": False}),
+        ],
+    )
+    def test_gemini_thinking_config_reaches_generation_config(
+        self, capture_gemini_send, monkeypatch, model: str, thinking_config: dict
+    ) -> None:
+        # SPEC-125 FR-007: el pase directo, con `drop_params` como lo deja el repo.
+        monkeypatch.setattr(litellm, "drop_params", False)
+        litellm.completion(
+            model=f"gemini/{model}",
+            messages=[{"role": "user", "content": "hi"}],
+            api_key="fake-gemini-key",
+            max_tokens=16000,
+            num_retries=0,
+            drop_params=True,
+            thinkingConfig=thinking_config,
+        )
+        generation = capture_gemini_send.requests[0]["body"]["generationConfig"]
+        assert generation["thinkingConfig"] == thinking_config
 
     def test_drop_params_kwarg(self, capture_anthropic_post: dict, monkeypatch) -> None:
         # FR-014: `_raw_completion` pasa `drop_params=True` por llamada con el global
@@ -952,6 +991,39 @@ def _capability_signature_changed(mp: pytest.MonkeyPatch) -> None:
     mp.setattr(litellm, "supports_response_schema", lambda model_name: True)
 
 
+def _gemini_capabilities_without_params(mp: pytest.MonkeyPatch) -> None:
+    """LiteLLM deja de listar `response_format` para `gemini/`."""
+    original = litellm.get_supported_openai_params
+
+    def get_supported(*args: Any, **kwargs: Any) -> Any:
+        params = original(*args, **kwargs)
+        if kwargs.get("custom_llm_provider") == "gemini":
+            return [p for p in params or [] if p != "response_format"]
+        return params
+
+    mp.setattr(litellm, "get_supported_openai_params", get_supported)
+
+
+def _gemini_thinking_config_dropped(mp: pytest.MonkeyPatch) -> None:
+    """LiteLLM deja de pasar `thinkingConfig` intacto (lo descarta antes de armar el cuerpo)."""
+    original = litellm.completion
+
+    def completion(*args: Any, **kwargs: Any) -> Any:
+        kwargs.pop("thinkingConfig", None)
+        return original(*args, **kwargs)
+
+    mp.setattr(litellm, "completion", completion)
+
+
+def _gemini_thinking_config_contract(request: pytest.FixtureRequest) -> None:
+    TestLitellmContracts().test_gemini_thinking_config_reaches_generation_config(
+        request.getfixturevalue("capture_gemini_send"),
+        _mp(request),
+        "gemini-3.8-flash",
+        {"thinkingLevel": "medium", "includeThoughts": False},
+    )
+
+
 def _local_model_map_env_ignored(mp: pytest.MonkeyPatch) -> None:
     class _Os:
         def __getattr__(self, name: str) -> Any:
@@ -1254,6 +1326,21 @@ MUTATIONS: tuple[Mutation, ...] = (
         _capability_signature_changed,
         _own(TestLitellmContracts, "test_capability_helpers"),
         TypeError,
+    ),
+    Mutation(
+        "litellm.capabilities",
+        "LiteLLM deja de listar response_format para gemini",
+        _gemini_capabilities_without_params,
+        lambda request: TestLitellmContracts().test_capability_helpers_with_gemini_provider(
+            "gemini-3.8-flash"
+        ),
+    ),
+    Mutation(
+        "litellm.gemini_thinking_config",
+        "LiteLLM descarta thinkingConfig antes de armar el cuerpo",
+        _gemini_thinking_config_dropped,
+        _gemini_thinking_config_contract,
+        KeyError,
     ),
     Mutation(
         "dspy.program",

@@ -525,6 +525,22 @@ class TestSc003PersistentWithoutHeader:
         assert failure.es_limite_tasa is True
         assert "persistente" in str(info.value)
 
+    def test_gemini_429_without_header_follows_the_headerless_path(
+        self, clock: FakeClock, tracker: Any
+    ) -> None:
+        # SPEC-125 FR-010 y D-040: el 429 real de Gemini trae la espera en el cuerpo
+        # (`retryDelay`), no en una cabecera; se usa el backoff sin cabecera de SPEC-115.
+        case = next(c for c in RATE_LIMIT_CASES if c.id == "gemini_429_retry_info")
+        _, exc, _ = _call_completion(case, extra_kwargs={"num_retries": 0})
+        assert exc is not None and type(exc).__name__ == "RateLimitError"
+        fn = Script(exc, clock=clock)
+        with pytest.raises(LLMCallFailure) as info:
+            call(fn, rate_limit_retries=6, rate_limit_max_wait=MAX_WAIT)
+        assert [round(s) for s in _per_wait(fn)] == [5, 10, 20, 40, 45]
+        failure = info.value.failure
+        assert failure.clase == FailureClass.infraestructura
+        assert failure.es_limite_tasa is True
+
     @pytest.mark.parametrize("uniform", [_low, _high])
     def test_waits_stay_in_range_and_never_exceed_the_cap(
         self, make_clock: Callable[..., FakeClock], uniform: Any

@@ -976,6 +976,37 @@ def test_get_model_pricing_anthropic_alias_and_snapshot(alias, caplog):
     assert not any("sin precio configurado" in r.message for r in caplog.records)
 
 
+# SPEC-125 FR-012: precios (USD por 1M de entrada y salida) de la "Lista aprobada" del plan.
+_GEMINI_PRICES = {
+    "gemini-2.5-flash-lite": (0.10, 0.40),
+    "gemini-3.5-flash-lite": (0.30, 2.50),
+    "gemini-3.6-flash": (1.50, 7.50),
+    "gemini-3.8-flash": (1.50, 7.50),
+    "gemini-4-hydrogen": (1.50, 7.50),
+    "gemini-4-neon": (3.00, 15.00),
+    "gemini-4-carbon": (4.00, 20.00),
+}
+
+
+@pytest.mark.parametrize(("model", "prices"), sorted(_GEMINI_PRICES.items()))
+def test_gemini_models_have_a_price_and_never_warn(model, prices, caplog):
+    import logging
+
+    expected = roi_calculator.DEFAULT_PRICING[model]
+    assert (expected.input_price, expected.output_price) == prices
+    with caplog.at_level(logging.WARNING):
+        assert roi_calculator.get_model_pricing(f"gemini/{model}") is expected
+        assert roi_calculator.get_model_pricing(model) is expected
+    assert not any("sin precio configurado" in r.message for r in caplog.records)
+
+
+def test_gemini_cost_counts_thinking_as_output():
+    pricing = roi_calculator.get_model_pricing("gemini/gemini-3.8-flash")
+
+    # 70k de entrada y 1000 de salida (incluye el pensamiento): 0.105 + 0.0075 USD.
+    assert pricing.cost_per_call(70_000, 1_000) == pytest.approx(0.1125)
+
+
 # =============================================================================
 # SPEC-110: Filtros combinables por caso, estudiante y profesor + --no-merge
 # =============================================================================

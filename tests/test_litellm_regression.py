@@ -456,3 +456,57 @@ class TestGeminiModelMapAndDSPyPath:
         generation_config = capture_gemini_send.requests[0]["body"]["generationConfig"]
         assert generation_config["response_mime_type"] == "application/json"
         assert generation_config["response_json_schema"]["required"] == ["answer"]
+
+    def test_chat_adapter_fallback_to_json_adapter_builds_a_valid_gemini_request(
+        self, capture_gemini_send, monkeypatch
+    ):
+        """
+        SPEC-125 FR-011: ante una respuesta que `ChatAdapter` no parsea, DSPy repite
+        con `JSONAdapter` y `response_format`; el segundo pedido sigue siendo valido
+        para Gemini 3+ (esquema, `thinkingConfig`, sin `temperature`).
+        """
+        import dspy
+        import httpx
+
+        class QA(dspy.Signature):
+            question: str = dspy.InputField()
+            answer: str = dspy.OutputField()
+
+        def _body(text: str) -> dict:
+            candidate = {
+                "content": {"parts": [{"text": text}], "role": "model"},
+                "finishReason": "STOP",
+                "index": 0,
+            }
+            return {**GEMINI_OK_BODY, "candidates": [candidate]}
+
+        answers = iter([_body("sin campos de salida"), _body('{"answer": "x"}')])
+        record_and_answer = httpx.Client.send  # el doble del fixture
+
+        def send(self, request, *args, **kwargs):
+            capture_gemini_send.response_body = next(answers)
+            return record_and_answer(self, request, *args, **kwargs)
+
+        monkeypatch.setattr(httpx.Client, "send", send)
+        lm = LLMConfig(
+            model="gemini/gemini-3.8-flash",
+            api_key="fake-gemini-key",
+            role="task",
+            temperature=0.1,
+            cache=False,
+        ).get_dspy_lm()
+        with dspy.context(lm=lm, adapter=dspy.ChatAdapter()):
+            assert dspy.Predict(QA)(question="q").answer == "x"
+
+        assert len(capture_gemini_send.requests) == 2
+        first, second = (r["body"]["generationConfig"] for r in capture_gemini_send.requests)
+        assert "response_json_schema" not in first
+        assert second["response_mime_type"] == "application/json"
+        assert second["response_json_schema"]["required"] == ["answer"]
+        for generation_config in (first, second):
+            assert "temperature" not in generation_config
+            assert generation_config["thinkingConfig"] == {
+                "thinkingLevel": "medium",
+                "includeThoughts": False,
+            }
+            assert generation_config["max_output_tokens"] >= 16000

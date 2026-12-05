@@ -331,6 +331,152 @@ class TestEnvFile:
         assert str(env_file) not in calls
 
 
+_GEMINI = "gemini/gemini-2.5-flash"
+
+
+def _base_warnings(caplog) -> list[str]:
+    return [m for m in (r.getMessage() for r in project_warnings(caplog)) if "LLM_API_BASE" in m]
+
+
+class TestGeminiConnection:
+    """SPEC-125 FR-009: conexion propia de `gemini/` y aviso solo con ancla del mismo proveedor."""
+
+    def test_validate_requires_neither_api_base_nor_api_version(self, monkeypatch):
+        _set_env(monkeypatch, {"LLM_MODEL_TASK": _GEMINI, "LLM_API_KEY": "key-gemini"})
+        task = LLMConfig.from_env("task", load_env=False)
+
+        task.validate()
+
+        assert task.api_base is None and task.api_version is None
+
+    def test_other_anchor_role_sends_no_base_or_version_and_gives_no_warning(
+        self, monkeypatch, caplog
+    ):
+        _set_env(
+            monkeypatch,
+            {
+                **_AZURE_TASK,
+                "LLM_API_VERSION": "2024-06-01",
+                "LLM_MODEL_REFLECTION": _GEMINI,
+                "LLM_API_KEY_REFLECTION": "key-gemini",
+            },
+        )
+        reflection = LLMConfig.from_env("reflection", load_env=False)
+
+        with caplog.at_level(logging.WARNING):
+            reflection.validate()
+            reflection._warn_once()
+        kwargs = reflection.to_kwargs()
+
+        assert "api_base" not in kwargs and "api_version" not in kwargs
+        assert kwargs["api_key"] == "key-gemini"
+        assert _base_warnings(caplog) == []
+
+    def test_same_provider_anchor_global_base_is_not_sent_and_warns_naming_the_role(
+        self, monkeypatch, caplog
+    ):
+        _set_env(
+            monkeypatch,
+            {
+                "LLM_MODEL_TASK": _GEMINI,
+                "LLM_API_KEY": "key-gemini",
+                "LLM_API_BASE": "https://gateway.global",
+            },
+        )
+        task = LLMConfig.from_env("task", load_env=False)
+
+        with caplog.at_level(logging.WARNING):
+            task._warn_once()
+
+        assert "api_base" not in task.to_kwargs()
+        warnings = _base_warnings(caplog)
+        assert len(warnings) == 1 and "role task" in warnings[0]
+
+    def test_explicit_role_api_base_is_sent_without_warning(self, monkeypatch, caplog):
+        _set_env(
+            monkeypatch,
+            {
+                "LLM_MODEL_TASK": _GEMINI,
+                "LLM_API_KEY": "key-gemini",
+                "LLM_API_BASE": "https://gateway.global",
+                "LLM_API_BASE_TASK": "https://gateway.gemini",
+            },
+        )
+        task = LLMConfig.from_env("task", load_env=False)
+
+        with caplog.at_level(logging.WARNING):
+            task._warn_once()
+
+        assert task.to_kwargs()["api_base"] == "https://gateway.gemini"
+        assert _base_warnings(caplog) == []
+
+    def test_gemini_role_without_own_key_does_not_inherit_a_foreign_anchor_key(self, monkeypatch):
+        _set_env(monkeypatch, {**_AZURE_TASK, "LLM_MODEL_REFLECTION": _GEMINI})
+        reflection = LLMConfig.from_env("reflection", load_env=False)
+
+        assert reflection.api_key is None
+
+    def test_default_endpoint_host_and_summary(self, monkeypatch):
+        _set_env(
+            monkeypatch,
+            {
+                **_AZURE_TASK,
+                "LLM_MODEL_REFLECTION": _GEMINI,
+                "LLM_API_KEY_REFLECTION": "key-secreta-gemini",
+            },
+        )
+
+        summary = LLMConfig.from_env("reflection", load_env=False).connection_summary()
+
+        assert summary.split(" | ") == [
+            "reflection",
+            "gemini",
+            _GEMINI,
+            "generativelanguage.googleapis.com",
+        ]
+        assert "key-secreta-gemini" not in summary
+
+
+class TestGlobalBaseWarningNeedsSameProviderAnchor:
+    """SPEC-125 FR-009 (corrige SPEC-106 Escenario 1): `anthropic/` con ancla ajena no avisa."""
+
+    def test_anthropic_role_with_foreign_anchor_gives_no_warning(self, monkeypatch, caplog):
+        _set_env(
+            monkeypatch,
+            {
+                **_AZURE_TASK,
+                "LLM_MODEL_REFLECTION": _CLAUDE,
+                "LLM_API_KEY_REFLECTION": "key-claude",
+            },
+        )
+        reflection = LLMConfig.from_env("reflection", load_env=False)
+
+        with caplog.at_level(logging.WARNING):
+            reflection._warn_once()
+
+        assert "api_base" not in reflection.to_kwargs()
+        assert _base_warnings(caplog) == []
+
+    def test_judge_inherits_the_teacher_decision(self, monkeypatch, caplog):
+        _set_env(
+            monkeypatch,
+            {
+                **_AZURE_TASK,
+                "LLM_MODEL_REFLECTION": _GEMINI,
+                "LLM_API_KEY_REFLECTION": "key-gemini",
+            },
+        )
+        from shared.llm.config import resolve_judge_config
+
+        reflection = LLMConfig.from_env("reflection", load_env=False)
+        judge = resolve_judge_config(reflection)
+
+        with caplog.at_level(logging.WARNING):
+            judge._warn_once()
+
+        assert _base_warnings(caplog) == []
+
+
 class TestEndpointAndSummary:
     """FR-007 (metodo) y D7: host efectivo, nunca la credencial."""
 
