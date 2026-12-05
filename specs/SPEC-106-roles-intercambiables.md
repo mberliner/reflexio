@@ -1,7 +1,8 @@
 # SPEC-106-roles-intercambiables — Profesor, estudiante y juez intercambiables entre proveedores
 
 Estado: active
-Iteracion: 3 (rev. 2026-11-29)
+Iteracion: 4 (rev. 2026-12-05: enmienda de SPEC-125 FR-015 en FR-003)
+Enmendada por: [[SPEC-125-proveedor-gemini]] FR-015 (FR-003)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (clasificacion de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada comun y sonda de conexion)
 Enmienda: [[SPEC-103-proveedor-anthropic]] FR-007 (FR-003 de esta spec), [[SPEC-100-veredicto-senal-ruido]] FR-007 y FR-008, [[SPEC-101-triaje-casos-nseeds]] FR-002 (FR-006 de esta spec)
 Relacionada con: [[SPEC-120-costo-real-por-resolucion]] (evaluacion economica de cada combinacion, separada en la iteracion 2), docs/LLM_CONFIG.md, docs/METADATA_REPRODUCIBILIDAD.md
@@ -108,6 +109,16 @@ Deuda a revisar (`historial/sdd.md`):
     explicito MUST enviarse (proxy o gateway) y no debe generar aviso. El global
     sigue sin enviarse, y ahora tampoco se hereda. `api_version` sigue sin
     enviarse a `anthropic/`.
+  - Enmendado por [[SPEC-125-proveedor-gemini]] FR-015 (2026-12-05): `gemini` tambien MUST
+    contarse como proveedor distinto. Todo perfil que no hereda la conexion
+    global (hoy `anthropic` y `gemini`) MUST NOT heredar `LLM_API_BASE` ni
+    `LLM_API_VERSION` globales ni enviar `api_version`, aunque sea el ancla, y
+    MUST enviar un `LLM_API_BASE_<ROL>` explicito. El aviso del global no
+    enviado MUST emitirse solo si el rol es del mismo proveedor que el ancla;
+    con un ancla de otro proveedor MUST NOT emitirse (SPEC-125 FR-009). La
+    herencia de `LLM_API_KEY` sigue la regla de esta FR. La funcion
+    `provider_of` vive en `shared/llm/providers/` y se reexporta desde
+    `shared/llm/config.py`.
 - FR-004 El juez MUST ser un rol configurable (`LLM_MODEL_JUDGE` y sus
   variables por rol), solo en el adapter RAG de `gepa_standalone`:
   - Sin `LLM_MODEL_JUDGE`, el juez MUST usar la configuracion resuelta del
@@ -272,7 +283,7 @@ Deuda a revisar (`historial/sdd.md`):
 |---|---|
 | FR-001 | `shared/llm/config.py::LLMConfig.from_env`; `tests/test_role_connection.py` (vigente, verde desde 1b); modelo sin default: `LLMConfig.validate`, `tests/test_role_connection.py::TestModelWithoutDefault` (vigente, verde desde 1b-fix-1) |
 | FR-002 | `tests/test_role_connection_golden.py` (vigente, verde) |
-| FR-003 | `shared/llm/config.py` (`from_env`, `apply_constraints`, `_warn_once`, `provider_of`), `shared/llm/dspy_lm.py`; `tests/test_anthropic_matrix.py` (caso `api_base` ajustado); `tests/test_role_connection.py` (no fuga, vigente desde 1b); `from_env` rechaza overrides de conexion: `tests/test_role_connection.py::TestConnectionOverridesRejected` (vigente desde 6-fix-3) |
+| FR-003 | `shared/llm/config.py` (`from_env`, `apply_constraints`, `_warn_once`), `shared/llm/providers/` (`provider_of`, `own_endpoint` por perfil, SPEC-125), `shared/llm/dspy_lm.py`; `tests/test_role_connection.py::TestGeminiConnection` y `TestGlobalBaseWarningNeedsSameProviderAnchor` (SPEC-125); `tests/test_anthropic_matrix.py` (caso `api_base` ajustado); `tests/test_role_connection.py` (no fuga, vigente desde 1b); `from_env` rechaza overrides de conexion: `tests/test_role_connection.py::TestConnectionOverridesRejected` (vigente desde 6-fix-3) |
 | FR-004 | `shared/llm/usage.py`, `shared/analysis/roi_calculator.py::cost_from_usage`, `shared/llm/config.py`, `gepa_standalone/universal_optimizer.py::build_llm_configs`, `gepa_standalone/adapters/simple_rag_adapter.py`, `gepa_standalone/core/llm_factory.py`; bucket `judge`, `Tokens Reflection` y costo por rol: `tests/test_shared_usage.py`, `tests/test_shared_analysis.py` (vigente desde 3a); configuracion del juez como rol: `shared/llm/config.py::resolve_judge_config`, `tests/test_judge_role.py` (vigente desde 3b); juez heredado sin sonda propia y con mensajes del profesor (`LLMConfig.env_role`): `tests/test_judge_role.py::TestJudgeWithoutOwnModel` (vigente desde 6-fix-2) |
 | FR-005 | `shared/llm/config.py::validate_connection`, `shared/llm/errors.py::LLMConnectionError`, `shared/llm/call.py`, `gepa_standalone/universal_optimizer.py::validate_llm_connections`, `dspy_gepa_poc/reflexio_declarativa.py::setup_models`, `dspy_gepa_poc/scripts/baseline_only.py`, `tests/test_single_call_point.py`; sonda por el punto comun (`shared/llm/call.py::probe_completion`), clase de SPEC-104 y `LLMConnectionError` con rol y variable: `tests/test_role_probe.py` y `tests/test_single_call_point.py` sin la excepcion de `validate_connection` (vigente desde 2a); validacion de solo los roles usados en entry points: `gepa_standalone/universal_optimizer.py::validate_llm_connections`, `dspy_gepa_poc/reflexio_declarativa.py::setup_models(roles=...)`, `tests/test_role_startup.py` (vigente desde 2b); el juez en RAG: `tests/test_judge_role.py` (vigente desde 3b) |
 | FR-006 | `shared/logging/metadata.py`, `shared/logging/csv_writer.py` (`STANDARD_COLUMN_MAPPING`, `_sync_active_keys_to_file`), `shared/utils/migrate_metrics_csv.py`, `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py`; `run.json` con proveedor y host por rol, columna `Modelo Juez`, logger sobre CSV sin migrar y migracion: `tests/test_judge_registry.py` (vigente desde 4a); snapshot DSPy sin `adapter.type` como no RAG: `migrate_metrics_csv.py::_is_rag_run`, `tests/test_judge_registry.py::TestMigrationOfJudgeModel` (vigente desde 7-fix-2); terna de comparabilidad en `seed_protocol`/`seed_triage`: `tests/test_seed_protocol.py`, `tests/test_seed_triage.py` (vigente desde 4b) |

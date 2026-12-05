@@ -195,7 +195,7 @@ SPEC-115 `active`.
 | 4 Conexion, contratos y costo | Regla del aviso (afecta tambien `anthropic`); contratos en `tests/test_lib_contracts.py` (los hallazgos de `CheckedEngine` de la fase 1); `response_format` con Gemini como test de regresion; uso sin doble conteo; precios de los modelos de la lista aprobada | FR-009, FR-010 (uso, 429), FR-011, FR-012 (precios) | D2 | Sonnet 5.5 | hecho (`35ff0d8`) |
 | 5 Comparabilidad y docs | Mensajes neutrales en `seed_protocol`/`seed_triage` y tests de comparabilidad con roles Gemini; docs y `.env.example` de FR-017 | FR-013, FR-017 | - | Sonnet 5.5 | hecho (`387f2ea`) |
 | 6 Verificacion real (usuario, paga) | Smoke por adapter con un modelo de la lista aprobada; despues SC-003 con esa lista y estimacion previa de costo | SC-003, SC-004, SC-005 | - | Opus 5.5 | hecho (2026-12-05, `historial/sdd.md`; USD 1.09) |
-| 7 Revision y cierre (interactiva) | Diff `ba4e515..HEAD` contra la spec, enmiendas FR-014 a FR-016, deuda de FR-010 si aplica; reemplazar el Contexto de la spec (describe codigo que la fase 2 elimina) por "Hechos de las librerias en que se apoyan los FR" (leccion de SPEC-105 y SPEC-115); `[SDD-Check]`, spec a `active` | todos | todas | Opus 5.5 | pendiente |
+| 7 Revision y cierre (interactiva) | Diff `ba4e515..HEAD` contra la spec, enmiendas FR-014 a FR-016, deuda de FR-010 si aplica; reemplazar el Contexto de la spec (describe codigo que la fase 2 elimina) por "Hechos de las librerias en que se apoyan los FR" (leccion de SPEC-105 y SPEC-115); `[SDD-Check]`, spec a `active` | todos | todas | Opus 5.5 | hecho (2026-12-05, `historial/sdd.md`; spec `active` iter 5) |
 
 ## Dependencias
 
@@ -498,8 +498,5 @@ log completo o el diff solo cuando un control falla o el control lo pide.
 
 ## Proxima sesion
 
-Fase 7, revision y cierre (Opus 5.5, interactiva): diff `ba4e515..HEAD` contra
-la spec, enmiendas FR-014 a FR-016 en SPEC-103, SPEC-106 y SPEC-111, Contexto de
-la spec -> "Hechos de las librerias en que se apoyan los FR", `[SDD-Check]` y
-spec a `active`. Arranque: "Iniciar fase 7 de SPEC-125 segun el plan". Fases 1 a
-6 cerradas; corridas de SC-003 en `historial/sdd.md` (2026-12-05).
+Ninguna: plan cerrado el 2026-12-05 (fases 0 a 7 hechas, SPEC-125 `active`).
+Deuda abierta que deja: D-040, D-041 y D-042 (`historial/sdd.md`).

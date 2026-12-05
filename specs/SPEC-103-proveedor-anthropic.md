@@ -1,7 +1,8 @@
 # SPEC-103-proveedor-anthropic — Anthropic como proveedor verificado
 
 Estado: active
-Iteracion: 5 (rev. 2026-11-29)
+Iteracion: 6 (rev. 2026-12-05: enmiendas de SPEC-125 FR-014 en FR-002, FR-007 y FR-011)
+Enmendada por: [[SPEC-106-roles-intercambiables]] FR-003 (FR-007), [[SPEC-125-proveedor-gemini]] FR-014 (FR-002, FR-007, FR-011)
 Relacionada con: [[SPEC-104-fallas-tecnicas-justas]] (reemplaza FR-009 en los roles tarea y juez y cubre los cortes de SC-004), [[SPEC-106-roles-intercambiables]], [[SPEC-100-veredicto-senal-ruido]], [[SPEC-111-parametros-efectivos-registrados]],
 [[SPEC-101-triaje-casos-nseeds]], docs/LLM_CONFIG.md, docs/METADATA_REPRODUCIBILIDAD.md,
 docs/ANALISIS_UTILIDADES.md, docs/GEPA_MANEJO_ERRORES.md, docs/PROTOCOLO_N_SEEDS.md
@@ -107,6 +108,11 @@ Notas de la matriz:
   `SimpleRAGAdapter._call_llm_with_retry` (tarea y juez). Los subproyectos MUST
   NOT reimplementarlas. Un adapter que fije su propio `max_tokens` por llamada
   MUST hacerlo antes de aplicar las restricciones, para que FR-006 lo eleve.
+  Enmendado por [[SPEC-125-proveedor-gemini]] FR-014 (2026-12-05): el punto unico es el
+  perfil del proveedor (`shared/llm/providers/`, perfil `anthropic`), que
+  `LLMConfig` consulta sin ramas por proveedor; el camino de RAG es
+  `SimpleRAGAdapter._complete` (tarea y juez), que reemplazo a
+  `_call_llm_with_retry` en SPEC-104.
 - FR-003 El sistema MUST NOT enviar `temperature` a los modelos marcados "no se
   envia", venga del default de `LLMConfig`, del YAML (`models.temperature`), de
   un override de `from_env` o del constructor de un adapter. La omision MUST
@@ -137,6 +143,11 @@ Notas de la matriz:
   Enmendado por [[SPEC-106-roles-intercambiables]] FR-003 (2026-11-27): un
   `LLM_API_BASE_<ROL>` explicito MUST enviarse sin aviso (proxy o gateway); el
   global sigue sin enviarse y ya no se hereda a un rol `anthropic/`.
+  Enmendado por [[SPEC-125-proveedor-gemini]] FR-014 (2026-12-05): el aviso del
+  `LLM_API_BASE` global no enviado MUST emitirse solo si el ancla (proveedor
+  de `LLM_MODEL_TASK`) tambien es `anthropic`, porque solo entonces el global
+  era para este proveedor. Con un ancla de otro proveedor MUST NOT emitirse
+  (SPEC-125 FR-009).
 - FR-008 Variables `LLM_EFFORT_<ROL>` y `LLM_THINKING_<ROL>`: el parseo MUST
   ignorar mayusculas y espacios; una variable vacia MUST equivaler a no
   configurada; un valor fuera de los permitidos (effort: low..max; thinking:
@@ -189,6 +200,11 @@ Notas de la matriz:
   quitar los prefijos `azure/`, `openai/` y `anthropic/`. Los tokens de
   razonamiento MUST contarse como tokens de salida en ambos engines
   (`shared/llm/usage.py`).
+  Enmendado por [[SPEC-125-proveedor-gemini]] FR-014 (2026-12-05): `normalize_model` MUST
+  delegar en `normalize_model_id` del registro de perfiles, que quita el
+  prefijo de cualquier proveedor registrado (`azure/`, `openai/`,
+  `anthropic/`, `gemini/`) y resuelve los snapshots de Anthropic tambien sin
+  prefijo.
 - FR-012 El registro de cada corrida MUST guardar en `run.json` los parametros
   efectivos de cada rol (temperatura enviada u omitida, effort, modo de
   razonamiento, `max_tokens`), tomados de las configuraciones realmente usadas
@@ -297,17 +313,17 @@ Notas de la matriz:
 
 | Requisito | Derivado (codigo/test/config) |
 |---|---|
-| FR-001 | tabla de familias en `shared/llm/config.py`; `tests/test_anthropic_matrix.py` (vigente) |
-| FR-002 | `LLMConfig.to_kwargs` y restricciones por familia; usado por `get_dspy_lm`, `get_lm_function`, `gepa_standalone/core/llm_factory.py::call_llm`, `gepa_standalone/adapters/simple_rag_adapter.py::_call_llm_with_retry` (vigente en los cuatro caminos, tarea y juez en RAG, con `tests/test_anthropic_matrix.py`) |
+| FR-001 | tabla de familias en `shared/llm/providers/anthropic.py` (movida desde `config.py` por SPEC-125); `tests/test_anthropic_matrix.py` (vigente) |
+| FR-002 | `LLMConfig.to_kwargs` y restricciones por familia en el perfil `anthropic` (SPEC-125 FR-001); usado por `get_dspy_lm`, `get_lm_function`, `gepa_standalone/core/llm_factory.py::call_llm`, `gepa_standalone/adapters/simple_rag_adapter.py::_complete` (vigente en los cuatro caminos, tarea y juez en RAG, con `tests/test_anthropic_matrix.py`) |
 | FR-003 | idem FR-002; `tests/test_anthropic_matrix.py` (vigente) |
 | FR-004 | `LLMConfig.from_env` (`LLM_EFFORT_<ROL>`) + `_check_params`; `tests/test_anthropic_matrix.py` (vigente) |
 | FR-005 | `LLMConfig.from_env` (`LLM_THINKING_<ROL>`) + `_check_params`; `tests/test_anthropic_matrix.py` (vigente) |
 | FR-006 | idem FR-002; `tests/test_anthropic_matrix.py` (vigente) |
-| FR-007 | `LLMConfig.to_kwargs`, `LLMConfig.validate`, `LLMConfig.validate_connection`; `tests/test_anthropic_matrix.py` (vigente) |
+| FR-007 | `LLMConfig.to_kwargs`, `LLMConfig.validate`, `LLMConfig.validate_connection`; `tests/test_anthropic_matrix.py` (vigente); aviso condicionado al ancla: `tests/test_role_connection.py::TestGlobalBaseWarningNeedsSameProviderAnchor` (SPEC-125) |
 | FR-008 | `LLMConfig.from_env` + `_check_params`; `tests/test_anthropic_matrix.py` (vigente) |
 | FR-009 | `get_lm_function`, `get_dspy_lm` (`shared/llm/dspy_lm.py`, hoy `CheckedEngine` por SPEC-105; tarea y reflexion), `call_llm`, `gepa_standalone/adapters/` (classifier, sql, rag, extractor), envoltorio de programa y metrica DSPy (`dspy_gepa_poc/empty_response.py`, aplicado en `ReflexioDeclarativa.create_module_and_metric`), `docs/GEPA_MANEJO_ERRORES.md`; tests `tests/test_empty_response.py` y `tests/test_empty_response_dspy.py` (vigente en LiteLLM y DSPy tras 2c; inferencia directa fuera, D-020) |
 | FR-010 | `LLMConfig.describe`, `gepa_standalone/universal_optimizer.py` (reporte por adapter), `task_max_tokens`/`judge_max_tokens` en `gepa_standalone/adapters/`; `tests/test_describe_effective.py` (vigente) |
-| FR-011 | `shared/analysis/roi_calculator.py` (`DEFAULT_PRICING`, `normalize_model`, `get_model_pricing`), `shared/llm/usage.py`, `docs/ANALISIS_UTILIDADES.md`; `tests/test_shared_analysis.py`, `tests/test_shared_usage.py` |
+| FR-011 | `shared/analysis/roi_calculator.py` (`DEFAULT_PRICING`, `normalize_model`, `get_model_pricing`), `shared/llm/providers/__init__.py` (`normalize_model_id`, SPEC-125), `shared/llm/usage.py`, `docs/ANALISIS_UTILIDADES.md`; `tests/test_shared_analysis.py`, `tests/test_shared_usage.py` |
 | FR-012 | `shared/logging/metadata.py`, `dspy_gepa_poc/reflexio_declarativa.py`, `gepa_standalone/universal_optimizer.py` (`save_results`), `docs/METADATA_REPRODUCIBILIDAD.md`, `docs/PROTOCOLO_N_SEEDS.md` (vigente en codigo: `run.json` con `effective_params` por rol, 4b; docs vigentes, fase 5) |
 | FR-013 | `docs/LLM_CONFIG.md` (vigente, fase 5) |
 | SC-001 | `tests/test_litellm_regression.py` (vigente: header `anthropic-version`, `temperature` por modelo con `drop_params`, pase de `output_config` y `thinking` a nivel LiteLLM); y `tests/test_anthropic_matrix.py` sobre los cuatro caminos de `LLMConfig` (vigente tras 1c y 2a) |

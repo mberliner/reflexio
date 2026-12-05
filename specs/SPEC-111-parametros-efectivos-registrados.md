@@ -1,7 +1,8 @@
 # SPEC-111-parametros-efectivos-registrados — Parametros efectivos del run.json en la comparabilidad y en la inferencia
 
 Estado: active
-Iteracion: 2 (rev. 2026-11-29: hallazgos de la revision tras la subfase 2)
+Iteracion: 3 (rev. 2026-12-05: enmienda de SPEC-125 FR-016 en FR-002 a FR-006 y FR-008)
+Enmendada por: [[SPEC-125-proveedor-gemini]] FR-016 (FR-002 a FR-006, FR-008)
 Depende de: [[SPEC-103-proveedor-anthropic]] (FR-012: parametros efectivos por rol en `run.json`), [[SPEC-106-roles-intercambiables]] (FR-006: proveedor y host por rol; D13: juez heredado)
 Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (FR-008, FR-009), [[SPEC-101-triaje-casos-nseeds]] (FR-002, FR-005), docs/PROTOCOLO_N_SEEDS.md, docs/METADATA_REPRODUCIBILIDAD.md, docs/GEPA_STANDALONE_EN_DSPY_ANALISIS.md
 Cierra: D-028, D-029 y D-030 de `historial/sdd.md`
@@ -89,6 +90,11 @@ nuevas en el CSV (SPEC-100 FR-007).
   la permita leer: falta `run.json`, falta `models.<rol>`, o falta la clave
   `effort` o la clave `thinking`. Clave presente con valor `null` es un valor
   conocido. MUST NOT inferirse un valor ausente.
+  Enmendado por [[SPEC-125-proveedor-gemini]] FR-016 (2026-12-05): donde esta FR y las
+  siguientes dicen rol `anthropic/` (o proveedor `anthropic`), MUST leerse "rol
+  cuyo proveedor registra effort/thinking": el perfil del proveedor lo declara
+  (`profile_for(model).tracks_reasoning`, hoy `anthropic` y `gemini`). Los roles
+  de un proveedor que no los registra siguen sin aportar a la clave.
 - FR-003 `seed_protocol` MUST filtrar la referencia previa por la clave de
   FR-002 despues de igualar la terna (FR-008 de SPEC-100) y antes de igualar
   versiones (FR-009 de SPEC-100), con estas reglas:
@@ -103,10 +109,14 @@ nuevas en el CSV (SPEC-100 FR-007).
   thinking=adaptive`) y decir que la terna es la misma, para no confundirse con
   la exclusion por modelo. Si no queda referencia, aplica `SIN REFERENCIA` de
   SPEC-100 FR-008.
+  Enmendado por [[SPEC-125-proveedor-gemini]] FR-016 (2026-12-05): los `[WARN]` MUST NOT
+  nombrar a un proveedor ("Claude"); hablan de effort/thinking del rol.
 - FR-004 Sin lote nuevo (`--report-only` o `[SKIP]` por dataset), si la
   referencia previa tiene filas de una misma terna con dos o mas claves
   conocidas distintas, `report()` MUST emitir un `[WARN]` equivalente al de
   "la referencia previa mezcla modelos distintos", sin filtrar.
+  Enmendado por [[SPEC-125-proveedor-gemini]] FR-016 (2026-12-05): el `[WARN]` MUST NOT
+  nombrar a un proveedor.
 - FR-005 Parametros objetivo del triaje. `shared/llm/config.py` MUST exponer una
   funcion pura `effective_reasoning(model: str, effort: str | None, thinking:
   str | None, role: str) -> tuple[str | None, str | None]` que devuelva el par
@@ -126,6 +136,10 @@ nuevas en el CSV (SPEC-100 FR-007).
   invalida, sin cortar el tablero. Para el juez heredado, la variable nombrada
   MUST ser la del profesor (`LLM_EFFORT_REFLECTION` / `LLM_THINKING_REFLECTION`),
   nunca `LLM_*_JUDGE` (SPEC-106 FR-004).
+  Enmendado por [[SPEC-125-proveedor-gemini]] FR-016 (2026-12-05): `effective_reasoning`
+  reusa el perfil del proveedor del modelo (`profile_for(model)`, via
+  `effective_params()`) en lugar de `resolve_anthropic_family`, y el objetivo se
+  arma por cada rol cuyo proveedor registra effort/thinking (FR-002 enmendada).
 - FR-006 `seed_triage.diagnose` MUST contar como comparable una fila con la
   terna objetivo (comodines vigentes) y con clave igual al objetivo, o con clave
   desconocida, o con objetivo desconocido. Las filas con la misma terna y otra
@@ -137,6 +151,9 @@ nuevas en el CSV (SPEC-100 FR-007).
   vacia), no hay filtro por effort/thinking: MUST NOT contarse filas
   desconocidas ni emitirse esa advertencia. `DUDOSO` por sin referencia comparable (SPEC-101 FR-003) aplica
   tambien cuando todas las filas de la terna difieren en effort o thinking.
+  Enmendado por [[SPEC-125-proveedor-gemini]] FR-016 (2026-12-05): "ningun rol `anthropic/`"
+  se lee "ningun rol cuyo proveedor registra effort/thinking" (FR-002
+  enmendada), y los textos MUST NOT nombrar a un proveedor.
 - FR-007 Pureza (SPEC-100 FR-005, SPEC-101 FR-005). El filtro de FR-003 y
   `diagnose` MUST seguir sin I/O: reciben la clave de cada fila mediante un
   resolvedor inyectado (`Callable[[dict[str, str]], ParamKey | None]`, None =
@@ -149,6 +166,8 @@ nuevas en el CSV (SPEC-100 FR-007).
   cada engine (no solo el del primer diagnostico: cierra D-030), y por cada rol
   `anthropic/` el effort y thinking objetivo, o `(desconocido)` si FR-005 lo dejo
   sin resolver.
+  Enmendado por [[SPEC-125-proveedor-gemini]] FR-016 (2026-12-05): la linea se muestra por
+  cada rol cuyo proveedor registra effort/thinking (FR-002 enmendada).
 
 ### Configuracion de la inferencia (D-029 (a))
 
@@ -275,11 +294,11 @@ nuevas en el CSV (SPEC-100 FR-007).
 | Requisito | Derivado (codigo/test/config) |
 |---|---|
 | FR-001 | `shared/logging/metadata.py` (`resolve_run_dir`, `load_run_json`); `shared/utils/migrate_metrics_csv.py` sin `_run_json`; tests en `tests/test_shared_metadata.py` (`test_resolve_run_dir_aplica_strip_al_valor`) y `tests/test_migrate_metrics_csv.py` (`test_is_rag_run_usa_resolve_run_dir_con_strip`) |
-| FR-002 | `shared/utils/seed_protocol.py` (`param_key`, `make_param_resolver`, `ROLE_COLUMNS`); tests en `tests/test_seed_protocol.py` (`TestParamKey`, `TestMakeParamResolver`, incluido `test_fila_azure_no_lee_disco`) |
+| FR-002 | `shared/utils/seed_protocol.py` (`param_key`, `make_param_resolver`, `ROLE_COLUMNS`); tests en `tests/test_seed_protocol.py` (`TestParamKey`, `TestMakeParamResolver`, incluido `test_fila_azure_no_lee_disco`); roles Gemini (SPEC-125 FR-013): `TestComparabilidadGemini` |
 | FR-003 | `shared/utils/seed_protocol.py` (`filter_reference_by_params`, `report`); tests en `tests/test_seed_protocol.py` (`TestFilterByParams`, `TestReportParams`, incluido `test_referencia_vacia_por_effort_da_sin_referencia`) |
 | FR-004 | `shared/utils/seed_protocol.py` (`mixed_param_keys`, `report`); tests en `tests/test_seed_protocol.py` (`TestReportParams`) |
-| FR-005 | `shared/llm/config.py` (`effective_reasoning`, exportada en `shared/llm/__init__.py`); `shared/utils/seed_triage.py` (`target_params`, `ParamTarget`); tests en `tests/test_shared_llm.py` (`test_sc003_*`) y `tests/test_seed_triage.py` (`TestTargetParams`, `TestTargetParamsRolDelNombre`) |
-| FR-006 | `shared/utils/seed_triage.py` (`diagnose`, `_params_match`); tests en `tests/test_seed_triage.py` (`TestDiagnoseParams`, incluida la clave objetivo vacia) |
+| FR-005 | `shared/llm/config.py` (`effective_reasoning`, exportada en `shared/llm/__init__.py`); `shared/utils/seed_triage.py` (`target_params`, `ParamTarget`); tests en `tests/test_shared_llm.py` (`test_sc003_*`) y `tests/test_seed_triage.py` (`TestTargetParams`, `TestTargetParamsRolDelNombre`, `TestTargetParamsGemini`, SPEC-125) |
+| FR-006 | `shared/utils/seed_triage.py` (`diagnose`, `_params_match`); tests en `tests/test_seed_triage.py` (`TestDiagnoseParams`, incluida la clave objetivo vacia; `TestDiagnoseParamsGemini`, SPEC-125) |
 | FR-007 | `shared/utils/seed_protocol.py` (`ConfigInfo.results_dir`, resolvedor inyectado); `shared/utils/seed_triage.py` (`collect_diagnoses`, un resolvedor por `results_dir`); tests de compatibilidad sin resolvedor en `tests/test_seed_protocol.py` y `tests/test_seed_triage.py` (`TestCollectDiagnosesResolvedor`, `test_sc002_solo_azure_igual_con_y_sin_resolvedor`) |
 | FR-008 | `shared/utils/seed_triage.py` (`print_targets`); tests en `tests/test_seed_triage.py` (`TestPrintTargets`, `TestPrintLegend`) |
 | FR-009 | `dspy_gepa_poc/config.py` (`models_overrides`, `MODEL_OVERRIDE_KEYS`); usada en `reflexio_declarativa.py` (`setup_models`), `scripts/diagnose_rule_baseline.py` y los tres entry points; tests en `tests/test_inference_run_check.py` (`TestModelsOverrides`) |

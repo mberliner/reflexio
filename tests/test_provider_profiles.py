@@ -8,8 +8,8 @@ SPEC-125 FR-001 / SC-007 (plan D3): lo que depende del proveedor vive en
   proveedor. Lista blanca: `shared/utils/check_deployments.py` (solo Azure). Los
   nombres de paquete de `shared/llm/failures.py` (`__module__`) se excluyen por
   forma; `"thinking"` no se busca (clave del esquema comun de `run.json`).
-- `TestRegistry` fija el registro: perfiles propios de `azure`, `openai` y
-  `anthropic`, y `DEFAULT` sin host ni restricciones para un proveedor no
+- `TestRegistry` fija el registro: perfiles propios de `azure`, `openai`,
+  `anthropic` y `gemini`, y `DEFAULT` sin host ni restricciones para un proveedor no
   registrado.
 """
 
@@ -213,6 +213,6 @@ class TestRegistry:
             "bedrock/x",
         ],
     )
-    def test_no_profile_defines_engine_capabilities_yet(self, model) -> None:
+    def test_only_gemini_defines_engine_capabilities(self, model) -> None:
         # FR-019: anthropic/azure/openai/default MUST NOT definirlas (solo Gemini).
         assert profile_for(model).engine_capabilities(model) is None

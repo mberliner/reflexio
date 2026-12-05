@@ -70,6 +70,36 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-05 (cont.) — SPEC-125 fase 7: revision y cierre (active)
+
+- Diff `ba4e515..HEAD` contrastado con la spec: el perfil Gemini (`gemini.py`), el
+  pedido final del engine (`request_params`, D5), las capacidades de FR-019, la
+  conexion de FR-009 (`_global_base_ignored` exige `provider == anchor`) y el
+  camino del juez RAG (`SimpleRAGAdapter._complete` via `apply_constraints`)
+  cumplen FR-001 a FR-013, FR-018 y FR-019. Sin hallazgos de codigo. Limpieza
+  menor en `tests/test_provider_profiles.py`: el docstring nombra a `gemini` y
+  el test de capacidades pasa a `test_only_gemini_defines_engine_capabilities`
+  (el nombre anterior terminaba en "yet").
+- Enmiendas, como nota "Enmendado por" en cada FR, con el Coverage mapping al
+  dia: SPEC-103 iteracion 6 (FR-002 perfil y `_complete`, FR-007 aviso solo con
+  ancla del mismo proveedor, FR-011 `normalize_model_id`), SPEC-106 iteracion 4
+  (FR-003: `gemini` como proveedor distinto, regla de no herencia y aviso para
+  todo perfil con conexion propia) y SPEC-111 iteracion 3 (FR-002 a FR-006 y
+  FR-008: roles cuyo proveedor registra effort/thinking, mensajes sin nombre de
+  proveedor, `effective_reasoning` sobre el perfil).
+- SPEC-125 iteracion 5, `active`: el Contexto (describia codigo que la fase 2
+  elimino) se reemplaza por "Hechos de las librerias en que se apoyan los FR"
+  (LiteLLM 1.108.5 y dspy 3.5.0, sin red y con API real). FR-009 ya no remite
+  al Contexto. La deuda de FR-010 ya estaba registrada (D-041, D-042) y no cambia.
+
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-125 (todos los FR/SC), SPEC-103 FR-002/FR-007/FR-011, SPEC-106 FR-003, SPEC-111 FR-002 a FR-008, docs/plans/PLAN_SPEC-125 (fase 7)
+- Incluye/Excluye verificado: Gemini solo por AI Studio (`gemini/`), Vertex y SDK nativo fuera; refactor sin cambio de conducta salvo FR-009 y FR-013
+- Validaciones aplicadas: revision del diff contra los FR; ci_local.sh
+- SSOT afectado: specs/SPEC-125, SPEC-103, SPEC-106, SPEC-111, specs/SPECS_REGISTRY.md, docs/plans/PLAN_SPEC-125, historial/sdd.md
+- Derivados a revisar: ninguno
+- Deuda arrastrada: D-040, D-041, D-042 abiertas, sin cambios
+
 ### 2026-12-05 (cont.) — SPEC-125 fases 2 a 6: perfiles, Gemini y corridas reales
 
 Fase 2 (`c59f149`, interactiva): `shared/llm/providers/` con Anthropic, Azure,

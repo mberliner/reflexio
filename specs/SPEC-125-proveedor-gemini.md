@@ -1,9 +1,9 @@
 # SPEC-125-proveedor-gemini — Gemini como proveedor verificado sobre perfiles de proveedor
 
-Estado: draft
-Iteracion: 4 (rev. 2026-12-05: SC-003 sin generacion 2.5 con API real, por acceso de la cuenta)
+Estado: active
+Iteracion: 5 (rev. 2026-12-05: cierre; Contexto reemplazado por los hechos de las librerias y enmiendas aplicadas)
 Depende de: [[SPEC-103-proveedor-anthropic]] (matriz de soporte y parametros efectivos), [[SPEC-104-fallas-tecnicas-justas]] (taxonomia de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico y contratos de libreria), [[SPEC-106-roles-intercambiables]] (conexion por rol)
-Enmienda (al Cierre, cuando la conducta exista): [[SPEC-103-proveedor-anthropic]] FR-002, FR-007 y FR-011 (FR-014 de esta spec), [[SPEC-106-roles-intercambiables]] FR-003 (FR-015), [[SPEC-111-parametros-efectivos-registrados]] FR-002 a FR-006 y FR-008 (FR-016)
+Enmienda: [[SPEC-103-proveedor-anthropic]] FR-002, FR-007 y FR-011 (FR-014 de esta spec), [[SPEC-106-roles-intercambiables]] FR-003 (FR-015), [[SPEC-111-parametros-efectivos-registrados]] FR-002 a FR-006 y FR-008 (FR-016)
 Relacionada con: [[SPEC-115-limite-de-tasa-proveedor]], [[SPEC-120-costo-real-por-resolucion]], [[SPEC-100-veredicto-senal-ruido]], docs/ARCHITECTURE.md, docs/LLM_CONFIG.md
 Plan de implementacion: docs/plans/PLAN_SPEC-125_proveedor_gemini.md
 
@@ -18,61 +18,53 @@ es especifico de cada proveedor en `shared/` pasa a vivir en un perfil de
 proveedor intercambiable.
 Prioridad: P1 (FR-001, FR-002: refactor sin cambio de conducta) y P2 (resto).
 
-## Contexto (estado al 2026-12-04, LiteLLM 1.108.5)
+## Hechos de las librerias en que se apoyan los FR
 
-Logica por proveedor fuera de un perfil, en `shared/`:
+Verificados en LiteLLM 1.108.5 y dspy 3.5.0 sin red, sobre el cuerpo HTTP
+interceptado (fase 1, 2026-12-05), y con la API real de Google AI Studio en las
+corridas de SC-003 (fase 6, 2026-12-05).
 
-- `shared/llm/config.py`: `_is_anthropic`, `ANTHROPIC_FAMILIES`,
-  `resolve_anthropic_family` y ramas en `_check_params`, `_warn_once`,
-  `apply_constraints`, `effective_params` (lee `output_config` y `thinking` del
-  pedido), `from_env` (no herencia de `LLM_API_BASE`), `get_dspy_lm`
-  (`max_completion_tokens` en reasoning models OpenAI/Azure), `validate`
-  (`api_base` obligatorio solo en `azure`) y `_PROVIDER_DEFAULT_HOSTS` (host solo
-  para `openai` y `anthropic`).
-- `shared/display/formatting.py::format_abort_error` importa el privado
-  `_is_anthropic` y `resolve_anthropic_family` para sugerir bajar el effort.
-- `shared/analysis/roi_calculator.py`: `_PROVIDER_PREFIXES` fijo;
-  `normalize_model` resuelve snapshots de Anthropic tambien sin prefijo
-  (`claude-haiku-5-5-20260101`), aunque `provider_of` los da como `openai`.
-- `shared/utils/seed_protocol.py` y `seed_triage.py` comparan effort/thinking solo
-  de roles `anthropic` y sus mensajes dicen "Claude".
-- `shared/utils/check_deployments.py` compara contra `azure`: es una herramienta
-  solo de Azure por diseno (SPEC-106 FR-008; excepcion de SPEC-105 FR-001).
-- `provider_of` ya devuelve `gemini` para `gemini/<id>` y SPEC-106 ya admite
-  proveedores distintos por rol.
-- Discrepancia previa: `from_env` marca el aviso de `LLM_API_BASE` ignorado en todo
-  rol `anthropic/` sin base propia, aunque el global pertenezca a un ancla de otro
-  proveedor. Eso contradice el Escenario 1 de SPEC-106 ("sin aviso") y ningun test
-  lo cubre. Se corrige en FR-009.
-
-Comportamiento de LiteLLM 1.108.5 con `gemini/` (Google AI Studio), verificado
-sin red sobre el cuerpo HTTP interceptado:
-
-- `thinkingConfig` pasado como parametro de la llamada llega intacto a
-  `generationConfig.thinkingConfig`, con `drop_params` en `True` o en `False`:
-  `{"thinkingBudget": 4096, "includeThoughts": false}` en 2.5,
-  `{"thinkingLevel": "medium", "includeThoughts": false}` en 3 o posterior,
-  `{"thinkingBudget": 0, "includeThoughts": false}`. No pasa por la deteccion de
-  generacion de LiteLLM ni por globales de la libreria.
-- Las alternativas se descartan: `reasoning_effort` usa presupuestos de LiteLLM
-  sobreescribibles por entorno, en 3 o posterior traduce `disable`/`none` a
+- Pensamiento (FR-007). Un `thinkingConfig` pasado como parametro de la llamada
+  llega intacto a `generationConfig.thinkingConfig`, con `drop_params` en `True`
+  o en `False`, sin pasar por la deteccion de generacion de LiteLLM ni por sus
+  globales: `{"thinkingBudget": 4096, "includeThoughts": false}` en 2.5,
+  `{"thinkingLevel": "medium", "includeThoughts": false}` en 3+,
+  `{"thinkingBudget": 0, "includeThoughts": false}` para apagar. La API real
+  acepto `thinkingLevel: "medium"` en todos los modelos 3.x y 4 de SC-003.
+- Alternativas descartadas (FR-007). `reasoning_effort` usa presupuestos de
+  LiteLLM que el entorno puede sobreescribir, en 3+ traduce `disable`/`none` a
   `minimal`/`low` sin apagar, y pide resumenes de pensamiento por el global
-  `litellm.gemini_include_thoughts_default = True`; `thinking={"type": "enabled"}`
-  no fija `thinkingLevel` en 3 o posterior.
-- `temperature` se envia tal cual; en 3 o posterior LiteLLM la marca como
-  deprecada y recomienda `1.0`. `max_tokens` se envia como `max_output_tokens`.
-- `finish_reason`: `MAX_TOKENS` -> `length`; `SAFETY`, `RECITATION`,
+  `litellm.gemini_include_thoughts_default = True`. `thinking={"type":
+  "enabled"}` no fija `thinkingLevel` en 3+.
+- Parametros (FR-004, FR-008, FR-009, FR-011). `temperature` se envia tal cual
+  (en 3+ LiteLLM la marca como deprecada y recomienda `1.0`); `max_tokens` sale
+  como `max_output_tokens`; `api_version` se descarta; la clave va en el header
+  `x-goog-api-key`; `response_format` se traduce a `response_json_schema`.
+- Pedido de DSPy (FR-004, FR-008). `dspy.Predict` con `n > 1` fija
+  `temperature=0.7` por llamada, y los campos del `Request` pisan a los `params`
+  de la config en `CheckedEngine.request_kwargs`. Por eso el perfil reaplica sus
+  reglas sobre el pedido final (`request_params`).
+- Mapa de modelos (FR-018, FR-019). Al importarse, LiteLLM descarga el mapa
+  remoto salvo que `LITELLM_LOCAL_MODEL_COST_MAP=True`. El mapa que trae el
+  paquete conoce 2.5 y 3.x (`supports_reasoning` y `supports_response_schema` en
+  `True`) pero no la generacion 4. Sin capacidades propias, `JSONAdapter` le
+  mandaria a un modelo 4 JSON sin esquema con el mapa incluido y con esquema con
+  el remoto. Para los modelos de Anthropic, Azure y OpenAI en uso, ambos mapas
+  dan lo mismo.
+- `finish_reason` (FR-010). `MAX_TOKENS` -> `length`; `SAFETY`, `RECITATION`,
   `PROHIBITED_CONTENT`, `BLOCKLIST`, `SPII`, `LANGUAGE` y `OTHER` ->
   `content_filter`; `STOP` -> `stop`.
-- Uso: `thoughtsTokenCount` se suma a `completion_tokens` cuando el conteo de
-  candidatos no lo incluye.
-- 429: la espera viene en el cuerpo (`RetryInfo.retryDelay`), no en un header, y
-  LiteLLM no la interpreta (D-040).
-- Reportado por la revision, a confirmar con payloads: un 200 bloqueado con
-  `promptFeedback.blockReason` y sin `usageMetadata` sale como error 500 de
-  LiteLLM (`KeyError`); un 400 de seguridad sale como `BadRequestError`; una clave
-  invalida como `AuthenticationError`; contexto excedido como
-  `ContextWindowExceededError`.
+- Errores (FR-010; payloads armados con el formato de error de Google, no
+  capturados de la API real). Un 200 bloqueado con `promptFeedback.blockReason`
+  y con `usageMetadata` sale bien (`filtro_salida`); sin `usageMetadata`, el
+  parser falla (`KeyError`) y sale como `APIConnectionError` (D-042). Un 400 de
+  seguridad sale como `BadRequestError` (D-041). Una clave invalida sale como
+  `AuthenticationError` y un contexto excedido como
+  `ContextWindowExceededError`. Ni D-041 ni D-042 aparecieron en SC-003.
+- Uso (FR-010). `thoughtsTokenCount` se suma a `completion_tokens` cuando el
+  conteo de candidatos no lo incluye.
+- 429 (FR-010). La espera viene en el cuerpo (`RetryInfo.retryDelay`), no en un
+  header, y LiteLLM no la interpreta (D-040).
 
 ## Alcance
 
@@ -113,7 +105,7 @@ Excepciones:
 
 | Modelo | Difiere en | Valor | Verificacion |
 |---|---|---|---|
-| `gemini-2.5-flash` | apagar razonamiento | `thinkingBudget: 0` | pendiente (fuera de la lista de SC-003; no verificado) |
+| `gemini-2.5-flash` | apagar razonamiento | `thinkingBudget: 0` | no verificado (fuera de la lista de SC-003) |
 | `gemini-2.5-flash-lite` | razonamiento si no se configura; apagar | apagado, no se envia nada; apagar es no-op | default apagado: documentacion de Google, 2026-12-05; presupuestos: solo sin red (la API real responde 404 a cuentas nuevas, 2026-12-05) |
 | `gemini-4-neon`, `gemini-4-hydrogen` | effort aceptado | low, medium, high, xhigh (`thinkingLevel: "xhigh"`) | documentacion de Google, 2026-12-05 |
 
@@ -210,7 +202,9 @@ Gemini (P2):
   heredado MUST emitirse solo si el rol es del mismo proveedor que el ancla (el
   global era para el); con un ancla de otro proveedor MUST NOT emitirse. Esta regla
   rige para todo perfil que no hereda la conexion global (hoy `anthropic` y
-  `gemini`) y corrige la discrepancia del Contexto.
+  `gemini`) y corrige la conducta previa al refactor, que avisaba en todo rol
+  `anthropic/` sin base propia aunque el ancla fuera de otro proveedor
+  (contradecia el Escenario 1 de SPEC-106).
 - FR-010 Fallas y uso. Las respuestas y errores de Gemini MUST clasificarse con la
   taxonomia y el tratamiento por rol de SPEC-104, sin logica nueva en el punto de
   llamada. Los payloads de Gemini (corte por tokens, bloqueo por seguridad con y
@@ -256,7 +250,7 @@ Capacidades reproducibles (descubierto en la verificacion, 2026-12-05):
   perfiles `anthropic`, `azure`, `openai` y por defecto MUST NOT definirlas
   (FR-002).
 
-Enmiendas (al Cierre):
+Enmiendas (aplicadas al cierre, 2026-12-05):
 
 - FR-014 SPEC-103 MUST enmendarse: FR-002 resuelve las restricciones en el perfil
   del proveedor y nombra `SimpleRAGAdapter._complete`; FR-007 condiciona el aviso
@@ -411,9 +405,9 @@ Enmiendas (al Cierre):
 | FR-011 | `tests/test_litellm_regression.py::TestGeminiModelMapAndDSPyPath` (fase 1); `tests/test_lib_contracts.py` (superficie `litellm.gemini_thinking_config`, contratos y mutaciones de `litellm.capabilities` con `gemini`), `tests/test_litellm_regression.py::TestGeminiModelMapAndDSPyPath::test_chat_adapter_fallback_to_json_adapter_builds_a_valid_gemini_request` (fase 4, `35ff0d8`) |
 | FR-012 | `shared/analysis/roi_calculator.py` (`DEFAULT_PRICING`); `tests/test_gemini_rules.py::TestEffectiveParams` (registro por rol, fase 3, `1ebb908`); precios de la lista aprobada en `DEFAULT_PRICING` y `tests/test_shared_analysis.py::test_gemini_models_have_a_price_and_never_warn` (fase 4, `35ff0d8`) |
 | FR-013 | `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py`; `tests/test_seed_protocol.py`, `tests/test_seed_triage.py` (fase 5, `387f2ea`) |
-| FR-014 | `specs/SPEC-103-proveedor-anthropic.md` (pendiente, Cierre) |
-| FR-015 | `specs/SPEC-106-roles-intercambiables.md` (pendiente, Cierre) |
-| FR-016 | `specs/SPEC-111-parametros-efectivos-registrados.md` (pendiente, Cierre) |
+| FR-014 | `specs/SPEC-103-proveedor-anthropic.md` iteracion 6 (FR-002, FR-007, FR-011 y Coverage mapping; cierre) |
+| FR-015 | `specs/SPEC-106-roles-intercambiables.md` iteracion 4 (FR-003 y Coverage mapping; cierre) |
+| FR-016 | `specs/SPEC-111-parametros-efectivos-registrados.md` iteracion 3 (FR-002 a FR-006, FR-008 y Coverage mapping; cierre) |
 | FR-017 | `docs/LLM_CONFIG.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/METADATA_REPRODUCIBILIDAD.md`, `dspy_gepa_poc/.env.example`, `gepa_standalone/.env.example` (fase 5, `387f2ea`) |
 | FR-018 | `shared/__init__.py` (fijacion previa al import de `litellm`), `tests/conftest.py`; `tests/test_lib_contracts.py::TestLocalModelMapContracts` y superficie `litellm.local_model_map` con su mutacion (fase 2, `c59f149`) |
 | FR-019 | gancho: `shared/llm/providers/base.py` (`engine_capabilities`), `shared/llm/dspy_lm.py` (`CheckedEngine`); `tests/test_dspy_engine.py::TestEngineCapabilitiesFromProfile`, `tests/test_provider_profiles.py::TestRegistry` (fase 2, `c59f149`); `shared/llm/providers/gemini.py` (`engine_capabilities`); `tests/test_gemini_rules.py::TestStructuredOutput` (fase 3, `1ebb908`) |
