@@ -191,7 +191,7 @@ SPEC-115 `active`.
 | 0 Spec y plan (interactiva) | SPEC-125 iter 1 y 2, registro, este plan, indice | todos | todas | Opus 5.5 | hecho (ver `historial/sdd.md` 2026-12-04) |
 | 1 Verificacion (interactiva) | Cuerpo HTTP `gemini/` en `tests/test_litellm_regression.py` (`thinkingConfig`, `temperature`, `max_output_tokens`, sin `api_version`); payloads Gemini en `tests/litellm_failure_payloads.py` y su clase en `tests/test_litellm_failure_mapping.py` (al sumarlos, `tests/test_single_call_point.py` y `tests/test_reflection_guard.py` los corren por `dspy.Predict` antes de que exista el perfil: verificar que pasan con el perfil por defecto o acotarlos hasta la fase 3); `CheckedEngine` con `gemini/` sin red: `supports_response_schema`, `get_supported_openai_params`, `supports_reasoning` con IDs reales y sinteticos de 2.5 y 3+ (p. ej. `gemini-3.5-flash`, fuera del model map) y cuerpo HTTP del reintento `ChatAdapter` -> `JSONAdapter` con `response_format`; confirmar las reglas y excepciones contra la documentacion de Google (cierra el NEEDS CLARIFICATION de Excepciones) y actualizar la columna Verificacion; lista de modelos para SC-003 (ver "Lista de modelos") | FR-007, FR-010 (payloads), FR-011 (verificacion), SC-001 (nivel LiteLLM) | D1 | Opus 5.5 | hecho (`f5cc13b`); lista aprobada 2026-12-05 |
 | 2 Refactor a perfiles | `shared/llm/providers/` con `default` y `anthropic`; `config.py`, `formatting.py`, `roi_calculator.py`, `seed_protocol.py`, `seed_triage.py` sobre el perfil; test de SC-007; mapa de modelos fijo (FR-018) y gancho de capacidades del perfil en `CheckedEngine` (FR-019, ningun perfil las define todavia) | FR-001, FR-002, FR-018, FR-019 (gancho), SC-006, SC-007 | D2, D3 | Opus 5.5 | hecho (`c59f149`) |
-| 3 Perfil Gemini | `gemini.py` (incluye sus capacidades de FR-019 y la conexion de D6), `request_params` en el engine (D5); `tests/test_gemini_rules.py` sobre todos los caminos | FR-003 a FR-008, FR-012 (registro), FR-019 (Gemini), SC-001, SC-002 | D2, D4, D5, D6 | Sonnet 5.5 | pendiente |
+| 3 Perfil Gemini | `gemini.py` (incluye sus capacidades de FR-019 y la conexion de D6), `request_params` en el engine (D5); `tests/test_gemini_rules.py` sobre todos los caminos | FR-003 a FR-008, FR-012 (registro), FR-019 (Gemini), SC-001, SC-002 | D2, D4, D5, D6 | Sonnet 5.5 | hecho (`1ebb908`) |
 | 4 Conexion, contratos y costo | Regla del aviso (afecta tambien `anthropic`); contratos en `tests/test_lib_contracts.py` (los hallazgos de `CheckedEngine` de la fase 1); `response_format` con Gemini como test de regresion; uso sin doble conteo; precios de los modelos de la lista aprobada | FR-009, FR-010 (uso, 429), FR-011, FR-012 (precios) | D2 | Sonnet 5.5 | pendiente |
 | 5 Comparabilidad y docs | Mensajes neutrales en `seed_protocol`/`seed_triage` y tests de comparabilidad con roles Gemini; docs y `.env.example` de FR-017 | FR-013, FR-017 | - | Sonnet 5.5 | pendiente |
 | 6 Verificacion real (usuario, paga) | Smoke por adapter con un modelo de la lista aprobada; despues SC-003 con esa lista y estimacion previa de costo | SC-003, SC-004, SC-005 | - | Opus 5.5 | pendiente |
@@ -494,4 +494,10 @@ log completo o el diff solo cuando un control falla o el control lo pide.
 Fases 3 a 5 por la seccion Seguimiento (Opus 5.5 supervisa; cada fase en `-p`
 con Sonnet 5.5). Arranque: "Supervisar SPEC-125 segun la seccion Seguimiento de
 docs/plans/PLAN_SPEC-125_proveedor_gemini.md". Parada obligatoria tras la fase 3.
-Fases 1 y 2 cerradas (`f5cc13b`, `c59f149`).
+Fases 1 a 3 cerradas (`f5cc13b`, `c59f149`, `1ebb908`). Fase 3: sin tests
+existentes ajustados salvo `tests/test_provider_profiles.py::TestRegistry`
+(FR-001, FR-019: fila Gemini y salida de `gemini/gemini-3.8-flash` de la lista
+sin capacidades); los casos `gemini_*` de las suites de fallas pasaron sin
+cambios. `anthropic.py` no se toco (sin helpers de texto extraidos). Parada
+obligatoria: el usuario revisa el pedido que arma el perfil Gemini antes de la
+fase 4.

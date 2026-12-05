@@ -395,27 +395,27 @@ Enmiendas (al Cierre):
 
 | Requisito | Derivado (codigo/test/config) |
 |---|---|
-| FR-001 | `shared/llm/providers/` (`base.py`, `default.py`, `anthropic.py`, registro en `__init__.py`), `shared/llm/config.py`, `shared/display/formatting.py`, `shared/analysis/roi_calculator.py`, `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py` (fase 2, `c59f149`); `tests/test_provider_profiles.py::TestRegistry`; perfil Gemini (pendiente, fase 3) |
+| FR-001 | `shared/llm/providers/` (`base.py`, `default.py`, `anthropic.py`, registro en `__init__.py`), `shared/llm/config.py`, `shared/display/formatting.py`, `shared/analysis/roi_calculator.py`, `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py` (fase 2, `c59f149`); `tests/test_provider_profiles.py::TestRegistry`; perfil Gemini `shared/llm/providers/gemini.py` (fase 3, `1ebb908`) |
 | FR-002 | suites vigentes, ver SC-006 (fase 2, `c59f149`) |
-| FR-003 | perfil Gemini; `tests/test_gemini_rules.py` (pendiente) |
-| FR-004 | idem FR-003 (pendiente) |
-| FR-005 | idem FR-003 (pendiente) |
-| FR-006 | idem FR-003 (pendiente) |
-| FR-007 | perfil Gemini (pendiente); `tests/test_litellm_regression.py::TestGeminiWireContract` (nivel LiteLLM, fase 1) |
-| FR-008 | idem FR-003 (pendiente) |
+| FR-003 | `shared/llm/providers/gemini.py`; `tests/test_gemini_rules.py::TestOutsideRules` (fase 3, `1ebb908`) |
+| FR-004 | idem FR-003; `tests/test_gemini_rules.py` (`TestGetLmFunction`, `TestEngineRequest`, `TestDspyPredict`; fase 3, `1ebb908`) |
+| FR-005 | idem FR-003; `tests/test_gemini_rules.py::TestGetLmFunction`, `TestInvalidCombinations` (fase 3, `1ebb908`) |
+| FR-006 | idem FR-003; `tests/test_gemini_rules.py::TestGetLmFunction`, `TestInvalidCombinations` (fase 3, `1ebb908`) |
+| FR-007 | `shared/llm/providers/gemini.py` (fase 3, `1ebb908`); `tests/test_gemini_rules.py::TestGetLmFunction`; `tests/test_litellm_regression.py::TestGeminiWireContract` (nivel LiteLLM, fase 1) |
+| FR-008 | idem FR-003; `request_params` en `shared/llm/providers/base.py` y `gemini.py`, `shared/llm/dspy_lm.py` (`CheckedEngine.request_kwargs`); `tests/test_gemini_rules.py::TestEngineRequest` (fase 3, `1ebb908`) |
 | FR-009 | perfiles con conexion propia, `LLMConfig.from_env`/`validate`; `tests/test_role_connection.py` (pendiente) |
 | FR-010 | `tests/litellm_failure_payloads.py` (casos `gemini_*`, fase 1) recorridos por `tests/test_litellm_failure_mapping.py` y los demas consumidores; deuda D-041 y D-042 en `historial/sdd.md`; `tests/test_rate_limit_wait.py`, `tests/test_shared_usage.py` (pendiente) |
 | FR-011 | `tests/test_litellm_regression.py::TestGeminiModelMapAndDSPyPath` (fase 1); `tests/test_lib_contracts.py`, `tests/test_dspy_engine.py` (pendiente) |
-| FR-012 | `shared/analysis/roi_calculator.py` (`DEFAULT_PRICING`); `tests/test_describe_effective.py` (pendiente) |
+| FR-012 | `shared/analysis/roi_calculator.py` (`DEFAULT_PRICING`); `tests/test_gemini_rules.py::TestEffectiveParams` (registro por rol, fase 3, `1ebb908`); precios (pendiente, fase 4) |
 | FR-013 | `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py`; `tests/test_seed_protocol.py`, `tests/test_seed_triage.py` (pendiente) |
 | FR-014 | `specs/SPEC-103-proveedor-anthropic.md` (pendiente, Cierre) |
 | FR-015 | `specs/SPEC-106-roles-intercambiables.md` (pendiente, Cierre) |
 | FR-016 | `specs/SPEC-111-parametros-efectivos-registrados.md` (pendiente, Cierre) |
 | FR-017 | `docs/LLM_CONFIG.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/METADATA_REPRODUCIBILIDAD.md`, `dspy_gepa_poc/.env.example`, `gepa_standalone/.env.example` (pendiente) |
 | FR-018 | `shared/__init__.py` (fijacion previa al import de `litellm`), `tests/conftest.py`; `tests/test_lib_contracts.py::TestLocalModelMapContracts` y superficie `litellm.local_model_map` con su mutacion (fase 2, `c59f149`) |
-| FR-019 | gancho: `shared/llm/providers/base.py` (`engine_capabilities`), `shared/llm/dspy_lm.py` (`CheckedEngine`); `tests/test_dspy_engine.py::TestEngineCapabilitiesFromProfile`, `tests/test_provider_profiles.py::TestRegistry` (fase 2, `c59f149`); perfil Gemini (pendiente, fase 3) |
-| SC-001 | `tests/test_gemini_rules.py`, `tests/test_litellm_regression.py` (pendiente) |
-| SC-002 | `tests/test_gemini_rules.py` (pendiente) |
+| FR-019 | gancho: `shared/llm/providers/base.py` (`engine_capabilities`), `shared/llm/dspy_lm.py` (`CheckedEngine`); `tests/test_dspy_engine.py::TestEngineCapabilitiesFromProfile`, `tests/test_provider_profiles.py::TestRegistry` (fase 2, `c59f149`); `shared/llm/providers/gemini.py` (`engine_capabilities`); `tests/test_gemini_rules.py::TestStructuredOutput` (fase 3, `1ebb908`) |
+| SC-001 | `tests/test_gemini_rules.py`, `tests/test_litellm_regression.py` (fase 3, `1ebb908`) |
+| SC-002 | `tests/test_gemini_rules.py::TestInvalidCombinations` (fase 3, `1ebb908`) |
 | SC-003 | corridas con API real registradas en `historial/sdd.md` (pendiente) |
 | SC-004 | logs de las corridas de SC-003 (pendiente) |
 | SC-005 | `run.json` de las corridas de SC-003 (pendiente) |
