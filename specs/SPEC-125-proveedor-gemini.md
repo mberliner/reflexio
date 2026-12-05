@@ -1,9 +1,9 @@
 # SPEC-125-proveedor-gemini — Gemini como proveedor verificado sobre perfiles de proveedor
 
 Estado: draft
-Iteracion: 2 (rev. 2026-12-04: revision por ejes; reglas por generacion y `thinkingConfig` directo)
+Iteracion: 3 (rev. 2026-12-05: consistencia con el codigo y las suites vigentes; enmiendas completas)
 Depende de: [[SPEC-103-proveedor-anthropic]] (matriz de soporte y parametros efectivos), [[SPEC-104-fallas-tecnicas-justas]] (taxonomia de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico y contratos de libreria), [[SPEC-106-roles-intercambiables]] (conexion por rol)
-Enmienda (al Cierre, cuando la conducta exista): [[SPEC-103-proveedor-anthropic]] FR-002 y FR-011 (FR-014 de esta spec), [[SPEC-106-roles-intercambiables]] FR-003 (FR-015), [[SPEC-111-parametros-efectivos-registrados]] FR-002 a FR-005 (FR-016)
+Enmienda (al Cierre, cuando la conducta exista): [[SPEC-103-proveedor-anthropic]] FR-002, FR-007 y FR-011 (FR-014 de esta spec), [[SPEC-106-roles-intercambiables]] FR-003 (FR-015), [[SPEC-111-parametros-efectivos-registrados]] FR-002 a FR-006 y FR-008 (FR-016)
 Relacionada con: [[SPEC-115-limite-de-tasa-proveedor]], [[SPEC-120-costo-real-por-resolucion]], [[SPEC-100-veredicto-senal-ruido]], docs/ARCHITECTURE.md, docs/LLM_CONFIG.md
 Plan de implementacion: docs/plans/PLAN_SPEC-125_proveedor_gemini.md
 
@@ -111,7 +111,7 @@ Excepciones:
 |---|---|---|---|
 | `gemini-2.5-flash` | apagar razonamiento | `thinkingBudget: 0` | pendiente |
 | `gemini-2.5-flash-lite` | razonamiento si no se configura; apagar | apagado, no se envia nada; apagar es no-op | pendiente |
-| (Pro de 3+ que no acepten `medium`) | effort aceptado | a registrar si la documentacion de Google lo confirma | pendiente |
+| (Pro de 3+ que no acepten `medium`) | effort aceptado | [NEEDS CLARIFICATION: confirmar contra la documentacion de Google si algun Pro de 3+ rechaza `medium`; si es asi, registrar su ID y el default que se envia] | pendiente |
 
 Notas:
 
@@ -129,21 +129,32 @@ Refactor (P1):
 
 - FR-001 Perfil de proveedor. Lo que depende del proveedor MUST resolverse en un
   perfil registrado en `shared/llm/providers/`, elegido por `provider_of(model)`,
-  que pasa a vivir ahi (reexportado desde `shared/llm/config.py`). El perfil MUST
-  resolver, sin exponer su tabla interna: si el rol hereda la conexion global y
-  si se envia `api_version`; si `api_base` es obligatorio; host por defecto;
-  validacion de effort y thinking; armado de los parametros restringidos y de los
-  parametros efectivos en un solo paso; avisos de arranque; el nombre del
-  parametro de tope de tokens en el LM de DSPy; si el modelo acepta effort; y si
-  el proveedor registra effort/thinking para la comparabilidad. La normalizacion
-  de IDs para precios MUST ser una funcion del registro que tambien resuelve IDs
-  sin prefijo que un perfil reconozca (snapshots de Anthropic). `azure` y
-  `openai` MUST tener perfiles propios. Fuera de `shared/llm/providers/`, ningun
-  modulo de `shared/` MUST comparar contra un nombre de proveedor ni leer claves
-  del pedido propias de un proveedor (`output_config`, `thinking`,
-  `thinkingConfig`), con una excepcion declarada:
-  `shared/utils/check_deployments.py` (solo Azure). Los nombres de paquetes Python
-  (`openai`, `litellm`) en `shared/llm/failures.py` no son proveedores.
+  que pasa a vivir ahi (reexportado desde `shared/llm/config.py`). La interfaz
+  del perfil MUST resolver, sin exponer sus tablas: si el rol hereda
+  `LLM_API_BASE` y `LLM_API_VERSION` globales y si envia `api_version` (la
+  herencia de `LLM_API_KEY` sigue SPEC-106 FR-003); si `api_base` es
+  obligatorio; host por defecto; validacion de effort y thinking; armado de los
+  parametros restringidos y de los parametros efectivos en un solo paso; avisos
+  de arranque y mensajes que nombran al proveedor; si el modelo es un reasoning
+  model (lo que hoy informa `LLMConfig.is_reasoning_model` y `describe()`); el
+  nombre del parametro de tope de tokens en el LM de DSPy; si el modelo acepta
+  effort; y si el proveedor registra effort/thinking para la comparabilidad. La
+  normalizacion de IDs para precios MUST ser una funcion del registro que
+  tambien resuelve IDs sin prefijo que un perfil reconozca (snapshots de
+  Anthropic). `azure` y `openai` MUST tener perfiles propios, y un proveedor no
+  registrado (p. ej. `bedrock/`) MUST resolverse a un perfil por defecto sin
+  host ni restricciones. Los nombres publicos que las suites vigentes importan
+  desde `shared.llm.config` (`provider_of`, `resolve_anthropic_family`,
+  `strip_snapshot_suffix`, `ANTHROPIC_FAMILIES`) MUST seguir importables desde
+  ahi. Fuera de `shared/llm/providers/`, ningun modulo de `shared/` MUST
+  comparar contra un nombre de proveedor ni leer claves que solo existen en el
+  pedido de un proveedor (`output_config`, `thinkingConfig`,
+  `reasoning_effort`, y `thinking` como clave de kwargs de LiteLLM), con una
+  excepcion declarada: `shared/utils/check_deployments.py` (solo Azure). La
+  clave `thinking` del esquema comun de `effective_params()` y de
+  `run.json["models"][rol]` no es clave de pedido. Los nombres de paquetes
+  Python (`openai`, `litellm`) en `shared/llm/failures.py` y
+  `shared/logging/metadata.py` (`FRAMEWORK_PACKAGES`) no son proveedores.
 - FR-002 Sin regresion. Tras el refactor, los parametros enviados, los avisos, los
   errores de validacion, `effective_params()`, `describe()`, los costos, las
   claves de comparabilidad y los mensajes de `azure/`, `openai/`, sin prefijo y
@@ -169,7 +180,7 @@ Gemini (P2):
   error de configuracion al validar que liste los aceptados.
 - FR-006 Razonamiento por rol con `LLM_THINKING_<ROL>` (`default` | `off`). Con
   `off`, MUST enviarse el mecanismo de apagado (nada en no-op) o fallar al validar
-  si el modelo no lo permite; no se envia effort, y un `LLM_EFFORT_<ROL>`
+  si el modelo no lo permite; MUST NOT enviarse effort, y un `LLM_EFFORT_<ROL>`
   configurado MUST producir un error de configuracion.
 - FR-007 El nivel o presupuesto MUST enviarse como `thinkingConfig` de la llamada,
   con `includeThoughts: false`, y solo cuando haya algo que enviar. MUST NOT
@@ -181,7 +192,7 @@ Gemini (P2):
 - FR-009 Conexion. Para `gemini/`, `validate()` MUST NOT exigir `LLM_API_BASE` ni
   `LLM_API_VERSION`, `api_version` MUST NOT enviarse, el `LLM_API_BASE` global MUST
   NOT heredarse y un `LLM_API_BASE_<ROL>` explicito MUST enviarse. La credencial
-  sigue SPEC-106 FR-003. El host por defecto MUST ser
+  MUST seguir SPEC-106 FR-003. El host por defecto MUST ser
   `generativelanguage.googleapis.com`. El aviso de `LLM_API_BASE` global no
   heredado MUST emitirse solo si el rol es del mismo proveedor que el ancla (el
   global era para el); con un ancla de otro proveedor MUST NOT emitirse. Esta regla
@@ -206,8 +217,8 @@ Gemini (P2):
   estandar, sin cache ni batch), con fuente, fecha y tramo de largo de prompt en
   los comentarios junto al dict (SSOT de precios, D-009). `run.json` MUST
   registrar por rol `provider=gemini`, el effort enviado, `thinking` = `adaptive`
-  con razonamiento activo u `off` sin el, y `thinking_param` = el `thinkingConfig`
-  enviado o None.
+  con razonamiento activo, `off` sin el o None (no se sabe) en un ID fuera de las
+  reglas, y `thinking_param` = el `thinkingConfig` enviado o None.
 - FR-013 Comparabilidad. La comparabilidad y el objetivo del triaje por
   effort/thinking (SPEC-111) MUST aplicar a todo rol cuyo proveedor los registra
   (hoy `anthropic` y `gemini`), y sus mensajes MUST NOT nombrar a un proveedor
@@ -216,19 +227,22 @@ Gemini (P2):
 Enmiendas (al Cierre):
 
 - FR-014 SPEC-103 MUST enmendarse: FR-002 resuelve las restricciones en el perfil
-  del proveedor y nombra `SimpleRAGAdapter._complete`; FR-011 normaliza IDs con la
-  funcion del registro (cualquier prefijo registrado).
+  del proveedor y nombra `SimpleRAGAdapter._complete`; FR-007 condiciona el aviso
+  de `LLM_API_BASE` a la regla de FR-009 (solo si el ancla es del mismo
+  proveedor); FR-011 normaliza IDs con la funcion del registro (cualquier prefijo
+  registrado).
 - FR-015 SPEC-106 FR-003 MUST enmendarse: lista `gemini` entre los proveedores
   distintos y fija la regla de no herencia y del aviso de FR-009 para todo perfil
   que no hereda la conexion global.
-- FR-016 SPEC-111 FR-002 a FR-005 MUST enmendarse segun FR-013 (en lugar de
-  `anthropic/`, los roles cuyo proveedor registra effort/thinking; FR-005 nombra
+- FR-016 SPEC-111 FR-002 a FR-006 y FR-008 MUST enmendarse segun FR-013 (en lugar
+  de `anthropic/`, los roles cuyo proveedor registra effort/thinking; FR-005 nombra
   el perfil en lugar de `resolve_anthropic_family`).
 - FR-017 Docs: `docs/LLM_CONFIG.md` (formato, variables, conexion, exclusion de
   Vertex, enlace a las reglas sin copiarlas), `docs/ARCHITECTURE.md` (patron de
   perfil de proveedor), `docs/PROTOCOLO_N_SEEDS.md` y
-  `docs/METADATA_REPRODUCIBILIDAD.md` (comparabilidad y campos por proveedor)
-  MUST actualizarse.
+  `docs/METADATA_REPRODUCIBILIDAD.md` (comparabilidad y campos por proveedor),
+  `dspy_gepa_poc/.env.example` y `gepa_standalone/.env.example` (formato
+  `gemini/<id>`, credencial y un ejemplo de roles mixtos) MUST actualizarse.
 
 ## Decisiones
 
@@ -270,8 +284,10 @@ Enmiendas (al Cierre):
   HTTP y precios) pasan tras el refactor, antes de FR-009 y FR-013, sin cambiar
   aserciones; solo MAY cambiar la ruta de importacion de un simbolo movido.
 - SC-007 Un test verifica FR-001 sobre `shared/`: ninguna comparacion contra
-  nombres de proveedor ni lectura de claves de pedido por proveedor fuera de
-  `shared/llm/providers/`, salvo `shared/utils/check_deployments.py`.
+  nombres de proveedor ni lectura de claves que solo existen en el pedido de un
+  proveedor fuera de `shared/llm/providers/`, salvo
+  `shared/utils/check_deployments.py`; el test MUST NOT fallar con el codigo
+  legitimo que lee la clave `thinking` de `effective_params()` o de `run.json`.
 
 ## Escenarios (Given/When/Then)
 
@@ -340,7 +356,7 @@ Enmiendas (al Cierre):
 | FR-014 | `specs/SPEC-103-proveedor-anthropic.md` (pendiente, Cierre) |
 | FR-015 | `specs/SPEC-106-roles-intercambiables.md` (pendiente, Cierre) |
 | FR-016 | `specs/SPEC-111-parametros-efectivos-registrados.md` (pendiente, Cierre) |
-| FR-017 | `docs/LLM_CONFIG.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/METADATA_REPRODUCIBILIDAD.md` (pendiente) |
+| FR-017 | `docs/LLM_CONFIG.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/METADATA_REPRODUCIBILIDAD.md`, `dspy_gepa_poc/.env.example`, `gepa_standalone/.env.example` (pendiente) |
 | SC-001 | `tests/test_gemini_rules.py`, `tests/test_litellm_regression.py` (pendiente) |
 | SC-002 | `tests/test_gemini_rules.py` (pendiente) |
 | SC-003 | corridas con API real registradas en `historial/sdd.md` (pendiente) |

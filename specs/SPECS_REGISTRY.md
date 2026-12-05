@@ -72,7 +72,7 @@ SSOTs de `00-INDEX.md`; NO se registran aqui (modelo del proyecto testigo
 | SPEC-111-parametros-efectivos-registrados | Parametros efectivos del run.json en la comparabilidad y en la inferencia | active | 2 | `SPEC-111-parametros-efectivos-registrados.md` |
 | SPEC-115-limite-de-tasa-proveedor | Espera ante limite de tasa del proveedor (429) | active | 7 | `SPEC-115-limite-de-tasa-proveedor.md` |
 | SPEC-120-costo-real-por-resolucion | Costo real de cada combinacion de roles | draft | 1 | `SPEC-120-costo-real-por-resolucion.md` |
-| SPEC-125-proveedor-gemini | Gemini como proveedor verificado sobre perfiles de proveedor | draft | 2 | `SPEC-125-proveedor-gemini.md` |
+| SPEC-125-proveedor-gemini | Gemini como proveedor verificado sobre perfiles de proveedor | draft | 3 | `SPEC-125-proveedor-gemini.md` |
 
 ## Roadmap de iteraciones
 

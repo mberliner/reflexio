@@ -68,6 +68,41 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-05 — SPEC-125 iteracion 3: consistencia con el codigo (draft)
+
+- Revision externa de la iteracion 2 contra el codigo y las suites vigentes. Hallazgos
+  verificados archivo por archivo; se incorporan todos, dos con variante:
+  - Suites vigentes: `ANTHROPIC_FAMILIES`, `strip_snapshot_suffix` e
+    `is_reasoning_model` no estaban cubiertos por D2. FR-001 aclara que "sin exponer
+    tablas" es la interfaz del perfil; `config.py` reexporta los cuatro nombres y el
+    perfil expone `is_reasoning(model)`.
+  - SC-007/D3: la clave `thinking` es tambien del esquema comun (`effective_params`,
+    `run.json`); el test busca solo claves exclusivas de pedido (`output_config`,
+    `thinkingConfig`, `reasoning_effort`) y no falla con lecturas legitimas.
+  - D2: tres perfiles en `default.py` (`AZURE`, `OPENAI`, `DEFAULT` para proveedores
+    no registrados, host None); subclases congeladas; FR-001 precisa que la no
+    herencia es de base y version, no de la clave.
+  - Variante: los mensajes que nombran al proveedor viven en su perfil (sin campo
+    `display_name`); las secciones operativas del plan se exigen antes de la fase 3
+    (primera en `-p`), no ahora.
+  - Fase 1 incorpora la verificacion sin red de `CheckedEngine` y `JSONAdapter` con
+    `gemini/` (IDs sinteticos fuera del model map de LiteLLM).
+  - Enmiendas completas: SPEC-103 FR-007, SPEC-111 FR-006 y FR-008. FR-012: `thinking`
+    None fuera de las reglas. FR-017: ambos `.env.example`. NEEDS CLARIFICATION en la
+    excepcion de Pro de 3+. Lenguaje normativo en FR-006 y FR-009. Plan: Sonnet en
+    fases 3 a 5; Contexto de la spec a reescribir al Cierre.
+
+```
+[SDD-Check]
+- Spec/doc leido: specs/SPEC-125, docs/plans/PLAN_SPEC-125 y PLAN_SPEC-115 (estructura), SPEC-103 FR-007, SPEC-111 FR-002 a FR-008, docs/CONTRIBUTING.md (dobles de prueba), shared/llm/config.py, shared/llm/failures.py, shared/logging/metadata.py, shared/utils/seed_protocol.py, tests/test_shared_llm.py, tests/test_anthropic_matrix.py, tests/test_role_connection.py, tests/test_single_call_point.py, ambos .env.example
+- Incluye/Excluye verificado: incluye spec iter 3, plan, registro e historial; excluye codigo y edicion de SPEC-103/106/111 (Cierre)
+- Validaciones aplicadas: cada hallazgo contrastado con el archivo y linea citados; SC-006 sin cambio de rutas de importacion; sin emoticones
+- SSOT afectado: specs/SPEC-125-proveedor-gemini.md, specs/SPECS_REGISTRY.md, docs/plans/PLAN_SPEC-125_proveedor_gemini.md, historial/sdd.md
+- Derivados a revisar: secciones operativas del plan antes de la fase 3
+- Deuda arrastrada: D-040 abierta; sin deuda nueva
+- Riesgos/reservas: conducta de `CheckedEngine` con IDs Gemini fuera del model map de LiteLLM (fase 1)
+```
+
 ### 2026-12-04 (cont.) — SPEC-125 iteracion 2: revision por ejes (draft)
 
 - Revision externa de la iteracion 1 por ejes (arquitectura, encapsulamiento,
