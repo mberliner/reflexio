@@ -93,3 +93,4 @@ Cada archivo de `docs/` actua como SSOT (single source of truth) para su dominio
 | Plan: implementacion de SPEC-125 (perfiles de proveedor y Gemini; fases, modelo de agente, estado) | `docs/plans/PLAN_SPEC-125_proveedor_gemini.md` |
 | Plan: experimentos con modelos exclusivos de Anthropic (diseno E1 a E6, trazabilidad `Run IDs`) | `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` |
 | Analisis: resultados consolidados y matriz de decision Anthropic (`E1` a `E6.1`, opt vs prod) | `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md` |
+| Plan: experimentos con modelos Gemini (`gemini/`, diseno G1 a G6, gates y trazabilidad `Run IDs`) | `docs/plans/PLAN_EXPERIMENTOS_GEMINI.md` |
