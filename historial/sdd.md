@@ -37,6 +37,7 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 | D-040 | El 429 de Gemini informa la espera en el cuerpo (`RetryInfo.retryDelay`) y no en un header; LiteLLM 1.108.5 no lo interpreta, asi que SPEC-115 usa el backoff sin header y puede esperar de mas o de menos. Leerlo exigiria interpretar el cuerpo del error en el punto de llamada | SPEC-125 (Contexto, 2026-12-04) | Abierta. Excluida de SPEC-125; revisar si los 429 de Gemini cortan corridas |
 | D-041 | Un 400 de seguridad de Gemini (`INVALID_ARGUMENT`, "blocked due to safety reasons") sale de LiteLLM 1.108.5 como `BadRequestError` y SPEC-104 lo clasifica `configuracion`, que aborta la corrida; la causa real es de entrada. Payload armado con el formato de error de Google, no capturado de la API real | SPEC-125 fase 1 (verificacion sin red, 2026-12-05) | Abierta. Confirmar con un payload real si aparece en SC-003 |
 | D-042 | Un 200 de Gemini con `promptFeedback.blockReason` y sin `usageMetadata` hace fallar el parser de LiteLLM 1.108.5 (`KeyError`) y sale como `APIConnectionError`: SPEC-104 lo clasifica `infraestructura`, reintenta 3 veces y registra la causa equivocada. Con `usageMetadata` el mismo bloqueo sale bien (`filtro_salida`) | SPEC-125 fase 1 (verificacion sin red, 2026-12-05) | Abierta. No se parchea LiteLLM (Alcance de SPEC-125) |
+| D-043 | Control de `max_tokens` en `reflection` y doble gasto ante truncamiento en `gepa==0.1.4`: (a) `gepa_standalone/universal_optimizer.py` propaga el mismo `models.max_tokens` a `task` y `reflection` sin control independiente (`LLM_MAX_TOKENS_REFLECTION` en `shared/llm/config.py` o `models.reflection_max_tokens` en YAML); (b) cuando la reflexion falla por `finish_reason=length` (`EmptyResponseError` / `LLMCallFailure` clase `presupuesto`), `_propose_texts_batch_safe` de `gepa==0.1.4` reintenta inmediatamente en modo per-task la misma reflexion, duplicando el costo de la iteracion truncada (`64k` tokens = `~$1.28` en `gemini-4-carbon` y `~$0.96` en `gemini-4-neon` a `32k` en `G3d` Paso 1 B; `ReflectionProposer` de SPEC-105 FR-011 debe cubrir tambien `presupuesto.reflection` o cortar el retry per-task) | Programa experimental Gemini `G3d` (`docs/plans/PLAN_EXPERIMENTOS_GEMINI.md`, 2026-12-06) | Abierta. No bloqueo el cierre de `G3d` (resuelto en Alternativa A `effort=low` con `0` cortes); resolver antes de volver a evaluar profesores de alto thinking (`4-carbon`/`4-neon` en `med`/`high`) |
 
 ## Deuda resuelta
 
@@ -69,6 +70,67 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 ---
 
 ## Log de fases
+
+### 2026-12-06 — Cierre del programa experimental Gemini (`G1`..`G6` + `G3d` + `G4.4`/`G4.5`) y deuda `D-043`
+
+- **Ejecucion de `G3d` (escalera determinista `B -> A -> C` sobre `fast_gate_v1` GEPA, `T=azure/gpt-4.1-mini`):**
+  - **Paso 1 (Alternativa B, YAML temporal `models.max_tokens: 32000`):** ambos
+    modelos (`4-carbon med` y `4-neon high`) aceptaron `32000` junto con
+    `azure/gpt-4.1-mini` sin errores de `task`, pero volvieron a truncar por
+    `finish_reason=length` aun en `32k` (`4-carbon med` `2/2` en iter 1;
+    `4-neon high` `2/2` en iter 2), evidenciando ademas que
+    `_propose_texts_batch_safe` de `gepa==0.1.4` reintenta en modo per-task y
+    duplica el gasto de cada iteracion truncada (`~$1.28` / `~$0.96`). Ambos
+    pilotos dispararon el gate `B -> A` y se cancelaron limpiamente (`0` filas
+    CSV, `0` directorios huerfanos; `~$3.50` est. descartados).
+  - **Paso 2 (Fallback Alternativa A, `LLM_EFFORT_REFLECTION=low`, YAML oficial
+    intacto, `N=3` x 2, `$2.4616` logueados):** `0` fallas, `0` `429`, `0` `NE`
+    en ambos brazos (`4-carbon low`: `Rob 80.55%`, `SD 3.93`, `gap +5.30`,
+    `R_out=2,153`, `$0.423/run`; `4-neon low`: `Rob 81.95%`, `SD 3.93`,
+    `gap +1.89`, `R_out=3,545`, `$0.397/run`). Ninguno supera a
+    `4-hydrogen med` (`85.00%`, `$0.331`) ni a `claude-sonnet-5-5 high`
+    (`88.33%`, `$0.330`).
+  - **Paso 3 (Alternativa C):** no activada (`effort=low` corrio limpio y `B`
+    fallo por thinking `>32k`, no por acoplamiento sobre `task`). Se registra
+    la deuda estructural como **`D-043`**.
+- **Extension `G4.4` y `G4.5` (cierre del factorial `2x2` de jueces Gemini en
+  RAG `{4-hydrogen, 3.5-flash-lite} x {low, medium}`, `10` corridas + `2`
+  auditorias cruzadas `J=sonnet-5-5 med`, `$2.6174`):**
+  - `G4.4` (`J=4-hydrogen med`, `N=5`, `$1.689` + `$0.094` audit): saturo `val`
+    en `100%` tras `1.0` sola reflexion (`5Y/0N`, `$0.338/run`); bajo auditoria
+    ciega `J=sonnet-5-5 med` cayo a **`57.50% [25.0..75.0]` (`SD 18.71`)**,
+    `-20.00 pp` debajo de `G4.1` (`77.50%`, `$0.389/run`).
+  - `G4.5` (`J=3.5-flash-lite med`, `N=5`, `$0.708` + `$0.126` audit): elevo
+    `Base` a `81.25%` (`3Y/2N`, `R_calls=1.6`, `$0.142/run`); bajo
+    `J=sonnet-5-5 med` cayo a **`42.50% [25.0..50.0]` (`SD 10.00`)**, `-35.00
+    pp` debajo de `G4.1` y peor que `G4.3` (`low`, `50.00%`) a `2.9x` costo.
+  - Cierra empiricamente la reserva sobre `effort=medium`: la saturacion
+    prematura en RAG es sistemica de los jueces Gemini en la rubrica actual y
+    MUST mantenerse juez Anthropic (`haiku-5-5` + `sonnet-5-5`).
+- **Cierre documental del programa Gemini (`116` corridas CSV + `4` pilotos
+  `baseline_only` + `4` auditorias cruzadas `G4`; `0` `429`; `$40.73 USD`
+  logueados / `$44.87` incl. abortos en `DEFAULT_PRICING` 2027; `$37.53` /
+  `$41.67` factura dic-2026):**
+  - Creado SSOT ejecutivo `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md`
+    con matriz maestra tri-proveedor (Gemini vs Anthropic vs OpenAI), matriz de
+    decision prescriptiva (Gemini puro vs multi-proveedor) y analisis por
+    palanca (`effort`/tokenizacion, contraste generacional `3.5-lite`/`3.6`/
+    `3.8-flash`, profesores Gen 4, refutacion `2x2` de jueces Gemini en RAG y
+    seguridad `G6`).
+  - Actualizado `docs/plans/PLAN_EXPERIMENTOS_GEMINI.md` (resultados `G3d` y
+    `G4.4`/`G4.5`, correccion redaccion "reprobacion" -> "re-evaluacion", typo
+    `G2.1` Base `57.60` en tabla `G5`, retiro de referencia temporal de handoff
+    y estado 100% cerrado).
+  - Indexado `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md` en `00-INDEX.md`.
+
+[SDD-Check]
+- Spec/doc leido: `docs/plans/PLAN_EXPERIMENTOS_GEMINI.md`, `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`, `00-INDEX.md`, `historial/sdd.md`, `docs/SDD_PROTOCOLO.md`, `docs/DEVELOPMENT.md`
+- Incluye/Excluye verificado: si (ejecucion de `G3d` bajo escalera `B -> A -> C` y extension `G4.4`/`G4.5` sin tocar codigo ni YAMLs del repo; sintesis ejecutiva sin duplicar diseno ni `Run IDs` del plan; registro de `D-043` e indexado en `00-INDEX.md`)
+- Validaciones aplicadas: auditoria directa de las `116` corridas CSV + `run.json` y JSONs de pilotos/auditorias contra todas las cifras del analisis y del plan, verificacion de referencias internas y ausencia de emoticones (sin cambios de codigo Python, `ci_local.sh` no aplica)
+- SSOT afectado: `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md` (nuevo), `docs/plans/PLAN_EXPERIMENTOS_GEMINI.md`, `00-INDEX.md`, `historial/sdd.md`
+- Derivados a revisar: `specs/SPEC-120-costo-real-por-resolucion.md` (ya cuenta con base empirica completa de 3 proveedores sobre el mismo stack)
+- Deuda arrastrada: `D-043` abierta en tabla superior (`D-040`, `D-041`, `D-042` siguen abiertas como preventivas tras `0` incidentes en `124` ejecuciones)
+- Riesgos/reservas: ningun brazo pendiente en el programa Gemini; un juez Gemini viable en RAG requeriria endurecer la rubrica de `SimpleRAGAdapter` (cambio de adaptador, no de `effort`)
 
 ### 2026-12-06 — Auditoria de precios oficiales, fix `gpt-4.1-mini` (`$0.40/$1.60`) y recalculo historico
 

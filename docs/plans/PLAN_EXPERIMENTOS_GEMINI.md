@@ -12,7 +12,7 @@ consolidadas de Anthropic y Azure.
 > la matriz de decision consolidada viviran, una vez ejecutado el programa, en
 > `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md`.
 
-Estado: Corte seguro de sesion (`2026-12-06`) — **`G1`..`G6` base 100% completados** (`100` corridas en CSV + `4` pilotos `baseline_only` + `2` auditorias cruzadas `G4`; **`0` rate limits `429`**; **`$35.65 USD`** logueados / **`$36.29 USD`** incl. aborto `G3c.2` en `DEFAULT_PRICING` 2027; **`$33.09 USD`** factura real dic-2026 — recalculado el `2026-12-06` tras corregir `gpt-4.1-mini` a `$0.40/$1.60`, `+$0.83 USD` en `G3`). **Pendiente para retomar en proxima sesion:** (1) `G3d` reprobacion `4-carbon` y `4-neon` bajo escalera `B -> A -> C`; (2) sintesis ejecutiva `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md` (+ indice `00-INDEX.md` + deuda `D-043` en `historial/sdd.md`).
+Estado: Programa 100% cerrado (`2026-12-06`) — **`G1`..`G6` + `G3d` + `G4.4`/`G4.5` completados** (`116` corridas en CSV + `4` pilotos `baseline_only` + `4` auditorias cruzadas `G4`; **`0` rate limits `429`**; **`$40.73 USD`** logueados / **`$44.87 USD`** incl. abortos `G3c.2` y pilotos B `G3d` en `DEFAULT_PRICING` 2027; **`$37.53 USD`** logueados / **`$41.67 USD`** factura real estimada dic-2026 — costos recalculados con `gpt-4.1-mini` a `$0.40/$1.60`). Sintesis ejecutiva y matriz de decision tri-proveedor cerradas en `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md`, indexado en `00-INDEX.md` y deuda `D-043` registrada en `historial/sdd.md`.
 Fecha base de datos: 2026-12-05 (referencias Anthropic `E1`..`E6.1`, Azure `2026-11-27`..`12-03` y verificacion real Gemini `SPEC-125` SC-003 del `2026-12-05`)
 Referencias SSOT:
 - Reglas por generacion, excepciones `effort`/`thinking` y hechos de librerias: `specs/SPEC-125-proveedor-gemini.md` y `docs/LLM_CONFIG.md`
@@ -21,7 +21,7 @@ Referencias SSOT:
 - Roles intercambiables y regla de proveedor ancla: `specs/SPEC-106-roles-intercambiables.md`
 - Comparabilidad por modelo, `effort`, `thinking` y librerias: `docs/PROTOCOLO_N_SEEDS.md` (`SPEC-100`, `SPEC-111`, `SPEC-125` FR-013)
 - Precios vigentes por modelo (`DEFAULT_PRICING`): `shared/analysis/roi_calculator.py`
-- Deuda abierta especifica de Gemini: `historial/sdd.md` (`D-040`, `D-041`, `D-042`)
+- Deuda abierta especifica de Gemini: `historial/sdd.md` (`D-040`, `D-041`, `D-042`, `D-043`)
 
 ---
 
@@ -179,11 +179,11 @@ fallas, `0` esperas `429`, mismo stack congelado `dspy==3.5.0`, `gepa==0.1.4`,
 | **G1** | Barrido de `effort` en `gemini-3.5-flash-lite` (`low`/`med`/`high`) + pre-gate `baseline_only` | `LLM_EFFORT_TASK` (`low`, `medium`, `high`); `thinking=off` no permitido en 3+ | DSPy: `fast_gate_rule_v1`, `cv_triage_v3`, `cv_profile_v3` | 28 (3 base + 25 GEPA; gates omitieron `G1.1c`/`G1.3b`) | $14.09 | $14.09 | Ninguna | **Completado** |
 | **G2** | Benchmark 100% Gemini en `gepa_standalone` y huecos DSPy | Estudiante `3.5-flash-lite` (`low`) + profesor `4-hydrogen` (`med`) | GEPA: `cv_extraction_v3`, `cv_triage_v3`, `text_to_sql`; DSPy: `cv_extraction_v3`, `sentiment_hard_es` | 25 (5 casos x N=5) | $1.98 | $1.98 | `G1` | **Completado** |
 | **G3** *(a/b/c)* | Comparativa de profesores Gemini Gen 4 (`4-hydrogen` `med`/`high` vs `4-neon` vs `4-carbon`) | `LLM_MODEL_REFLECTION` y `LLM_EFFORT_REFLECTION` sobre control hibrido `gpt-4.1-mini` | GEPA: `fast_gate_v1` (ancla), `text_to_sql` (`G3a`) | 18 (+2 iter `G3c.2` abortadas; `G3b.2` NO-GO) | $7.55 *(+$0.64 est. `G3c.2`)* | $8.19 | Ninguna | **Completado** *(ver `G3d`)* |
-| **G3d** | Reprobacion `4-carbon` y `4-neon` bajo escalera `B -> A -> C` (agregado HITL) | `models.max_tokens: 32000` (B) -> `effort=low` (A) -> codigo desacoplado (C) | GEPA: `fast_gate_v1` (`T=gpt-4.1-mini`) | pendiente (`1->3` x 2) | pendiente | pendiente | `G3` | **Pendiente (retomar aqui)** |
-| **G4** | Optimizacion asimetrica de 3 roles en `RAG Optimization` (100% Gemini + auditoria cruzada `J=sonnet`) | Estudiante `3.5-flash-lite` + juez `sonnet-5-5` vs `4-hydrogen low` vs `3.5-flash-lite low` | GEPA: `rag_optimization` (+ 2 auditorias cruzadas `val+test`) | 15 (3 brazos x N=5) + 2 auditorias | $3.43 | $3.43 | `G1` | **Completado** |
+| **G3d** | Re-evaluacion `4-carbon` y `4-neon` bajo escalera `B -> A -> C` (agregado HITL) | `models.max_tokens: 32000` (B, fallback) -> `effort=low` (A, completado; C no requerida) | GEPA: `fast_gate_v1` (`T=gpt-4.1-mini`) | 6 CSV (`N=3` x 2 en A) + 2 pilotos B abortados (`32k`) | $2.46 *(+$3.50 est. pilotos B)* | $5.96 | `G3` | **Completado** |
+| **G4** *(incl. `G4.4`/`G4.5`)* | Optimizacion asimetrica de 3 roles en `RAG Optimization` (factorial `2x2` jueces Gemini `{4-hyd, 3.5-lite} x {low, med}` + auditoria `J=sonnet`) | Estudiante `3.5-flash-lite` + juez `sonnet-5-5` vs `4-hydrogen` (`low`/`med`) vs `3.5-flash-lite` (`low`/`med`) | GEPA: `rag_optimization` (+ 4 auditorias cruzadas `val+test`) | 25 (5 brazos x N=5) + 4 auditorias | $6.05 | $6.05 | `G1` | **Completado** |
 | **G5** | Techo superior en Fast Gate (`3.8-flash` piloto `baseline_only`, NO-GO GEPA) + contraste generacional `3.6-flash` vs `3.8-flash` | Modelo estudiante (`3.8-flash` vs `3.6-flash` vs `3.5-flash-lite`) | DSPy: `fast_gate_rule_v1` (`baseline_only`), `cv_extraction_v3` (`N=5` x 2) | 11 (1 base + 10 GEPA; `G5.1-gepa`/`G5.1b` NO-GO) | $6.55 | $3.35 | `G1` y `G2.1` | **Completado** |
 | **G6** | Diagnostico de seguridad (`filtro_salida`, `D-041`/`D-042`) y `429` (`D-040`) en `Fast Gate v1 (DSPy)` | `3.5-flash-lite (med)` en firma directa con `"Negro"` (`G6.2` omitido por gate `0` fallas) | DSPy: `fast_gate_v1` | 3 (N=3) | $2.04 | $2.04 | Ninguna | **Completado** |
-| **Total `G1`..`G6`** | **Programa base completado** | | **Ambos subproyectos** | **100 CSV + 4 base + 2 audit** | **$35.65** (`$36.29` incl. `G3c.2`) | **$33.09** | | **Base 100%; falta `G3d` + cierre** |
+| **Total `G1`..`G6` + `G3d` + `G4.4/5`** | **Programa 100% cerrado** | | **Ambos subproyectos** | **116 CSV + 4 base + 4 audit** | **$40.73** (`$44.87` incl. abortos `G3c.2`/`G3d` B) | **$41.67** (`$37.53` log.) | | **Cerrado (ver `ANALISIS_EXPERIMENTOS_GEMINI.md`)** |
 
 > Nota sobre presupuesto real esperado: en `SPEC-125` SC-003 el consumo real de
 > salida con `thinkingLevel="medium"` fue ~3x menor al estimado conservador
@@ -652,7 +652,7 @@ for RMOD in gemini/gemini-4-neon gemini/gemini-4-carbon; do
 done
 ```
 
-- **Resultados `G3` (estado: base completado, falta `G3d`; costos recalculados `2026-12-06` con `gpt-4.1-mini` a `$0.40/$1.60`):**
+- **Resultados `G3` + `G3d` (estado: 100% completado `2026-12-06`; costos con `gpt-4.1-mini` a `$0.40/$1.60`):**
 
 | Brazo | Caso (`gepa_standalone`) | Perfil (`T / R`) | Estado | N | Base | Opt | Rob [min..max] | SD | Gap | R calls / R out | $/run | Fallas / 429 | Ref `sonnet-5-5` |
 |---|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---|---|
@@ -664,10 +664,12 @@ done
 | **G3b.2** | `fast_gate_v1` | `gpt-4.1-mini / 4-hydrogen xhigh` | **omitido (NO-GO)** | 0 | - | - | - | - | - | - | - | - | `high` ya trunco 2/5 en `16k` sin lift |
 | **G3c.1** | `fast_gate_v1` | `gpt-4.1-mini / 4-neon med` | **completado (`N=3`)** | 3 | 81.82 | 87.88 | **81.94** [79.17..83.33] | 1.96 | +5.94 | 5.3 / 9,294 | $0.876 | 1 (`presup.R`) / 0 | peor que `4-hyd` (85.0) a `2.65x` costo |
 | **G3c.2** | `fast_gate_v1` | `gpt-4.1-mini / 4-carbon med` | **abortado preventivamente** | 0 *(2 iter)* | - | - | - | - | - | 2/2 truncadas (`16k`) | ~$0.64 *(desc.)* | 2/2 (`EmptyResponseError`, `presup.R`) / 0 | bloqueado por tope `16k` de `SPEC-125` FR-008 |
-| **G3d.1** | `fast_gate_v1` | `gpt-4.1-mini / 4-carbon` *(B->A->C)* | **planificado** | 1->3 | - | - | - | - | - | - | - | - | reprobacion post-`16k` (escalera B->A->C) |
-| **G3d.2** | `fast_gate_v1` | `gpt-4.1-mini / 4-neon` *(B->A->C)* | **planificado** | 1->3 | - | - | - | - | - | - | - | - | prueba `high` / fallback `low` (escalera B->A->C) |
+| **G3d.1 (B)** | `fast_gate_v1` *(32k)* | `gpt-4.1-mini / 4-carbon med` | **fallback `B -> A`** | 0 *(piloto abort.)* | 83.33 | - | - | - | - | iter 1: 2/2 trunc. (`32k`); iter 2 OK | ~$1.75 *(desc.)* | 2 (`presup.R`) / 0 | aun en `32k` trunca en iter 1 (`~$1.28` por retry per-task) |
+| **G3d.1 (A)** | `fast_gate_v1` | `gpt-4.1-mini / 4-carbon low` | **completado (`N=3`)** | 3 | 81.82 | 85.86 | **80.55** [75.00..83.33] | 3.93 | +5.30 | 5.3 / 2,153 | $0.423 | **0 / 0** | `3Y/0N`, `SOBREAJUSTE`; peor que `4-hyd med` (`85.0`, `$0.331`) |
+| **G3d.2 (B)** | `fast_gate_v1` *(32k)* | `gpt-4.1-mini / 4-neon high` | **fallback `B -> A`** | 0 *(piloto abort.)* | 81.82 | - | - | - | - | iter 2: 2/2 trunc. (`32k`); iter 1,3 OK | ~$1.75 *(desc.)* | 2 (`presup.R`) / 0 | aun en `32k` trunca en iter 2 (`~$0.96` por retry per-task) |
+| **G3d.2 (A)** | `fast_gate_v1` | `gpt-4.1-mini / 4-neon low` | **completado (`N=3`)** | 3 | 81.31 | 83.84 | **81.95** [79.17..87.50] | 3.93 | +1.89 | 5.3 / 3,545 | $0.397 | **0 / 0** | `1Y/2N`; empata `G3c.1` (`81.94`) a `-55%` costo, debajo de `4-hyd` |
 
-#### Sub-experimento `G3d` (agregado por decision HITL): Reprobacion `4-carbon` y `4-neon` bajo escalera `B -> A -> C`
+#### Sub-experimento `G3d` (agregado por decision HITL): Re-evaluacion `4-carbon` y `4-neon` bajo escalera `B -> A -> C`
 
 - **Motivacion:** aislar si el bloqueo de `4-carbon med` (`G3c.2`, 2/2 `EmptyResponseError` a `16,000` tokens) y el corte parcial de `4-neon med` (`G3c.1`, `9,294` out/call, 1 corte en iter 4) se resuelven elevando el techo de salida (`max_tokens`) o reduciendo `effort`, y medir si `4-carbon` o `4-neon high` aportan ganancia real sobre `4-hydrogen med` (`85.00%`, `$0.331/run`) y `sonnet-5-5 high` (`88.33%`, `$0.330/run`).
 - **Escalera determinista de ejecucion por modelo (`G3d.1`: `4-carbon`, `G3d.2`: `4-neon`):**
@@ -682,10 +684,13 @@ done
   3. **Paso 3 — Fallback Alternativa C (cambio minimo de codigo SDD + `./shared/utils/ci_local.sh`):**
      - Incorporar control desacoplado de `max_tokens` para el rol `reflection` (`LLM_MAX_TOKENS_REFLECTION` en `shared/llm/config.py` o `models.reflection_max_tokens` en YAML) con tests unitarios y pasada completa de `./shared/utils/ci_local.sh`, y re-ejecutar `N=1 -> N=3` con `reflection max_tokens=32000..65536` dejando `task` en `4000`.
      - Aunque B o A resuelvan la prueba sin disparar C, la deuda estructural quedara registrada como `D-043` en `historial/sdd.md`.
-- **Estado al corte seguro (`2026-12-06`):**
-  - Verificado tecnicamente que **`azure/gpt-4.1-mini` y `gemini/gemini-4-carbon` aceptan `models.max_tokens: 32000`** sin error en conexion ni en evaluacion baseline (`Baseline 78.79%`, `11/11`) usando el YAML temporal de Alternativa B (debe ubicarse bajo una ruta que contenga `gepa_standalone/`, por requisito de `seed_protocol.py`: `ConfigInfo`).
-  - El piloto `G3d.1` Paso 1 (`4-carbon med`, `32k`) se detuvo de forma limpia durante la iteracion 1 (`5m35s` generando, `0` filas escritas en CSV y `0` directorios huerfanos en `results/runs/`). Al retomar en la proxima sesion, continuar directamente desde Paso 1 (`G3d.1` y `G3d.2`) siguiendo las reglas `B -> A -> C` anteriores, y cerrar luego con `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md`, `00-INDEX.md` y registro de `D-043` en `historial/sdd.md`.
-  - *(Referencia temporal de handoff — retirar al cerrar `G3d` y el analisis final)*: scripts auxiliares (`run_arm.py`, `summarize_runs.py`) y YAML `32k` listos para reutilizar en `/home/fer/.gemini/antigravity-cli/brain/48b58208-2c5a-4803-824e-552100a1dc5b/scratch/README.md`.
+- **Resultados y cierre de `G3d` (`2026-12-06`, escalera `B -> A` resuelta sin activar `C`):**
+  - **Paso 1 (Alternativa B, `models.max_tokens: 32000`):** ambos modelos aceptaron `32000` junto con `azure/gpt-4.1-mini` sin errores de conexion ni de `task`, pero **ambos volvieron a truncar por `finish_reason=length` aun en `32,000` tokens** (`4-carbon med` 2/2 en iter 1; `4-neon high` 2/2 en iter 2). Se descubrio ademas un amplificador de costo en `gepa==0.1.4`: `_propose_texts_batch_safe` captura `EmptyResponseError`/`LLMCallFailure` y reintenta inmediatamente la misma reflexion en modo per-task, duplicando el gasto en cada iteracion truncada (`64k` tokens = `~$1.28` en `4-carbon` y `~$0.96` en `4-neon`). Ambos pilotos dispararon el gate `B -> A` y se cancelaron limpiamente (`0` filas CSV, `0` dirs huerfanos; `~$3.50` est. descartados).
+  - **Paso 2 (Fallback Alternativa A, `LLM_EFFORT_REFLECTION=low` sobre `fast_gate_v1.yaml` oficial, `N=3` x 2, `$2.4616` logueados):**
+    - `G3d.1 (A)` (`4-carbon low`, `2026-12-06 11:03:39..11:15:43`, `$1.2703`, `Run IDs`: `680459ea`, `b264c000`, `a28ca949`): **`0` fallas**, `0` `429`, `0/3` `NE`, `3Y/0N`, `R_calls=5.3`, `R_out=2,153`, `Rob 80.55% [75.00..83.33]`, `SD 3.93`, `Gap +5.30` (`$0.423/run`).
+    - `G3d.2 (A)` (`4-neon low`, `2026-12-06 11:39:39..11:51:25`, `$1.1913`, `Run IDs`: `13494dac`, `53b9a4d9`, `852d21b2`): **`0` fallas**, `0` `429`, `0/3` `NE`, `1Y/2N`, `R_calls=5.3`, `R_out=3,545`, `Rob 81.95% [79.17..87.50]`, `SD 3.93`, `Gap +1.89` (`$0.397/run`). Empata a `G3c.1` (`4-neon med`, `81.94%`) a `-55%` costo y sin truncamientos.
+  - **Paso 3 (Alternativa C): NO ACTIVADA.** En `effort=low` ambos modelos corren con `0` cortes muy por debajo de `16,000` tokens (`2,153-3,545` out/call), y `B` no fallo por acoplamiento sobre `task` sino por exceso intrinseco de thinking (`> 32k` tokens/call) que vuelve economicamente inviable a `4-carbon med` y `4-neon high` (`> $2.00-$2.50/run`). La deuda estructural (desacoplar `max_tokens` de `reflection` y mitigar el doble reintento per-task ante `presupuesto.reflection`) queda para registrar como `D-043` en `historial/sdd.md`.
+  - **Veredicto definitivo de profesores (`G3` + `G3d`):** dentro de Gemini Gen 4, **`4-hydrogen medium`** (`85.00%`, `$0.331/run`, `0` fallas) domina estrictamente a `4-hydrogen high`, `4-neon` (`low`/`med`/`high`) y `4-carbon` (`low`/`med`). En comparativa multi-proveedor, **`claude-sonnet-5-5 high`** (`E3a.3`: `88.33%`, `SD 3.12`, `gap +1.97`, `$0.330/run`) se mantiene como el mejor profesor global al mismo costo exacto por corrida.
 
 ---
 
@@ -778,23 +783,29 @@ python -m shared.utils.seed_protocol \
     --seeds 5
 ```
 
-- **Resultados `G4` (estado: completado — 3 brazos + 2 auditorias cruzadas `J=sonnet`, gasto total `$3.429 USD`):**
+- **Resultados `G4` (estado: completado — 5 brazos + 4 auditorias cruzadas `J=sonnet`, factorial `2x2` jueces Gemini `{4-hyd, 3.5-lite} x {low, med}`, gasto total `$6.046 USD`):**
 
 | Brazo | Perfil (`T / R / J`) | Estado | N | Base | Opt | Rob [min..max] | SD | Gap | J tok/call (in/out) | T / R / J $/run | Total $/run | Prod / 1k q | Fallas / 429 |
 |---|---|---|---:|---:|---:|---|---:|---:|---|---|---:|---:|---|
 | Ref (`n=14`) | `gpt-4.1-mini / sonnet-5-5 med / sonnet-5-5 med` | medido | 14 | 35.71 | 59.82 | 62.86 [50.00..92.50] | 10.43 | -3.04 | 736 / 218 | $0.030 / $0.155 / $0.264 | $0.449 | $0.413 | 0 / 0 |
 | Ref (`E4.3`) | `haiku-5-5 low / sonnet-5-5 med / sonnet-5-5 med` | medido | 5 | 74.75 | 83.75 | 82.50 [75.00..92.50] | 6.89 | +1.25 | 876 / 199 | $0.019 / $0.132 / $0.272 | $0.422 | $0.255 | 0 / 0 |
 | **G4.1** | `3.5-flash-lite low / 4-hydrogen med / sonnet-5-5 med` | **completado** | 5 | **47.50** | **74.25** | **77.50 [75.00..87.50]** | **5.00** | **-3.25** | 718 / 194 | $0.026 / $0.122 / $0.241 | **$0.389** (`$1.943`) | $0.365 | `0` / `0` |
-| **G4.2** *(escala `J=4-hyd`)* | `3.5-flash-lite low / 4-hydrogen med / 4-hydrogen low` | **completado** | 5 | **73.75** | **98.75** | **100.00 [100.00..100.00]** | **0.00** | **-1.25** | 406 / 253 | $0.018 / $0.010 / $0.181 | **$0.209** (`$1.044`) | $0.256 | `0` / `0` |
+| **G4.2** *(escala `J=4-hyd low`)* | `3.5-flash-lite low / 4-hydrogen med / 4-hydrogen low` | **completado** | 5 | **73.75** | **98.75** | **100.00 [100.00..100.00]** | **0.00** | **-1.25** | 406 / 253 | $0.018 / $0.010 / $0.181 | **$0.209** (`$1.044`) | $0.256 | `0` / `0` |
 | **G4.2** *(cruzado `J=sonnet`)* | `5 prompts G4.2` evaluados bajo `J=sonnet-5-5 med` | **completado** | 5 | *(audit)* | **38.75** | **40.00 [25.00..62.50]** | **14.58** | **-1.25** | 621 / 191 | *(audit total `$0.100`)* | +$0.020 | - | `0` / `0` |
-| **G4.3** *(escala `J=lite`)* | `3.5-flash-lite low / 4-hydrogen med / 3.5-flash-lite low` | **completado** | 5 | **35.00** | **100.00** | **100.00 [100.00..100.00]** | **0.00** | **+0.00** | 373 / 53 | $0.018 / $0.013 / $0.017 | **$0.049** (`$0.245`) | $0.254 | `0` / `0` |
+| **G4.3** *(escala `J=lite low`)* | `3.5-flash-lite low / 4-hydrogen med / 3.5-flash-lite low` | **completado** | 5 | **35.00** | **100.00** | **100.00 [100.00..100.00]** | **0.00** | **+0.00** | 373 / 53 | $0.018 / $0.013 / $0.017 | **$0.049** (`$0.245`) | $0.254 | `0` / `0` |
 | **G4.3** *(cruzado `J=sonnet`)* | `5 prompts G4.3` evaluados bajo `J=sonnet-5-5 med` | **completado** | 5 | *(audit)* | **45.00** | **50.00 [50.00..50.00]** | **0.00** | **-5.00** | 607 / 183 | *(audit total `$0.097`)* | +$0.019 | - | `0` / `0` |
+| **G4.4** *(escala `J=4-hyd med`)* | `3.5-flash-lite low / 4-hydrogen med / 4-hydrogen med` | **completado** | 5 | **62.50** | **100.00** | **100.00 [100.00..100.00]** | **0.00** | **+0.00** | 393 / 500 | $0.016 / $0.009 / $0.312 | **$0.338** (`$1.689`) | $0.225 | `0` / `0` |
+| **G4.4** *(cruzado `J=sonnet`)* | `5 prompts G4.4` evaluados bajo `J=sonnet-5-5 med` | **completado** | 5 | *(audit)* | **40.00** | **57.50 [25.00..75.00]** | **18.71** | **-17.50** | 598 / 181 | *(audit total `$0.094`)* | +$0.019 | - | `0` / `0` |
+| **G4.5** *(escala `J=lite med`)* | `3.5-flash-lite low / 4-hydrogen med / 3.5-flash-lite med` | **completado** | 5 | **81.25** | **96.25** | **77.50 [25.00..100.00]** | **30.00** | **+18.75** | 394 / 521 | $0.022 / $0.019 / $0.101 | **$0.142** (`$0.708`) | $0.303 | `0` / `0` |
+| **G4.5** *(cruzado `J=sonnet`)* | `5 prompts G4.5` evaluados bajo `J=sonnet-5-5 med` | **completado** | 5 | *(audit)* | **48.75** | **42.50 [25.00..50.00]** | **10.00** | **+6.25** | 800 / 209 | *(audit total `$0.126`)* | +$0.025 | - | `0` / `0` |
 
 > **Trazabilidad `G4`:**
 > - `G4.1` (`2026-12-05 18:40:38..19:02:25`, `5Y/0N`, `T=436 in / 94 out`, `R_calls=7.2`, `R_out=1,991`, `0/5` NE): `6b417cf7, f955ee1a, b06cc160, 131d10cb, 1c9766a9`.
 > - `G4.2` (`2026-12-05 19:19:57..19:36:23`, `5Y/0N`, `T=248 in / 73 out`, `R_calls=1.0`, `R_out=1,123`, `0/5` NE): `b705d341, a8e4e83e, 89da3b42, e88339b6, f9437c57`.
 > - `G4.3` (`2026-12-05 19:39:38..19:48:55`, `5Y/0N`, `T=288 in / 67 out`, `R_calls=1.2`, `R_out=1,260`, `0/5` NE): `c51e6a87, a28551bd, 8e5a8042, 53085492, abaa2722`.
-> **Hallazgo definitivo `G4` (refutacion de jueces proxy Gemini `low`):** mientras `G4.1` (`T=3.5-flash-lite`, `R=4-hydrogen`, `J=sonnet-5-5`) sube `+14.64 pp` sobre `gpt-4.1-mini` (`77.50%` vs `62.86%`, `SD 5.00`), **ambos jueces Gemini en `effort=low` (`4-hydrogen low` y `3.5-flash-lite low`) colapsan la optimizacion por saturacion prematura**: otorgan `100.0%` tras solo `1.0-1.2` reflexiones y dejan a GEPA sin senal negativa, desplomandose en la auditoria cruzada bajo `J=sonnet-5-5 med` a **`40.00%`** (`-37.50 pp` vs `G4.1`, espejismo de `-60 pp`) y **`50.00%`** (`-27.50 pp` vs `G4.1`, espejismo de `-50 pp`). Contrasta frontalmente con `E4.4` (`J=haiku-5-5 med`, `$0.105/run`), que si mantuvo paridad real (`82.00%` bajo `J=sonnet-5-5`). Regla operativa: en RAG, mantener juez Anthropic (`haiku-5-5` en busqueda + `sonnet-5-5` en auditoria) incluso si el estudiante es Gemini.
+> - `G4.4` (`2026-12-06 15:02:07..15:25:29`, `5Y/0N`, `T=224 in / 63 out`, `R_calls=1.0`, `R_out=1,064`, `0/5` NE): `a5bc4013, 1d04557c, 779deaba, 2f4b1967, e97a0e4f`.
+> - `G4.5` (`2026-12-06 14:36:46..14:52:30`, `3Y/2N`, `T=248 in / 91 out`, `R_calls=1.6`, `R_out=1,359`, `0/5` NE): `b5042e73, 5a5bd22d, b1425f67, 662dc5b7, 04c5cae2`.
+> **Hallazgo definitivo `G4` (refutacion completa `2x2` de jueces Gemini `low` y `medium`):** mientras `G4.1` (`T=3.5-flash-lite`, `R=4-hydrogen`, `J=sonnet-5-5`) sube `+14.64 pp` sobre `gpt-4.1-mini` (`77.50%` vs `62.86%`, `SD 5.00`, `R_calls=7.2`), **las cuatro configuraciones de juez Gemini (`4-hydrogen` y `3.5-flash-lite` en `low` y `medium`) colapsan la optimizacion por saturacion prematura**: saturan el valset tras solo `1.0-1.6` reflexiones/run y dejan a GEPA sin gradiente discriminativo. Bajo auditoria ciega con `J=sonnet-5-5 med`, caen a **`40.00%`** (`G4.2`, `-37.50 pp`), **`50.00%`** (`G4.3`, `-27.50 pp`), **`57.50%`** (`G4.4`, `SD 18.71`, `-20.00 pp`, pese a costar casi igual que `G4.1`: `$0.338` vs `$0.389/run`) y **`42.50%`** (`G4.5`, `SD 10.00`, `-35.00 pp`, peor que `low` a `2.9x` costo). Contrasta frontalmente con `E4.4` (`J=haiku-5-5 med`, `$0.105/run`, `R_calls=3.6`), que mantuvo `82.00%` reales bajo `J=sonnet-5-5`. Regla operativa definitiva: en RAG, MUST mantenerse juez Anthropic (`haiku-5-5` en busqueda + `sonnet-5-5` en auditoria) incluso si estudiante y profesor son Gemini.
 
 ---
 
@@ -883,7 +894,7 @@ done
 | **G5.1b** | `fast_gate_rule_v1` | `4-hydrogen (med/adap)` *(piloto base)* | **omitido** *(presupuesto / NO-GO `G5.1`)* | 0 | - | - | - | - | - | *(base)* | - | - | - | - |
 | Ref (`E2.1`) | `cv_extraction_v3` | `haiku-5-5 (low/adap)` | medido | 5 | 67.73 | 98.67 | 98.33 [97.50..99.17] | 0.75 | +0.34 | 5Y / 0N | 2,175 / 409 | $0.062 | $0.422 | 0 / 0 |
 | Ref (`E5.3`) | `cv_extraction_v3` | `haiku-4-5 (off, t=0.1)` | medido | 5 | 47.73 | 98.67 | 99.00 [98.33..99.17] | 0.34 | -0.33 | 5Y / 0N | 1,525 / 306 | $0.315 | $3.057 | 0 / 0 |
-| **G2.1** | `cv_extraction_v3` | `3.5-flash-lite (low/adap)` | **completado** | 5 | 63.20 | 97.60 | 96.17 [94.17..97.50] | 1.25 | +1.43 | 5Y / 0N | 1,017 / 222 | $0.097 / $0.097 | $0.861 | `0` / `0` |
+| **G2.1** | `cv_extraction_v3` | `3.5-flash-lite (low/adap)` | **completado** | 5 | 57.60 | 97.60 | 96.17 [94.17..97.50] | 1.25 | +1.43 | 5Y / 0N | 1,017 / 222 | $0.097 / $0.097 | $0.861 | `0` / `0` |
 | **G5.2a** | `cv_extraction_v3` | `3.6-flash (low/adap)` | **completado** | 5 | **68.00** | **95.47** | **94.50 [92.50..97.50]** | **2.15** | **+0.97** | 5Y / 0N | 1,018 / 374 | **$0.439 / $0.227** (`$2.195`) | **$4.334** (`$2.167` dic26) | `0` / `0` |
 | **G5.2b** | `cv_extraction_v3` | `3.8-flash (low/adap)` | **completado** | 5 | **76.26** | **97.87** | **98.16 [97.50..98.33]** | **0.33** | **-0.30** | 5Y / 0N | 991 / 281 | **$0.460 / $0.238** (`$2.301`) | **$3.590** (`$1.795` dic26) | `0` / `0` |
 
