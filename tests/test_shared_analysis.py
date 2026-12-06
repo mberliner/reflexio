@@ -248,6 +248,14 @@ def test_get_model_pricing_known_model():
     assert pricing.output_price == 10.00
 
 
+def test_get_model_pricing_gpt_4_1_mini():
+    """gpt-4.1-mini usa su tarifa oficial ($0.40/$1.60), no la de gpt-4o-mini."""
+    pricing = roi_calculator.get_model_pricing("azure/gpt-4.1-mini")
+    assert pricing.name == "GPT-4.1-mini"
+    assert pricing.input_price == 0.40
+    assert pricing.output_price == 1.60
+
+
 def test_get_model_pricing_fallback():
     """Unknown model uses fallback pricing."""
     pricing = roi_calculator.get_model_pricing("unknown-model-xyz")

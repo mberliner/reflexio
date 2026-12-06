@@ -177,7 +177,7 @@ def run(
     print("NOTAS:")
     print("  - Costo real: columna 'Costo Real USD' (tokens medidos en el run)")
     print("  - Estimado (fallback para filas sin costo real):")
-    print("    - Precios basados en Azure OpenAI")
+    print("    - Precios tomados de DEFAULT_PRICING (OpenAI/Azure, Anthropic, Gemini)")
     print("    - Budget (max_calls) extraido de columna Budget del CSV")
     print(f"    - Fallback: {FALLBACK_MAX_CALLS} cuando no hay Budget disponible")
     print("    - Task calls = (max_calls + 1) * val_size")

@@ -4,21 +4,9 @@ ROI Calculator for GEPA Optimizations
 Calculates return on investment for using GEPA to optimize prompts,
 considering optimization cost vs production savings with cheaper models.
 
-PRICING REFERENCE (Azure OpenAI Global Standard, equivalente a precios de
-lista de OpenAI - May 2026):
--------------------------------------------------
-Model             | Input (1M tokens) | Output (1M tokens)
-------------------+-------------------+-------------------
-gpt-4o            | $2.50             | $10.00
-gpt-4o-mini       | $0.15             | $0.60
-gpt-4.1-mini      | $0.15             | $0.60
-gpt-4.1-nano      | $0.10             | $0.40
-gpt-5             | $1.25             | $10.00
-gpt-5-mini        | $0.25             | $2.00
-gpt-5.5           | $5.00             | $30.00
-gpt-5.4           | $2.50             | $15.00
-gpt-5.4-mini      | $0.75             | $4.50
--------------------------------------------------
+SSOT de precios por 1M de tokens: ``DEFAULT_PRICING`` (OpenAI / Azure OpenAI
+Global Standard, Anthropic y Gemini Paid Tier; tarifa estandar sin batch ni
+cache). Ejecutar ``./analyze roi`` para imprimir la tabla vigente.
 """
 
 import logging
@@ -42,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ModelPricing:
-    """Pricing per 1M tokens (Azure OpenAI, Global Standard)"""
+    """Pricing per 1M tokens (USD, tarifa estandar del proveedor)."""
 
     name: str
     input_price: float  # USD per 1M tokens
@@ -57,10 +45,10 @@ class ModelPricing:
 
 
 # Default pricing (can be overridden)
-# Azure OpenAI Global Standard, equivalente a precios de lista de OpenAI (May 2026).
+# Azure OpenAI Global Standard, equivalente a precios de lista de OpenAI (verificado 2026-12-06).
 DEFAULT_PRICING = {
     "gpt-4o": ModelPricing("GPT-4o", 2.50, 10.00),
-    "gpt-4.1-mini": ModelPricing("GPT-4.1-mini", 0.15, 0.60),
+    "gpt-4.1-mini": ModelPricing("GPT-4.1-mini", 0.40, 1.60),
     "gpt-4.1-nano": ModelPricing("GPT-4.1-nano", 0.10, 0.40),
     "gpt-4o-mini": ModelPricing("GPT-4o-mini", 0.15, 0.60),
     "gpt-5": ModelPricing("GPT-5", 1.25, 10.00),
@@ -190,17 +178,17 @@ def lookup_by_case(case_name: str, table: dict, default):
 def get_model_pricing(model_name: str, pricing: dict = None) -> ModelPricing:
     """Get pricing for a model, warning (not silently guessing) when unknown.
 
-    An unknown model falls back to gpt-4o-mini only to keep the calculation
-    running, but emits a warning: that fallback is the cheapest entry, so a
-    silent miss would understate cost. Add the model to DEFAULT_PRICING to fix.
+    An unknown model falls back to gpt-4o-mini ($0.15/$0.60) only to keep the
+    calculation running, but emits a warning: a silent miss can understate cost
+    for pricier models. Add the model to DEFAULT_PRICING to fix.
     """
     pricing = pricing or DEFAULT_PRICING
     model_key = normalize_model(model_name)
     if model_key in pricing:
         return pricing[model_key]
     logger.warning(
-        "Modelo sin precio configurado: '%s'. Usando gpt-4o-mini como fallback "
-        "(el mas barato): el costo puede quedar subestimado. Agregalo a DEFAULT_PRICING.",
+        "Modelo sin precio configurado: '%s'. Usando gpt-4o-mini ($0.15/$0.60) como fallback: "
+        "el costo puede quedar subestimado. Agregalo a DEFAULT_PRICING.",
         model_name,
     )
     return pricing.get("gpt-4o-mini", DEFAULT_PRICING["gpt-4o-mini"])

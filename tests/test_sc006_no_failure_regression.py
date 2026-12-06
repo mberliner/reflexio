@@ -74,7 +74,7 @@ TRAIN, VAL, TEST = 4, 6, 4
 BUDGET = 30
 
 # Precios por millon de tokens de DEFAULT_PRICING (gpt-4.1-mini y gpt-4o).
-TASK_PRICE = (0.15, 0.60)
+TASK_PRICE = (0.40, 1.60)
 REFLECTION_PRICE = (2.50, 10.00)
 
 
