@@ -683,6 +683,7 @@ done
 - **Estado al corte seguro (`2026-12-06`):**
   - Verificado tecnicamente que **`azure/gpt-4.1-mini` y `gemini/gemini-4-carbon` aceptan `models.max_tokens: 32000`** sin error en conexion ni en evaluacion baseline (`Baseline 78.79%`, `11/11`) usando el YAML temporal de Alternativa B (debe ubicarse bajo una ruta que contenga `gepa_standalone/`, por requisito de `seed_protocol.py`: `ConfigInfo`).
   - El piloto `G3d.1` Paso 1 (`4-carbon med`, `32k`) se detuvo de forma limpia durante la iteracion 1 (`5m35s` generando, `0` filas escritas en CSV y `0` directorios huerfanos en `results/runs/`). Al retomar en la proxima sesion, continuar directamente desde Paso 1 (`G3d.1` y `G3d.2`) siguiendo las reglas `B -> A -> C` anteriores, y cerrar luego con `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md`, `00-INDEX.md` y registro de `D-043` en `historial/sdd.md`.
+  - *(Referencia temporal de handoff — retirar al cerrar `G3d` y el analisis final)*: scripts auxiliares (`run_arm.py`, `summarize_runs.py`) y YAML `32k` listos para reutilizar en `/home/fer/.gemini/antigravity-cli/brain/48b58208-2c5a-4803-824e-552100a1dc5b/scratch/README.md`.
 
 ---
 
