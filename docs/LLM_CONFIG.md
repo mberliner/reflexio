@@ -74,10 +74,10 @@ LLM_MODEL_REFLECTION=azure/gpt-4o
 
 | Rol | Variable | Cuándo se usa | Perfil recomendado |
 |-----|----------|---------------|--------------------|
-| **Profesor** (reflexión) | `LLM_MODEL_REFLECTION` | Solo durante optimización. Lee errores del Estudiante y propone mutaciones del prompt. | Caro y potente (ej: gpt-4o) |
-| **Estudiante** (tarea) | `LLM_MODEL_TASK` | Cada evaluación durante optimización Y todas las llamadas en producción. | Barato y rápido (ej: gpt-4.1-mini) |
+| **Profesor** (reflexión) | `LLM_MODEL_REFLECTION` | Solo durante optimización. Lee errores del Estudiante y propone mutaciones del prompt. | Potente (ej: gpt-5.4, claude-sonnet-5-5, gemini-4-hydrogen, gpt-4o) |
+| **Estudiante** (tarea) | `LLM_MODEL_TASK` | Cada evaluación durante optimización Y todas las llamadas en producción. | Barato y rápido (ej: claude-haiku-5-5, gpt-4.1-nano, gpt-4o-mini, gemini-3.5-flash-lite o gpt-4.1-mini) |
 
-**Por qué importa configurarlos asimétricamente:** pagás la inteligencia del modelo caro una sola vez para destilar instrucciones que un modelo ~10x más barato sabe seguir. Con esa configuración, el ROI se materializa después de ~100 llamadas en producción. Justificación económica completa con números reales en `gepa_standalone/docs/ROI_ANALYSIS.md`.
+**Por qué importa configurarlos asimétricamente:** pagás la inteligencia del modelo caro una sola vez para destilar instrucciones que un modelo mucho más barato sabe seguir. Con esa configuración, el ROI se materializa después de ~100 llamadas en producción. Tarifas vigentes en `DEFAULT_PRICING` (`shared/analysis/roi_calculator.py`), comparativa multi-proveedor actualizada en `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md` y ejemplo histórico de ROI en `gepa_standalone/docs/ROI_ANALYSIS.md`.
 
 Si configurás ambos al mismo modelo (ej: gpt-4o/gpt-4o), GEPA sigue funcionando, pero perdés la ventaja económica: solo mejorás calidad, no reducís costo de inferencia.
 

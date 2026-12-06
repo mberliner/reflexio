@@ -12,7 +12,7 @@ consolidadas de Anthropic y Azure.
 > la matriz de decision consolidada viviran, una vez ejecutado el programa, en
 > `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md`.
 
-Estado: Corte seguro de sesion (`2026-12-06`) — **`G1`..`G6` base 100% completados** (`100` corridas en CSV + `4` pilotos `baseline_only` + `2` auditorias cruzadas `G4`; **`0` rate limits `429`**; **`$34.82 USD`** logueados / **`$35.46 USD`** incl. aborto `G3c.2` en `DEFAULT_PRICING` 2027; **`$32.26 USD`** factura real dic-2026). **Pendiente para retomar en proxima sesion:** (1) `G3d` reprobacion `4-carbon` y `4-neon` bajo escalera `B -> A -> C`; (2) sintesis ejecutiva `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md` (+ indice `00-INDEX.md` + deuda `D-043` en `historial/sdd.md`).
+Estado: Corte seguro de sesion (`2026-12-06`) — **`G1`..`G6` base 100% completados** (`100` corridas en CSV + `4` pilotos `baseline_only` + `2` auditorias cruzadas `G4`; **`0` rate limits `429`**; **`$35.65 USD`** logueados / **`$36.29 USD`** incl. aborto `G3c.2` en `DEFAULT_PRICING` 2027; **`$33.09 USD`** factura real dic-2026 — recalculado el `2026-12-06` tras corregir `gpt-4.1-mini` a `$0.40/$1.60`, `+$0.83 USD` en `G3`). **Pendiente para retomar en proxima sesion:** (1) `G3d` reprobacion `4-carbon` y `4-neon` bajo escalera `B -> A -> C`; (2) sintesis ejecutiva `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md` (+ indice `00-INDEX.md` + deuda `D-043` en `historial/sdd.md`).
 Fecha base de datos: 2026-12-05 (referencias Anthropic `E1`..`E6.1`, Azure `2026-11-27`..`12-03` y verificacion real Gemini `SPEC-125` SC-003 del `2026-12-05`)
 Referencias SSOT:
 - Reglas por generacion, excepciones `effort`/`thinking` y hechos de librerias: `specs/SPEC-125-proveedor-gemini.md` y `docs/LLM_CONFIG.md`
@@ -31,7 +31,7 @@ El programa nace de cuatro hechos verificados tras el cierre de `SPEC-125`
 (`2026-12-05`, 6 corridas reales en `Email Urgency`, gasto `$1.09 USD`, `0`
 fallas, `0` esperas `429`, mismo stack congelado `dspy==3.5.0`, `gepa==0.1.4`,
 `litellm==1.108.5`, `openai==3.57.0`) y el cierre del programa Anthropic
-(`$26.07 USD`, 109 corridas):
+(`$26.91 USD` recalculado `2026-12-06`, 109 corridas):
 
 1. **Razonamiento siempre activo y `temperature` fija en Gemini 3+ (`SPEC-125`):**
    `gemini-2.5-flash-lite` responde `404` con la clave de la cuenta ("no longer
@@ -75,10 +75,12 @@ fallas, `0` esperas `429`, mismo stack congelado `dspy==3.5.0`, `gepa==0.1.4`,
    Gemini entra a medirse contra referencias completas `N=5..29` en los dos
    subproyectos: `haiku-5-5 high/adap` fija el techo de `fast_gate_rule_v1` en
    **`93.33%`** (`SD 1.49`, `$1.21/1k`), `haiku-5-5 low/adap` lidera `RAG`
-   (**`82.50%`**, `$0.26/1k`), `Sentiment Hard ES` (**`96.00%`**, `$0.20/1k`) y
-   estabilidad en `GEPA CV Extraction/Triage`, mientras `gpt-4.1-mini` lidera en
-   costo de produccion sobre tareas saturadas (`CV Triage/Profile` DSPy, `99.7-100%`)
-   y `sonnet-5-5 high` mejoro `fast_gate_v1` GEPA a **`88.33%`** (`SD 3.12`).
+   (**`82.50%`**, `$0.26/1k`), `Sentiment Hard ES` (**`96.00%`**, `$0.20/1k`),
+   costo de produccion en los 8 casos medidos (`-23%` a `-51%` vs `gpt-4.1-mini`
+   recalculado a `$0.40/$1.60`) y estabilidad en `GEPA CV Extraction/Triage`,
+   mientras `gpt-4.1-mini` marca el techo de calidad en `CV Triage` DSPy
+   (`100.0%` a `$1.42/1k`) y `sonnet-5-5 high` mejoro `fast_gate_v1` GEPA a
+   **`88.33%`** (`SD 3.12`).
 4. **Riesgos abiertos de `SPEC-125` sin estresar en `Email Urgency`:**
    `SC-003` corrio solo `6` corridas cortas y benignas. Quedan por verificar bajo
    carga real: (a) si los `429` sin header `Retry-After` (`D-040`) aparecen en
@@ -176,12 +178,12 @@ fallas, `0` esperas `429`, mismo stack congelado `dspy==3.5.0`, `gepa==0.1.4`,
 |---|---|---|---|---:|---:|---:|---|---|
 | **G1** | Barrido de `effort` en `gemini-3.5-flash-lite` (`low`/`med`/`high`) + pre-gate `baseline_only` | `LLM_EFFORT_TASK` (`low`, `medium`, `high`); `thinking=off` no permitido en 3+ | DSPy: `fast_gate_rule_v1`, `cv_triage_v3`, `cv_profile_v3` | 28 (3 base + 25 GEPA; gates omitieron `G1.1c`/`G1.3b`) | $14.09 | $14.09 | Ninguna | **Completado** |
 | **G2** | Benchmark 100% Gemini en `gepa_standalone` y huecos DSPy | Estudiante `3.5-flash-lite` (`low`) + profesor `4-hydrogen` (`med`) | GEPA: `cv_extraction_v3`, `cv_triage_v3`, `text_to_sql`; DSPy: `cv_extraction_v3`, `sentiment_hard_es` | 25 (5 casos x N=5) | $1.98 | $1.98 | `G1` | **Completado** |
-| **G3** *(a/b/c)* | Comparativa de profesores Gemini Gen 4 (`4-hydrogen` `med`/`high` vs `4-neon` vs `4-carbon`) | `LLM_MODEL_REFLECTION` y `LLM_EFFORT_REFLECTION` sobre control hibrido `gpt-4.1-mini` | GEPA: `fast_gate_v1` (ancla), `text_to_sql` (`G3a`) | 18 (+2 iter `G3c.2` abortadas; `G3b.2` NO-GO) | $6.72 *(+$0.64 est. `G3c.2`)* | $7.36 | Ninguna | **Completado** *(ver `G3d`)* |
+| **G3** *(a/b/c)* | Comparativa de profesores Gemini Gen 4 (`4-hydrogen` `med`/`high` vs `4-neon` vs `4-carbon`) | `LLM_MODEL_REFLECTION` y `LLM_EFFORT_REFLECTION` sobre control hibrido `gpt-4.1-mini` | GEPA: `fast_gate_v1` (ancla), `text_to_sql` (`G3a`) | 18 (+2 iter `G3c.2` abortadas; `G3b.2` NO-GO) | $7.55 *(+$0.64 est. `G3c.2`)* | $8.19 | Ninguna | **Completado** *(ver `G3d`)* |
 | **G3d** | Reprobacion `4-carbon` y `4-neon` bajo escalera `B -> A -> C` (agregado HITL) | `models.max_tokens: 32000` (B) -> `effort=low` (A) -> codigo desacoplado (C) | GEPA: `fast_gate_v1` (`T=gpt-4.1-mini`) | pendiente (`1->3` x 2) | pendiente | pendiente | `G3` | **Pendiente (retomar aqui)** |
 | **G4** | Optimizacion asimetrica de 3 roles en `RAG Optimization` (100% Gemini + auditoria cruzada `J=sonnet`) | Estudiante `3.5-flash-lite` + juez `sonnet-5-5` vs `4-hydrogen low` vs `3.5-flash-lite low` | GEPA: `rag_optimization` (+ 2 auditorias cruzadas `val+test`) | 15 (3 brazos x N=5) + 2 auditorias | $3.43 | $3.43 | `G1` | **Completado** |
 | **G5** | Techo superior en Fast Gate (`3.8-flash` piloto `baseline_only`, NO-GO GEPA) + contraste generacional `3.6-flash` vs `3.8-flash` | Modelo estudiante (`3.8-flash` vs `3.6-flash` vs `3.5-flash-lite`) | DSPy: `fast_gate_rule_v1` (`baseline_only`), `cv_extraction_v3` (`N=5` x 2) | 11 (1 base + 10 GEPA; `G5.1-gepa`/`G5.1b` NO-GO) | $6.55 | $3.35 | `G1` y `G2.1` | **Completado** |
 | **G6** | Diagnostico de seguridad (`filtro_salida`, `D-041`/`D-042`) y `429` (`D-040`) en `Fast Gate v1 (DSPy)` | `3.5-flash-lite (med)` en firma directa con `"Negro"` (`G6.2` omitido por gate `0` fallas) | DSPy: `fast_gate_v1` | 3 (N=3) | $2.04 | $2.04 | Ninguna | **Completado** |
-| **Total `G1`..`G6`** | **Programa base completado** | | **Ambos subproyectos** | **100 CSV + 4 base + 2 audit** | **$34.82** (`$35.46` incl. `G3c.2`) | **$32.26** | | **Base 100%; falta `G3d` + cierre** |
+| **Total `G1`..`G6`** | **Programa base completado** | | **Ambos subproyectos** | **100 CSV + 4 base + 2 audit** | **$35.65** (`$36.29` incl. `G3c.2`) | **$33.09** | | **Base 100%; falta `G3d` + cierre** |
 
 > Nota sobre presupuesto real esperado: en `SPEC-125` SC-003 el consumo real de
 > salida con `thinkingLevel="medium"` fue ~3x menor al estimado conservador
@@ -281,11 +283,11 @@ provienen del programa Anthropic (`2026-11-27`..`12-01`):
 |---|---|---:|---:|---:|---|---:|---:|---|---:|---:|
 | `flujo_intents_fast_gate_rule_v1.yaml` (val=60, test=30, k=8, budget=90) | `haiku-5-5` (`high/adap`, `E1.1c`) | 5 | 92.16 | 93.67 | **93.33** [91.67..95.00] | 1.49 | +0.33 | 7,035 / 1,008 | $0.366 | $1.208 |
 | `flujo_intents_fast_gate_rule_v1.yaml` | `haiku-5-5` (`medium/adap`, Ref) | 8 | 90.42 | 90.62 | **90.00** [81.67..96.67] | 4.33 | +0.62 | 7,210 / 523 | $0.306 | $0.982 |
-| `flujo_intents_fast_gate_rule_v1.yaml` | `gpt-4.1-mini` (hibrido `R=sonnet`) | 12 | 87.29 | 89.03 | **82.78** [70.00..88.33] | 5.33 | +6.25 | 4,182 / 168 | $0.231 | $0.728 |
+| `flujo_intents_fast_gate_rule_v1.yaml` | `gpt-4.1-mini` (hibrido `R=sonnet`) | 12 | 87.29 | 89.03 | **82.78** [70.00..88.33] | 5.33 | +6.25 | 4,182 / 168 | $0.579 | $1.941 |
 | `dynamic_cv_triage_v3.yaml` (val=15, test=24, k=3, budget=60) | `haiku-5-5` (`low/adap`, `E1.2b`) | 5 | 96.00 | 97.33 | **98.33** [95.83..100.00] | 2.04 | -1.00 | 5,614 / 557 | $0.101 | $0.840 |
-| `dynamic_cv_triage_v3.yaml` | `gpt-4.1-mini` (hibrido `R=sonnet`) | 12 | 100.00 | 100.00 | **100.00** [100.00..100.00] | 0.00 | +0.00 | 3,019 / 131 | $0.061 | $0.532 |
+| `dynamic_cv_triage_v3.yaml` | `gpt-4.1-mini` (hibrido `R=sonnet`) | 12 | 100.00 | 100.00 | **100.00** [100.00..100.00] | 0.00 | +0.00 | 3,019 / 131 | $0.162 | $1.418 |
 | `dynamic_cv_profile_v3.yaml` (val=15, test=24, k=2, budget=50) | `haiku-5-5` (`low/adap`, `E1.3b`) | 5 | 93.83 | 99.78 | **99.56** [98.67..100.00] | 0.56 | +0.22 | 5,759 / 657 | $0.150 | $0.904 |
-| `dynamic_cv_profile_v3.yaml` | `gpt-4.1-mini` (hibrido `R=sonnet`) | 12 | 94.65 | 99.91 | **99.70** [98.72..100.00] | 0.48 | +0.21 | 3,124 / 308 | $0.111 | $0.653 |
+| `dynamic_cv_profile_v3.yaml` | `gpt-4.1-mini` (hibrido `R=sonnet`) | 12 | 94.65 | 99.91 | **99.70** [98.72..100.00] | 0.48 | +0.21 | 3,124 / 308 | $0.229 | $1.742 |
 
 Detalle adicional de referencia en `flujo_intents_fast_gate_rule_v1` (desde `predictions_test.csv`):
 - `haiku-5-5` (`high/adap`, `E1.1c`, `n=5`): color test **91.33%** `[90.0..93.3]`,
@@ -510,11 +512,11 @@ resultados lista para completar tras ejecutar.
   - `G2.3`: `gepa_standalone/experiments/configs/cv_triage_v3.yaml` (val=15, test=24, budget=60)
   - `G2.4`: `gepa_standalone/experiments/configs/text_to_sql.yaml` (val=6, test=6, budget=80)
   - `G2.5`: `dspy_gepa_poc/configs/dynamic_sentiment_hard_es.yaml` (val=14, test=15, k=3, budget=30)
-- **Referencias previas conocidas (`haiku-5-5 low/adap` de `E2` y `gpt-4.1-mini` / `gpt-5.4-mini`):**
-  - `DSPy CV Extraction v3`: `haiku-5-5` `98.33%` (`sd 0.75`, `$0.062`); `gpt-4.1-mini` `98.47%` (`sd 0.95`, `$0.052`)
-  - `GEPA CV Extraction v3`: `haiku-5-5` `98.34%` (`sd 1.05`, `$0.057`); `gpt-4.1-mini` `97.84%` (`sd 2.10`, `$0.061`)
-  - `GEPA CV Triage v3`: `haiku-5-5` `90.84%` (`sd 1.67`, `$0.072`); `gpt-4.1-mini` `87.50%` (`sd 7.58`, `$0.049`)
-  - `GEPA Text-to-SQL`: `haiku-5-5` `76.67%` (`sd 8.16`, `$0.105`); `gpt-4.1-mini` `83.34%` (`n=2`, `$0.079`)
+- **Referencias previas conocidas (`haiku-5-5 low/adap` de `E2` y `gpt-4.1-mini` recalculado `2026-12-06` / `gpt-5.4-mini`):**
+  - `DSPy CV Extraction v3`: `haiku-5-5` `98.33%` (`sd 0.75`, `$0.062`); `gpt-4.1-mini` `98.47%` (`sd 0.95`, `$0.104`, Prod `$0.858/1k`)
+  - `GEPA CV Extraction v3`: `haiku-5-5` `98.34%` (`sd 1.05`, `$0.057`); `gpt-4.1-mini` `97.84%` (`sd 2.10`, `$0.099`, Prod `$0.565/1k`)
+  - `GEPA CV Triage v3`: `haiku-5-5` `90.84%` (`sd 1.67`, `$0.072`); `gpt-4.1-mini` `87.50%` (`sd 7.58`, `$0.087`, Prod `$0.523/1k`)
+  - `GEPA Text-to-SQL`: `haiku-5-5` `76.67%` (`sd 8.16`, `$0.105`); `gpt-4.1-mini` `83.34%` (`n=2`, `$0.094`, Prod `$0.233/1k`)
   - `DSPy Sentiment Hard ES`: `haiku-5-5` `96.00%` (`sd 3.27`, `$0.029`); `gpt-5.4-mini` `90.67%` (`sd 6.80`, `$0.076`)
 - **Costo estimado:** `25` corridas, **`~$3.02 USD`** en `low` (o `~$4.30` si `G1` selecciona `medium`).
 - **Criterio de exito:** paridad en extraccion (`>= 97.5%`, `SD <= 1.5`),
@@ -588,16 +590,16 @@ python -m shared.utils.seed_protocol \
     - `G3a.1`: `gepa_standalone/experiments/configs/fast_gate_v1.yaml` — `R=gemini/gemini-4-hydrogen` (`medium`) (`~$0.135/run`, `~$0.67`)
     - `G3a.2`: `gepa_standalone/experiments/configs/text_to_sql.yaml` — `R=gemini/gemini-4-hydrogen` (`medium`) (`~$0.072/run`, `~$0.36`)
   - **Sub-lote `G3b` (profundidad `high` y `xhigh` en `4-hydrogen` sobre `fast_gate_v1` GEPA, 5 o 10 corridas):**
-    - `G3b.1`: `fast_gate_v1.yaml` — `R=gemini/gemini-4-hydrogen` **`high`** (`~$0.187/run`, `~$0.94`) — duelo directo contra `E3a.3` (`sonnet-5-5 high`, `$0.268/run`, `88.33%`).
+    - `G3b.1`: `fast_gate_v1.yaml` — `R=gemini/gemini-4-hydrogen` **`high`** (`~$0.187/run`, `~$0.94`) — duelo directo contra `E3a.3` (`sonnet-5-5 high`, `$0.330/run`, `88.33%`).
     - `G3b.2` *(condicional a gate)*: `fast_gate_v1.yaml` — `R=gemini/gemini-4-hydrogen` **`xhigh`** (`~$0.250/run`, `~$1.25`) — lanzar **SOLO** si `G3b.1` mejora sobre `G3a.1` y queda debajo de `92%` (deja margen para `xhigh`).
   - **Sub-lote `G3c` (contraste acotado de profesores premium `4-neon` y `4-carbon` en `fast_gate_v1` GEPA, 10 corridas):**
     - `G3c.1`: `fast_gate_v1.yaml` — `R=gemini/gemini-4-neon` (`medium`) (`~$0.237/run`, `~$1.19`)
     - `G3c.2`: `fast_gate_v1.yaml` — `R=gemini/gemini-4-carbon` (`medium`) (`~$0.305/run`, `~$1.53`)
     - *(Opcional fuera de presupuesto base: si `4-neon` o `4-carbon` rompen claramente `> 91%` en `fast_gate_v1`, MAY extenderse `N=5` a `text_to_sql` o `rag_optimization`.)*
-- **Referencias previas conocidas (`T=azure/gpt-4.1-mini`):**
-  - `GEPA fast_gate_v1` + `R=sonnet-5-5 med` (`n=28`): `Rob 84.52% [66.67..95.83]`, `SD 6.76`, `gap +6.44`, `$0.192/run`
-  - `GEPA fast_gate_v1` + `R=sonnet-5-5 high` (`E3a.3`, `n=5`): `Rob 88.33% [83.33..91.67]`, `SD 3.12`, `gap +1.97`, `$0.268/run`
-  - `GEPA text_to_sql` + `R=sonnet-5-5 med` (`n=2`) / `high` (`E3a.1`, `n=5`): `83.34%` (`$0.079`) / `76.67%` (`SD 17.00`, `$0.108`)
+- **Referencias previas conocidas (`T=azure/gpt-4.1-mini`, recalculadas `2026-12-06` con `$0.40/$1.60`):**
+  - `GEPA fast_gate_v1` + `R=sonnet-5-5 med` (`n=28`): `Rob 84.52% [66.67..95.83]`, `SD 6.76`, `gap +6.44`, `$0.245/run`
+  - `GEPA fast_gate_v1` + `R=sonnet-5-5 high` (`E3a.3`, `n=5`): `Rob 88.33% [83.33..91.67]`, `SD 3.12`, `gap +1.97`, `$0.330/run`
+  - `GEPA text_to_sql` + `R=sonnet-5-5 med` (`n=2`) / `high` (`E3a.1`, `n=5`): `83.34%` (`$0.094`) / `76.67%` (`SD 17.00`, `$0.125`)
 - **Costo estimado:** `25` corridas base **`~$4.68 USD`** (`30` corridas max con `G3b.2`: **`~$5.93 USD`**).
 - **Criterio de exito:** verificar si `4-hydrogen` (`med`/`high`) iguala o supera
   a `sonnet-5-5` (`>= 88%`, `SD <= 3.5`, `gap <= 3 pp`) a menor costo por corrida
@@ -650,24 +652,24 @@ for RMOD in gemini/gemini-4-neon gemini/gemini-4-carbon; do
 done
 ```
 
-- **Resultados `G3` (estado: pendiente):**
+- **Resultados `G3` (estado: base completado, falta `G3d`; costos recalculados `2026-12-06` con `gpt-4.1-mini` a `$0.40/$1.60`):**
 
 | Brazo | Caso (`gepa_standalone`) | Perfil (`T / R`) | Estado | N | Base | Opt | Rob [min..max] | SD | Gap | R calls / R out | $/run | Fallas / 429 | Ref `sonnet-5-5` |
 |---|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---|---|
-| Ref (`n=28`) | `fast_gate_v1` | `gpt-4.1-mini / sonnet-5-5 med` | medido | 28 | - | - | 84.52 [66.67..95.83] | 6.76 | +6.44 | 5.9 / 2,048 | $0.192 | 0 / 0 | *(ref base)* |
-| Ref (`E3a.3`) | `fast_gate_v1` | `gpt-4.1-mini / sonnet-5-5 high` | medido | 5 | 81.21 | 90.30 | 88.33 [83.33..91.67] | 3.12 | +1.97 | 5.2 / 3,685 | $0.268 | 0 / 0 | *(ref high)* |
-| **G3a.1** | `fast_gate_v1` | `gpt-4.1-mini / 4-hydrogen med` | **completado** | 5 | 81.52 | 88.48 | **85.00** [79.17..95.83] | 6.23 | +3.48 | 5.2 / 5,809 | $0.276 | 0 / 0 | vs `Ref n=28` (84.52, sd 6.76, $0.192) |
-| **G3a.2** | `text_to_sql` | `gpt-4.1-mini / 4-hydrogen med` | **completado** | 5 | 36.66 | 63.33 | **56.67** [33.33..66.67] | 13.34 | +6.67 | 6.0 / 1,350 | $0.071 | 0 / 0 | vs `n=2` (83.34) / `E3a.1` (76.67) |
-| **G3b.1** | `fast_gate_v1` | `gpt-4.1-mini / 4-hydrogen high` | **completado** | 5 | 82.12 | 87.27 | **85.00** [79.17..91.67] | 5.00 | +2.27 | 5.8 / 10,178 | $0.509 | 2 (`presup.R`) / 0 | vs `E3a.3` (88.33, $0.268); +0.00 pp vs `G3a.1` |
+| Ref (`n=28`) | `fast_gate_v1` | `gpt-4.1-mini / sonnet-5-5 med` | medido | 28 | - | - | 84.52 [66.67..95.83] | 6.76 | +6.44 | 5.9 / 2,048 | $0.245 | 0 / 0 | *(ref base)* |
+| Ref (`E3a.3`) | `fast_gate_v1` | `gpt-4.1-mini / sonnet-5-5 high` | medido | 5 | 81.21 | 90.30 | 88.33 [83.33..91.67] | 3.12 | +1.97 | 5.2 / 3,685 | $0.330 | 0 / 0 | *(ref high)* |
+| **G3a.1** | `fast_gate_v1` | `gpt-4.1-mini / 4-hydrogen med` | **completado** | 5 | 81.52 | 88.48 | **85.00** [79.17..95.83] | 6.23 | +3.48 | 5.2 / 5,809 | $0.331 | 0 / 0 | vs `Ref n=28` (84.52, sd 6.76, $0.245) |
+| **G3a.2** | `text_to_sql` | `gpt-4.1-mini / 4-hydrogen med` | **completado** | 5 | 36.66 | 63.33 | **56.67** [33.33..66.67] | 13.34 | +6.67 | 6.0 / 1,350 | $0.080 | 0 / 0 | vs `n=2` (83.34, $0.094) / `E3a.1` (76.67, $0.125) |
+| **G3b.1** | `fast_gate_v1` | `gpt-4.1-mini / 4-hydrogen high` | **completado** | 5 | 82.12 | 87.27 | **85.00** [79.17..91.67] | 5.00 | +2.27 | 5.8 / 10,178 | $0.573 | 2 (`presup.R`) / 0 | vs `E3a.3` (88.33, $0.330); +0.00 pp vs `G3a.1` |
 | **G3b.2** | `fast_gate_v1` | `gpt-4.1-mini / 4-hydrogen xhigh` | **omitido (NO-GO)** | 0 | - | - | - | - | - | - | - | - | `high` ya trunco 2/5 en `16k` sin lift |
-| **G3c.1** | `fast_gate_v1` | `gpt-4.1-mini / 4-neon med` | **completado (`N=3`)** | 3 | 81.82 | 87.88 | **81.94** [79.17..83.33] | 1.96 | +5.94 | 5.3 / 9,294 | $0.815 | 1 (`presup.R`) / 0 | peor que `4-hyd` (85.0) a `3.0x` costo |
+| **G3c.1** | `fast_gate_v1` | `gpt-4.1-mini / 4-neon med` | **completado (`N=3`)** | 3 | 81.82 | 87.88 | **81.94** [79.17..83.33] | 1.96 | +5.94 | 5.3 / 9,294 | $0.876 | 1 (`presup.R`) / 0 | peor que `4-hyd` (85.0) a `2.65x` costo |
 | **G3c.2** | `fast_gate_v1` | `gpt-4.1-mini / 4-carbon med` | **abortado preventivamente** | 0 *(2 iter)* | - | - | - | - | - | 2/2 truncadas (`16k`) | ~$0.64 *(desc.)* | 2/2 (`EmptyResponseError`, `presup.R`) / 0 | bloqueado por tope `16k` de `SPEC-125` FR-008 |
 | **G3d.1** | `fast_gate_v1` | `gpt-4.1-mini / 4-carbon` *(B->A->C)* | **planificado** | 1->3 | - | - | - | - | - | - | - | - | reprobacion post-`16k` (escalera B->A->C) |
 | **G3d.2** | `fast_gate_v1` | `gpt-4.1-mini / 4-neon` *(B->A->C)* | **planificado** | 1->3 | - | - | - | - | - | - | - | - | prueba `high` / fallback `low` (escalera B->A->C) |
 
 #### Sub-experimento `G3d` (agregado por decision HITL): Reprobacion `4-carbon` y `4-neon` bajo escalera `B -> A -> C`
 
-- **Motivacion:** aislar si el bloqueo de `4-carbon med` (`G3c.2`, 2/2 `EmptyResponseError` a `16,000` tokens) y el corte parcial de `4-neon med` (`G3c.1`, `9,294` out/call, 1 corte en iter 4) se resuelven elevando el techo de salida (`max_tokens`) o reduciendo `effort`, y medir si `4-carbon` o `4-neon high` aportan ganancia real sobre `4-hydrogen med` (`85.00%`, `$0.276/run`) y `sonnet-5-5 high` (`88.33%`, `$0.268/run`).
+- **Motivacion:** aislar si el bloqueo de `4-carbon med` (`G3c.2`, 2/2 `EmptyResponseError` a `16,000` tokens) y el corte parcial de `4-neon med` (`G3c.1`, `9,294` out/call, 1 corte en iter 4) se resuelven elevando el techo de salida (`max_tokens`) o reduciendo `effort`, y medir si `4-carbon` o `4-neon high` aportan ganancia real sobre `4-hydrogen med` (`85.00%`, `$0.331/run`) y `sonnet-5-5 high` (`88.33%`, `$0.330/run`).
 - **Escalera determinista de ejecucion por modelo (`G3d.1`: `4-carbon`, `G3d.2`: `4-neon`):**
   1. **Paso 1 — Alternativa B (solo YAML temporal `max_tokens: 32000`, `0` cambios de codigo ni de YAMLs del repo):**
      - Copia exacta de `fast_gate_v1.yaml` en `scratch/fast_gate_v1_32k.yaml` cambiando unicamente `models.max_tokens: 4000 -> 32000` (aprovechando que `universal_optimizer.py` propaga `models.max_tokens` a `reflection_config` y `gemini.py` hace `max(requested, 16000)`, y que `azure/gpt-4.1-mini` soporta hasta `32,768` tokens de salida).
@@ -721,7 +723,7 @@ done
     (`~$0.199/run`, `~$0.99`), mas auditoria cruzada bajo `J=sonnet-5-5 med`
     (`~$0.13`).
 - **Referencias previas conocidas (todas bajo `J=sonnet-5-5 med`):**
-  - `Ref` (`gpt-4.1-mini / sonnet-5-5 med / sonnet-5-5 med`, `n=14`): `B=35.71`, `O=59.82`, `R=62.86 [50.0..92.5]`, `SD 10.43`, `$0.430/run`, `Prod $0.155/1k`
+  - `Ref` (`gpt-4.1-mini / sonnet-5-5 med / sonnet-5-5 med`, `n=14`): `B=35.71`, `O=59.82`, `R=62.86 [50.0..92.5]`, `SD 10.43`, `$0.449/run`, `Prod $0.413/1k`
   - `E4.3` (`haiku-5-5 low / sonnet-5-5 med / sonnet-5-5 med`, `n=5`): `B=74.75`, `O=83.75`, `R=82.50 [75.0..92.5]`, `SD 6.89`, `$0.422/run`, `Prod $0.255/1k`
   - `E4.4` (`haiku-5-5 low / sonnet-5-5 med / haiku-5-5 med`, `n=5`, cruzado `J=sonnet`): `R=82.00 [75.0..92.5]`, `SD 6.60`, `$0.105/run` (+`$0.008` audit)
 - **Costo estimado:** `15` corridas (`$5.30`) + `2` auditorias cruzadas (`$0.26`) = **`~$5.56 USD`**.
@@ -780,7 +782,7 @@ python -m shared.utils.seed_protocol \
 
 | Brazo | Perfil (`T / R / J`) | Estado | N | Base | Opt | Rob [min..max] | SD | Gap | J tok/call (in/out) | T / R / J $/run | Total $/run | Prod / 1k q | Fallas / 429 |
 |---|---|---|---:|---:|---:|---|---:|---:|---|---|---:|---:|---|
-| Ref (`n=14`) | `gpt-4.1-mini / sonnet-5-5 med / sonnet-5-5 med` | medido | 14 | 35.71 | 59.82 | 62.86 [50.00..92.50] | 10.43 | -3.04 | 736 / 218 | $0.011 / $0.155 / $0.264 | $0.430 | $0.155 | 0 / 0 |
+| Ref (`n=14`) | `gpt-4.1-mini / sonnet-5-5 med / sonnet-5-5 med` | medido | 14 | 35.71 | 59.82 | 62.86 [50.00..92.50] | 10.43 | -3.04 | 736 / 218 | $0.030 / $0.155 / $0.264 | $0.449 | $0.413 | 0 / 0 |
 | Ref (`E4.3`) | `haiku-5-5 low / sonnet-5-5 med / sonnet-5-5 med` | medido | 5 | 74.75 | 83.75 | 82.50 [75.00..92.50] | 6.89 | +1.25 | 876 / 199 | $0.019 / $0.132 / $0.272 | $0.422 | $0.255 | 0 / 0 |
 | **G4.1** | `3.5-flash-lite low / 4-hydrogen med / sonnet-5-5 med` | **completado** | 5 | **47.50** | **74.25** | **77.50 [75.00..87.50]** | **5.00** | **-3.25** | 718 / 194 | $0.026 / $0.122 / $0.241 | **$0.389** (`$1.943`) | $0.365 | `0` / `0` |
 | **G4.2** *(escala `J=4-hyd`)* | `3.5-flash-lite low / 4-hydrogen med / 4-hydrogen low` | **completado** | 5 | **73.75** | **98.75** | **100.00 [100.00..100.00]** | **0.00** | **-1.25** | 406 / 253 | $0.018 / $0.010 / $0.181 | **$0.209** (`$1.044`) | $0.256 | `0` / `0` |

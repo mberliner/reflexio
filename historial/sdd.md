@@ -70,6 +70,73 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-06 — Auditoria de precios oficiales, fix `gpt-4.1-mini` (`$0.40/$1.60`) y recalculo historico
+
+- **Auditoria contra paginas oficiales (30 modelos de `DEFAULT_PRICING`):**
+  verificados OpenAI, Azure OpenAI Global Standard, Anthropic y Google Gemini API
+  (tarifa estandar sin batch ni cache). `27` coinciden exactamente; `2` mantienen
+  diferencia temporal deliberada ya documentada en `SPEC-125` (`gemini-3.6-flash`
+  y `gemini-3.8-flash` usan la tarifa `2027-01-01` `$1.50/$7.50` frente a la
+  promocional `$0.75/$3.75` vigente hasta `2026-12-31`); **`1` error real**:
+  `gpt-4.1-mini` estaba cargado con `$0.15/$0.60` (copia de `gpt-4o-mini`) en
+  lugar de su tarifa oficial **`$0.40/$1.60`** (`2.67x`).
+- **Fix de codigo y tests (`b493649`):** corregido `gpt-4.1-mini` en
+  `shared/analysis/roi_calculator.py` (`DEFAULT_PRICING`), eliminada la tabla
+  parcial duplicada del docstring de cabecera, corregido el mensaje de fallback
+  de `gpt-4o-mini` (ya no afirma que es "el mas barato": `gpt-4.1-nano` y
+  `gemini-2.5-flash-lite` cuestan `$0.10/$0.40`), y actualizado el pie de
+  `shared/analysis/budget_breakdown.py` a multi-proveedor. Tests ajustados:
+  `tests/test_sc006_no_failure_regression.py` (`TASK_PRICE = (0.40, 1.60)`) y
+  nuevo `test_get_model_pricing_gpt_4_1_mini` en `tests/test_shared_analysis.py`.
+- **Recalculo de artefactos locales (`*/results/`, gitignored, backups
+  `*.csv.bak.20261206`):** solo afecta al rol `task` (las `33` filas de dic-2025
+  en GEPA con `gpt-4.1-mini` como profesor no tienen costo cargado; se saltearon
+  las `84` corridas antiguas feb-may sin `usage`/`cost_usd`). Con `0` discrepancias
+  previas entre `usage.cost_usd` y el recalculo desde tokens:
+  - **`425` `run.json` con `cost_usd`:** `$59.80 -> $92.05` (**`+$32.25 USD`**;
+    `2026-06`: `$23.20 -> $40.38`, `2026-11`: `$22.64 -> $36.04` incl. `3`
+    abortados fuera de CSV, `2026-12`: `$13.96 -> $15.63`).
+  - **`422` filas CSV con `Costo Real USD`** (`157` DSPy + `265` GEPA):
+    `$59.51 -> $91.34` (**`+$31.83 USD`**; `0` diferencias en otras columnas;
+    segunda pasada idempotente con delta `$0.00`).
+  - **Conciliacion con factura:** Azure siempre facturo `$0.40/$1.60`; la
+    subestimacion era exclusivamente del registro local. No existian topes de
+    presupuesto en USD que abortaran corridas, por lo que no se relajo ningun gate.
+- **Impacto en docs y comparativas multi-proveedor:**
+  - `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md` y
+    `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`: gasto total de campana `E1..E6.1`
+    sube `+$0.84` por los brazos hibridos `E3a`/`E4.1`/`E4.2` (`$26.07 -> $26.91`).
+    El factor `2.67x` aplica solo al bucket `task`/produccion; en optimizacion
+    el multiplicador real es acotado por el peso de profesor/juez (`1.04x` RAG,
+    `1.16x` SQL, `1.23x-1.28x` `fast_gate` GEPA, `1.62x-1.77x` CV GEPA,
+    `1.99x-2.67x` DSPy). `claude-haiku-5-5` resulta mas barato que `gpt-4.1-mini`
+    en produccion en `8/8` casos (`-23%` a `-51%`) y en optimizacion en `7/8`
+    (excepcion `text_to_sql`: `$0.105` vs `$0.094`), mientras `gpt-4.1-mini`
+    conserva mayor score en `cv_triage_v3` DSPy (`100%` vs `98.33%`, pagando
+    `+69%` en prod) y `text_to_sql` (`83.34%` vs `76.67%` con `n=2`, muestra
+    insuficiente segun `docs/PROTOCOLO_N_SEEDS.md`).
+  - `docs/plans/PLAN_EXPERIMENTOS_GEMINI.md`: campana `G1..G6` sube `+$0.83` por
+    los `18` runs hibridos de `G3` (`$34.82 -> $35.65` logueados, `$35.46 -> $36.29`
+    incl. `G3c.2`, `$32.26 -> $33.09` factura dic-2026). Comparativa
+    `gemini-3.5-flash-lite` vs `gpt-4.1-mini` caso por caso: Gemini gana en
+    calidad y costo en `cv_extraction_v3` GEPA y `rag_optimization` (`G4.1`), es
+    mas barato pero inferior en calidad en `text_to_sql` (`66.67%` vs `83.34%`),
+    gana en calidad (`97.50%` vs `87.50%`) pero cuesta mas en `cv_triage_v3` GEPA
+    (`$0.700` vs `$0.523/1k`) y queda casi empatado en produccion en CV DSPy.
+  - `docs/LLM_CONFIG.md` (ejemplos multi-proveedor en tabla de roles) y notas
+    fechadas sin reescritura en `docs/LECCIONES_APRENDIDAS.md` y
+    `gepa_standalone/docs/ROI_ANALYSIS.md` (ahorro por llamada de `gpt-4.1-mini`
+    vs `gpt-4o` pasa de ~`94%` a ~`84%`, `6.25x` en vez de `16.7x`).
+
+[SDD-Check]
+- Spec/doc leido: docs/ANALISIS_UTILIDADES.md, docs/DEVELOPMENT.md, docs/SDD_PROTOCOLO.md, docs/LLM_CONFIG.md, docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md, docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md, docs/plans/PLAN_EXPERIMENTOS_GEMINI.md, docs/LECCIONES_APRENDIDAS.md, gepa_standalone/docs/ROI_ANALYSIS.md
+- Incluye/Excluye verificado: si (fix `gpt-4.1-mini` en commit separado `b493649`; recalculo local `results/` con backups `.bak.20261206`; sincronizacion de analisis, planes, guias y notas historicas en commit de docs; tarifas `2027` de `gemini-3.6/3.8-flash` intactas segun decision SPEC-125)
+- Validaciones aplicadas: `./shared/utils/ci_local.sh` completo (0 errores, 3715 passed, cobertura 98.62%), verificacion de 0 diffs fuera de `Costo Real USD` e idempotencia en CSV/`run.json`, sin emoticones
+- SSOT afectado: `DEFAULT_PRICING` (`shared/analysis/roi_calculator.py`), `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`, `docs/LLM_CONFIG.md`, `historial/sdd.md`
+- Derivados a revisar: `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md` (pendiente de redactar tras `G3d`, ya partira de `PLAN_EXPERIMENTOS_GEMINI.md` y `results/` corregidos)
+- Deuda arrastrada: ninguna nueva (D-040, D-041, D-042 abiertas sin cambios)
+- Riesgos/reservas: los archivos `*/results/experiments/metricas_optimizacion.csv.bak.20261206` quedan localmente como respaldo gitignored; `leaderboard.{csv,md}` locales en `*/results/` son regenerables con `./analyze leaderboard`
+
 ### 2026-12-05 (cont.) — SPEC-125 fase 7: revision y cierre (active)
 
 - Diff `ba4e515..HEAD` contrastado con la spec: el perfil Gemini (`gemini.py`), el

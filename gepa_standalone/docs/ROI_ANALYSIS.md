@@ -110,6 +110,12 @@ ROI primer mes: 1,424%
 Precios a la fecha del análisis; los vigentes están en `DEFAULT_PRICING`
 (`shared/analysis/roi_calculator.py`).
 
+> **Nota (2026-12-06):** los costos historicos de `GPT-4.1-mini` en este documento
+> se calcularon con `$0.15/$0.60` (tarifa de `GPT-4o-mini`); su tarifa oficial es
+> `$0.40/$1.60` por 1M tokens (`2.67x`), por lo que el ahorro por llamada frente a
+> `GPT-4o` pasa de ~`94%` a ~`84%` (`6.25x` en vez de `16.7x`). Las cifras de
+> `GPT-4o-mini` (`$0.15/$0.60`) si coinciden con su tarifa oficial.
+
 
 | Modelo | Input | Output | Costo por llamada promedio* |
 |--------|-------|--------|---------------------------|

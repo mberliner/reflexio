@@ -647,6 +647,10 @@ Lecciones adicionales:
 - Config recomendada de producción para fast_gate: **gpt-4.1-mini + prompt pilot +
   few-shot rico, SIN GEPA** (76,7% mediana, la mejor de toda la investigación)
   — pero ver la validación externa de abajo, que matiza este "mejor".
+  *(Nota 2026-12-06: recomendacion historica de junio 2026 previa a Anthropic/Gemini,
+  evaluada cuando `DEFAULT_PRICING` registraba `gpt-4.1-mini` a `$0.15/$0.60` en
+  lugar de su tarifa oficial `$0.40/$1.60`. Para la matriz operativa vigente, ver
+  `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`.)*
 
 **Validación externa con casos testigo (rompe la circularidad train/val<->criterios).**
 El holdout interno (los 30 `TC`) es de autoría propia y comparte procedencia con la
