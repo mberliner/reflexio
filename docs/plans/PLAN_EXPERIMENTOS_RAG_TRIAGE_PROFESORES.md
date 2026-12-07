@@ -1,0 +1,146 @@
+# Plan de Experimentos — Profesores Gemini 4 (`4-neon` y `4-carbon`) en `RAG Optimization` y `Triage de Factibilidad`
+
+> Este documento es el plan y registro operativo (trazabilidad de corridas,
+> gates y costos) del programa `A0..A1` (`flujo_intents_triage_factibilidad`,
+> `dspy_gepa_poc`) y `B0..B1` (`rag_optimization`, `gepa_standalone`).
+
+Estado: **En ejecucion (arranque A0 + B0.1)**
+Fecha de apertura: `2026-12-07`
+Presupuesto tope autorizado: **`$20.00 - $25.00 USD`** (tope duro `$25.00 USD`; ejecucion desatendida con gates automaticos y sonda cada 5 min)
+
+Referencias SSOT:
+- Protocolo de senal vs ruido (`N` seeds): `docs/PROTOCOLO_N_SEEDS.md`
+- Desacoplo de `max_tokens` por rol (`LLM_MAX_TOKENS_REFLECTION=65536`): `specs/SPEC-130-max-tokens-por-rol.md`
+- Configuracion LLM multi-proveedor: `docs/LLM_CONFIG.md`
+- Programa anterior en `Fast Gate rule_v1` (`F0..F3`): `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md`
+- Referencias RAG existentes (`Ref n=14`, `E3a.4`, `E4.3`, `G4.1..G4.5`): `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` y `docs/plans/PLAN_EXPERIMENTOS_GEMINI.md`
+
+---
+
+## 1. Motivacion e hipotesis
+
+Tras el programa `F0..F3` en `flujo_intents_fast_gate_rule_v1`, se observo que un
+prompt inicial ya maduro (`5,896` chars) y un `test=4` dejan poco espacio para que
+un profesor de gama alta (`gemini-4-carbon`, `gemini-4-neon`) marque diferencia
+sobre profesores estandar. Este programa evalua los dos casos del repositorio con
+mayor potencial estructural de sensibilidad al profesor:
+
+1. **Bloque A — `dspy_gepa_poc/configs/flujo_intents_triage_factibilidad.yaml`:**
+   - Dataset `36/24/24` balanceado (`8/8/8` entre `avanza_fast_gate`,
+     `avanza_con_redisenio` y `no_avanza`), `6x` mas resolucion de test que
+     `fast_gate_rule_v1`, `zero-shot`, prompt semilla de `1,232` chars,
+     `max_metric_calls: 60` (`2-3` reflexiones/run).
+   - **0 corridas** en stack congelado (`dspy==3.5.0`, `gepa==0.1.4`,
+     `litellm==1.108.5`, `openai==3.57.0`).
+   - Hipotesis A: en una frontera de 3 clases con evaluacion equilibrada (`test=24`),
+     `gemini-4-neon` y `gemini-4-carbon` (`LLM_MAX_TOKENS_REFLECTION=65536`) pueden
+     separar mejor los casos limítrofes que un profesor estandar (`claude-sonnet-5-5 med`
+     o `gemini-4-hydrogen med`), sin sobreajuste ni truncamientos.
+2. **Bloque B — `gepa_standalone/experiments/configs/rag_optimization.yaml`:**
+   - Prompt semilla minimalista de `188` chars (`gepa_standalone/experiments/prompts/rag.json`)
+     con defecto deliberado ("Usa tu conocimiento general"), `6-8` reflexiones/run y
+     sensibilidad demostrada al profesor en `E3a.4` (`sonnet-5-5 high`: `+8.68 pp Opt`,
+     `+4.64 pp Rob` sobre `sonnet-5-5 med`).
+   - Evalua los **3 estudiantes chicos multimarca**:
+     - `azure/gpt-4.1-mini` (ref `n=14`: `Opt 59.82%`, `Rob 62.86%`; `E3a.4`: `Opt 68.50%`, `Rob 67.50%`).
+     - `gemini/gemini-3.5-flash-lite (low)` (ref `G4.1` con `R=4-hydrogen med`: `Opt 74.25%`, `Rob 77.50%`, `SD 5.00`).
+     - `anthropic/claude-haiku-5-5 (low)` (ref `E4.3` con `R=sonnet-5-5 med`: `Opt 83.75%`, `Rob 82.50%`, `SD 6.89`).
+   - Hipotesis B: redactando reglas de grounding, citas y abstencion desde un prompt
+     espartano, `gemini-4-neon` y/o `gemini-4-carbon` pueden superar a `sonnet-5-5 high`
+     en `gpt-4.1-mini`, acercar o igualar a `E4.3` sobre `3.5-flash-lite`, o quebrar el
+     techo de `82.50%` en `haiku-5-5 low`.
+
+---
+
+## 2. Invariantes y reglas operativas (normativo)
+
+- **Stack congelado:** `MUST` ejecutarse con el `.venv` actual (`dspy==3.5.0`,
+  `gepa==0.1.4`, `litellm==1.108.5`, `openai==3.57.0`) y `python -m` desde la raiz
+  del repo.
+- **No editar `.env`:** las credenciales y overrides por rol (`SPEC-106`, `SPEC-130`)
+  `MUST` inyectarse por variables de entorno del proceso hijo sin modificar
+  `dspy_gepa_poc/.env` ni `gepa_standalone/.env`.
+- **Desbloqueo `SPEC-130`:** toda corrida con `gemini-4-neon` o `gemini-4-carbon`
+  `MUST` fijar `LLM_MAX_TOKENS_REFLECTION=65536`. Las corridas con `gemini-4-carbon`
+  en RAG `SHOULD` fijar `LLM_TIMEOUT=900` para evitar reintentos por timeout de `600s`
+  en cadenas largas de reflexion.
+- **Juez fijo en RAG:** toda corrida de `rag_optimization.yaml` `MUST` fijar
+  `LLM_MODEL_JUDGE=anthropic/claude-sonnet-5-5` y `LLM_EFFORT_JUDGE=medium`
+  (comparabilidad 1:1 con `Ref`, `E3a.4`, `E4.3`, `G4.1`; los jueces Gemini quedaron
+  refutados en `G4.2..G4.5`).
+- **Aislamiento de CSV y paralelismo:** `dspy_gepa_poc` y `gepa_standalone` escriben
+  en CSVs independientes (`dspy_gepa_poc/results/experiments/metricas_optimizacion.csv`
+  vs `gepa_standalone/results/experiments/metricas_optimizacion.csv`). `MAY` ejecutarse
+  un brazo DSPy y un brazo GEPA en paralelo siempre que no compartan el bucket TPM de
+  `azure/gpt-4.1-mini` al mismo tiempo; `MUST NOT` correrse dos procesos `seed_protocol`
+  dentro del mismo subproyecto simultaneamente.
+- **Tope duro de presupuesto (`$25.00 USD`):** antes de lanzar cada ola de expansion
+  (`A1`, `B0.2`, `B1`), se `MUST` contabilizar el gasto acumulado real desde los
+  archivos `run.json` y asegurar que el costo proyectado de la ola siguiente no cruce
+  `$25.00 USD`.
+- **Vigilancia:** `SHOULD` mantenerse una sonda cada 5 minutos durante las ejecuciones
+  largas para anticipar bloqueos, `429`, truncamientos (`presupuesto`) o `filtro_salida`.
+
+---
+
+## 3. Fases y gates de decision
+
+### Bloque A — `flujo_intents_triage_factibilidad.yaml` (`dspy_gepa_poc`)
+- **Fase A0 (`baseline_only`, est. `~$0.05`):** evaluar `Base val` y `Base test` de
+  los 3 estudiantes chicos:
+  - `A0.1`: `azure/gpt-4.1-mini`
+  - `A0.2`: `anthropic/claude-haiku-5-5` (`effort=low`)
+  - `A0.3`: `gemini/gemini-3.5-flash-lite` (`effort=low`)
+- **Gate A0 -> A1:** elegir el estudiante principal con mayor margen real de mejora
+  (`Base val <= 85%`, idealmente sin `filtro_salida`). Si dos estudiantes tienen
+  margen claro, priorizar el de mayor margen o menor costo en `A1` (`N=5`), dejando el
+  segundo solo si el remanente presupuestario tras `B1` lo permite.
+- **Fase A1 (`N=5` por brazo sobre el estudiante principal, 15 runs, est. `~$6-$8`):**
+  - `A1.1` (control estandar): `R=anthropic/claude-sonnet-5-5 (medium)` (o
+    `R=gemini/gemini-4-hydrogen (medium)` si el estudiante elegido es Gemini, para
+    comparar intra-marca vs cross-marca limpiamente; se fija en el gate A0).
+  - `A1.2`: `R=gemini/gemini-4-neon (medium, 65536)`.
+  - `A1.3`: `R=gemini/gemini-4-carbon (medium, 65536)`.
+
+### Bloque B — `rag_optimization.yaml` (`gepa_standalone`, `J=sonnet-5-5 med`)
+- **Fase B0.1 (piloto `N=1` de costo y truncamiento sobre `gpt-4.1-mini`, 2 runs, est. `~$2.50-$4.00`):**
+  - `B0.1a`: `T=azure/gpt-4.1-mini`, `R=gemini/gemini-4-neon (medium, 65536)`, `J=sonnet-5-5 (medium)`.
+  - `B0.1b`: `T=azure/gpt-4.1-mini`, `R=gemini/gemini-4-carbon (medium, 65536)`, `J=sonnet-5-5 (medium)`.
+- **Gate B0.1 -> B0.2 (control de costo en RAG con 6-8 reflexiones):**
+  - Verificar `presupuesto.reflection == 0` y costo real por corrida de `4-carbon med` y `4-neon med`.
+  - Si `4-carbon med` supera `$2.50/run`, los pilotos restantes (`B0.2`) de `4-carbon`
+    `SHOULD` probar `effort=low` (o restringirse a los 2 estudiantes prioritarios) para
+    proteger el tope de `$25.00 USD`.
+- **Fase B0.2 (pilotos `N=1` en los otros 2 estudiantes, 4 runs, est. `~$4-$6`):**
+  - `B0.2a`: `T=gemini/gemini-3.5-flash-lite (low)`, `R=gemini/gemini-4-neon (medium, 65536)`, `J=sonnet-5-5 (medium)`.
+  - `B0.2b`: `T=gemini/gemini-3.5-flash-lite (low)`, `R=gemini/gemini-4-carbon (medium/low, 65536)`, `J=sonnet-5-5 (medium)`.
+  - `B0.2c`: `T=anthropic/claude-haiku-5-5 (low)`, `R=gemini/gemini-4-neon (medium, 65536)`, `J=sonnet-5-5 (medium)`.
+  - `B0.2d`: `T=anthropic/claude-haiku-5-5 (low)`, `R=gemini/gemini-4-carbon (medium/low, 65536)`, `J=sonnet-5-5 (medium)`.
+- **Gate B0 -> B1 (asignacion del remanente hasta `$25.00 USD`):**
+  - Se reutiliza el seed 1 de `B0` (`+4` corridas para completar `N=5`, o `+2` para `N=3`
+    en brazos caros de `4-carbon`).
+  - Criterio de prioridad para expandir en `B1`:
+    1. Brazos con `0` truncamientos (`presupuesto.reflection == 0`) y `0` `filtro_salida`.
+    2. Mayor senal de mejora en `Opt (val=4)` y `Rob (test=2)` frente a la referencia del
+       mismo estudiante (`E3a.4` / `Ref` en `gpt-4.1-mini`, `G4.1` en `3.5-flash-lite`,
+       `E4.3` en `haiku-5-5`).
+    3. Mejor relacion senal/costo para maximizar brazos a `N=5` dentro del tope `$25.00 USD`.
+
+---
+
+## 4. Registro de ejecucion y resultados
+
+*(Se completara progresivamente tras cada fase con Run IDs, ventanas horarias,
+metricas exactas, `filtro_salida` / `presupuesto` y costos reales.)*
+
+### 4.1 Fase A0 (`baseline_only` en `flujo_intents_triage_factibilidad.yaml`)
+- Estado: pendiente.
+
+### 4.2 Fase B0 (`N=1` pilotos en `rag_optimization.yaml`)
+- Estado: pendiente.
+
+### 4.3 Fase A1 (`N=5` en `flujo_intents_triage_factibilidad.yaml`)
+- Estado: pendiente.
+
+### 4.4 Fase B1 (expansion `N=3..5` en `rag_optimization.yaml`)
+- Estado: pendiente.
