@@ -319,11 +319,11 @@ python -m shared.utils.seed_protocol \
 | **F1.1** | `azure/gpt-4.1-mini` | `gemini-4-carbon med (65k)` | 3 | 89.17 | 90.56 | **81.67%** `[75.0..88.3]` | 5.44 | +8.89 | 76.67% / 71.79% | 9 / 1 | `3Y/0N` | `1.0` (`12,884`) | $0.880 | $2.137 | `#1 F1` (`RUIDO`, `-1.11 pp` vs ref; avanza a `F2`) |
 | **F1.2** | `azure/gpt-4.1-mini` | `gemini-4-neon med (65k)` | 3 | 86.94 | 88.33 | **77.78%** `[73.3..83.3]` | 4.16 | +10.56 | 68.89% / 71.79% | 9 / 2 | `3Y/0N` | `1.0` (`6,527`) | $0.677 | $1.991 | `#3 F1` (`-5.00 pp`, `SOBREAJUSTE`; descartado en `F2`) |
 | **F1.3** | `azure/gpt-4.1-mini` | `azure/gpt-5.4` | 3 | 86.67 | 90.83 | **79.44%** `[75.0..85.0]` | 4.16 | +11.39 | 72.22% / 69.23% | 9 / 2 | `2Y/1N` | `1.0` (`1,764`) | $0.632 | $2.086 | `#2 F1` (`-3.34 pp`, `SOBREAJUSTE`; avanza a `F2` multi-marca) |
-| **F2.1** | `haiku-5-5 low/adap` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
-| **F2.2** | `haiku-5-5 low/adap` | `azure/gpt-5.4` | - | - | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
-| **F2.3** | `3.5-flash-lite low/adap` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F2.4** | `3.5-flash-lite low/adap` | `azure/gpt-5.4` | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F2.5** | `azure/gpt-4.1-mini` | `4-carbon med` + `gpt-5.4` (`N=5`) | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
+| **F2.1** | `haiku-5-5 low/adap` | `gemini-4-carbon med (65k)` | 5 | 91.83 | 90.83 | **85.33%** `[80.0..90.0]` | 3.23 | +5.50 | 79.33% / 84.62% | 3 / 8 | `3Y/2N` | `1.6` (`10,066`) | $0.654 | $1.023 | `RUIDO` (`-2.34 pp` vs `E1.1b` `87.67%`; **4/5 con `filtro_salida.task`** `2,17,3,3`) |
+| **F2.2** | `haiku-5-5 low/adap` | `azure/gpt-5.4` | 5 | 89.17 | 90.17 | **84.67%** `[83.3..86.7]` | 1.64 | +5.50 | 81.33% / 80.00% | 0 / 13 | `0Y/5N` | `1.0` (`1,960`) | $0.315 | $0.978 | `RUIDO + ESTABILIZA` (`-3.00 pp` vs `E1.1b`; `0` mutaciones aceptadas, `0` fallas) |
+| **F2.3** | `3.5-flash-lite low/adap` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
+| **F2.4** | `3.5-flash-lite low/adap` | `azure/gpt-5.4` | - | - | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
+| **F2.5** | `azure/gpt-4.1-mini` | `4-carbon med` + `gpt-5.4` (`N=5`) | - | - | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
 
 ### 6.3 F3 — Extension de presupuesto (`budget=180`, `flujo_intents_fast_gate_rule_b180_v1.yaml`)
 
