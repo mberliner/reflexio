@@ -134,10 +134,34 @@ mayor potencial estructural de sensibilidad al profesor:
 metricas exactas, `filtro_salida` / `presupuesto` y costos reales.)*
 
 ### 4.1 Fase A0 (`baseline_only` en `flujo_intents_triage_factibilidad.yaml`)
-- Estado: pendiente.
+- Estado: **completado (`2026-12-07`, `19:05..19:09`, costo `~$0.03 USD`)**.
+
+| Brazo | Estudiante (`T`) | Base Val (24) | Base Test (24) | Fallas (`filtro_salida`) | Decision Gate `A0 -> A1` |
+|---|---|---:|---:|---|---|
+| **A0.1** | `azure/gpt-4.1-mini` | **79.17%** (19/24) | **75.00%** (18/24) | `0` | **SELECCIONADO para `A1`** (unico con headroom `+21..25 pp`) |
+| **A0.2** | `anthropic/claude-haiku-5-5 (low)` | abortado (8/20) | - | **`7/20` (35%)** | **DESCARTADO** (`filtro_salida` en baseline, igual que `E6.1`) |
+| **A0.3** | `gemini/gemini-3.5-flash-lite (low)` | **95.83%** (23/24) | **100.00%** (24/24) | `0` | **TECHO sin GEPA** (resuelve 24/24 en test sin optimizacion) |
+
+> **Decision Gate `A0 -> A1`:** se ejecuta `A1` (`N=5` por brazo, 15 runs) sobre
+> `T=azure/gpt-4.1-mini` comparando `A1.1` control (`R=anthropic/claude-sonnet-5-5 med`),
+> `A1.2` (`R=gemini/gemini-4-neon med`, `65536`) y `A1.3` (`R=gemini/gemini-4-carbon med`, `65536`).
+> Hallazgo temprano: en `triage_factibilidad`, `gemini-3.5-flash-lite (low)` ya alcanza
+> `100%` en `test=24` en zero-shot puro, por lo que sirve ademas como techo de referencia
+> para ver si los profesores de gama alta logran acercar a `gpt-4.1-mini` a ese nivel.
 
 ### 4.2 Fase B0 (`N=1` pilotos en `rag_optimization.yaml`)
-- Estado: pendiente.
+- Estado: **`B0.1` completado (`2026-12-07`, `19:05..19:24`, `$1.5419 USD`, `0` truncamientos, `0` `429`); `B0.2` en ejecucion.**
+
+| Brazo | Perfil (`T / R / J`) | Run ID | Base | Opt | Rob | Gap | R calls / R out | $/run | Fallas / 429 | Gate |
+|---|---|---|---:|---:|---:|---:|---|---:|---|---|
+| **B0.1a** | `gpt-4.1-mini / 4-neon med (65536) / sonnet-5-5 med` | `ad9d006c` | 31.25 | 50.00 | **75.00** | -25.00 | 8 / 2,483 | **$0.590** | `0` / `0` | **PASS** (costo muy bajo) |
+| **B0.1b** | `gpt-4.1-mini / 4-carbon med (65536) / sonnet-5-5 med` | `3f8166fe` | 31.25 | **75.00** | **70.00** | +5.00 | 7 / 4,437 | **$0.952** | `0` / `0` | **PASS** (`<$2.50`, `Opt +15.2 pp` vs Ref) |
+
+> **Decision Gate `B0.1 -> B0.2`:** ambos profesores pasan holgadamente el control de
+> costo (`$0.590` y `$0.952/run`, muy debajo del limite de `$2.50/run`) con `0`
+> truncamientos (`presupuesto.reflection = 0`). Se mantiene `effort=medium` y
+> `LLM_MAX_TOKENS_REFLECTION=65536` para los 4 pilotos de `B0.2` (`3.5-flash-lite low`
+> y `haiku-5-5 low`).
 
 ### 4.3 Fase A1 (`N=5` en `flujo_intents_triage_factibilidad.yaml`)
 - Estado: pendiente.
