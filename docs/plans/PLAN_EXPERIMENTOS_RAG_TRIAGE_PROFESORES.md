@@ -174,7 +174,28 @@ metricas exactas, `filtro_salida` / `presupuesto` y costos reales.)*
 > superar `$25.00 USD`).
 
 ### 4.3 Fase A1 (`N=5` en `flujo_intents_triage_factibilidad.yaml`)
-- Estado: pendiente.
+- Estado: **completado (`2026-12-07`, `19:25..20:20`, `15/15` corridas, `$2.5246 USD`, `0` fallas, `0` truncamientos, `0` `429`)**.
+
+| Brazo | Profesor (`R`) sobre `T=azure/gpt-4.1-mini` | N | Base | Opt (val=24) | Rob (test=24) `[min..max]` | SD | Gap | chg | R calls / R out | $/run (sum) | Prod / 1k | Fallas / 429 |
+|---|---|---:|---:|---:|---|---:|---:|---|---|---|---:|---|
+| `A0.1` | *(baseline `gpt-4.1-mini`)* | 1 | 79.17 | - | 75.00 | - | +4.17 | - | - | - | - | `0` / `0` |
+| `A0.3` | *(techo `3.5-flash-lite low`)* | 1 | 95.83 | - | 100.00 | - | -4.17 | - | - | - | - | `0` / `0` |
+| **A1.1** | `anthropic/claude-sonnet-5-5 (med)` | 5 | 77.50 | 87.50 | **90.00** `[70.83..95.83]` | 9.72 | -2.50 | `4Y/1N` | 1.6 / 1,657 | `$0.141` (`$0.703`) | `$0.702` | `0` / `0` |
+| **A1.2** | `gemini/gemini-4-neon (med, 65536)` | 5 | 76.67 | **90.00** | **92.50** `[83.33..95.83]` | **4.86** | -2.50 | `4Y/1N` | 1.0 / 4,105 | `$0.159` (`$0.794`) | **`$0.699`** | `0` / `0` |
+| **A1.3** | `gemini/gemini-4-carbon (med, 65536)` | 5 | 82.50 | **95.00** | **94.16** `[87.50..95.83]` | **3.33** | **+0.83** | **`5Y/0N`** | 1.0 / 4,098 | `$0.206` (`$1.028`) | `$0.887` | `0` / `0` |
+
+> **Trazabilidad `A1` (`2026-12-07`, `SD` poblacional `pstdev` alineado a `seed_protocol.py`):**
+> - `A1.1` (`19:28:48..19:42:26`, `4Y/1N`, `$0.7029`): `081f0dd0`, `acb046c4`, `46b748c2`, `800902f7`, `b52b0d0c`.
+> - `A1.2` (`19:45:58..20:00:52`, `4Y/1N`, `$0.7937`): `f61ebfe9`, `f026a3cb`, `25b390fc`, `aaeba73c`, `2708ce74`.
+> - `A1.3` (`20:04:39..20:20:08`, `5Y/0N`, `$1.0280`): `96524f47`, `6d670a6a`, `7ac6d570`, `75bc9cfe`, `8ad98fa0`.
+> **Hallazgo clave Bloque A:** progresion monotona y clara a favor de los profesores
+> Gemini 4 en `triage_factibilidad` (`test=24`): `4-carbon med` sube `Opt +7.50 pp`
+> (`95.00%` vs `87.50%`, dos corridas en `100%` val), `Rob +4.16 pp` (`94.16%` vs `90.00%`,
+> `+19.16 pp` sobre el baseline `75.00%`), eleva el piso en `+16.67 pp` (`87.50%` vs `70.83%`),
+> recorta el `SD` en **`-66%`** (`3.33` vs `9.72`), cierra el gap (`+0.83`) y optimiza
+> **`5/5`** corridas por solo `+$0.065/run`. `4-neon med` logra la mitad del `SD` de
+> `sonnet-5-5` (`4.86` vs `9.72`), `Rob 92.50%` y el menor costo de produccion (`$0.699/1k`,
+> prompts `~3.2k` chars vs `~6.6k` chars de `4-carbon`).
 
 ### 4.4 Fase B1 (expansion `N=3..5` en `rag_optimization.yaml`)
 - Estado: pendiente.
