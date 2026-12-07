@@ -71,6 +71,29 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-07 — Cierre del programa experimental `F0`..`F3` (profesores gama alta x estudiantes simples multi-marca en Fast Gate `rule_v1`)
+
+- **Ejecucion completa (`47/47` corridas, `$37.66 USD` en `DEFAULT_PRICING` 2027, dentro del techo `$26–$46 USD`, `0` `429`, `0` `presupuesto`, `0` `NE` test):**
+  - `F0` (`F0.0` probe Azure: `gpt-4.1-mini`, `gpt-4.1-nano`, `gpt-4.1`, `gpt-4o`, `gpt-5.4`, `gpt-5.4-mini` activos; `gpt-5.5` ausente; `F0.1a/b` pilotos `SPEC-130` con `LLM_MAX_TOKENS_REFLECTION=65536`: `0` truncamientos).
+  - `F1` (`9` corridas `N=3` sobre `azure/gpt-4.1-mini` en `budget=90`): `#1 gemini-4-carbon med` (`81.67%`, `$0.880/run`), `#2 azure/gpt-5.4` (`79.44%`, `$0.632/run`), `#3 gemini-4-neon med` (`77.78%`, descartado en `F2`).
+  - `F2` (`24` corridas nuevas, cierre `N=5` en los 3 estudiantes simples con top-2 multi-marca): mejor combinacion `gemini-3.5-flash-lite (low)` + `azure/gpt-5.4` (`89.00%`, `SD 3.09`, `gap +3.83`, `$0.701/run`); `haiku-5-5 low` + `4-carbon` (`85.33%`) / `gpt-5.4` (`84.67%`); `4.1-mini` + `4-carbon` (`82.33%`) / `gpt-5.4` (`78.67%`, `gap +12.17`).
+  - `F3` (`14` corridas en nueva config `dspy_gepa_poc/configs/flujo_intents_fast_gate_rule_b180_v1.yaml`, `max_metric_calls: 180`, `Rc=2.00–2.33`): destrabo mas mutaciones y 2da generacion, pero no mejoro `Rob` en ningun brazo (`+37%` a `+87%` costo, mayor `gap` en `3/4` brazos).
+- **Hallazgos clave consolidados en `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md`:**
+  - `SPEC-130` validado en vivo (`26/26` corridas Gen 4 sin truncar, picos `>31k` tok/call).
+  - En `fast_gate_rule_v1` (prompt inicial curado + 8 few-shots), la palanca dominante sigue siendo `modelo + effort` del estudiante (`claude-haiku-5-5 high/adaptive` `E1.1c`: `93.33%`, `$1.208/1k` mantiene la corona absoluta); mutaciones extensas de profesores gama alta sobreajustan al `valset`.
+  - Hallazgo inedito de seguridad cross-brand: `gemini-4-carbon` indujo `filtro_salida.task` en `7/10` corridas sobre `haiku-5-5` (`38` rechazos totales, `0` `NE` en test) al expandir las instrucciones (`10.8k–12.7k` chars) con lenguaje sensible, frente a `0/28` con `sonnet-5-5` y `0/8` con `gpt-5.4`.
+
+```
+[SDD-Check]
+- Spec/doc leido: docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md, specs/SPEC-130-max-tokens-por-rol.md, specs/SPEC-102-flujo-intents.md, docs/PROTOCOLO_N_SEEDS.md, 00-INDEX.md
+- Incluye/Excluye verificado: si (incluye F0..F3 completos en flujo_intents_fast_gate_rule_v1, config dedicada b180 validada por CI, matriz 3 estudiantes x profesores gama alta sin opus/sonnet nuevo, analisis consolidado y trazabilidad de 47 Run IDs; excluye etapas intake/triage/gepa_standalone)
+- Validaciones aplicadas: ./shared/utils/ci_local.sh en verde tras agregar flujo_intents_fast_gate_rule_b180_v1.yaml (3737 passed, cobertura 98.63%); 47/47 corridas exit code 0; sin emoticones
+- SSOT afectado: docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md, docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md, 00-INDEX.md, historial/sdd.md
+- Derivados a revisar: dspy_gepa_poc/configs/flujo_intents_fast_gate_rule_b180_v1.yaml (conservado como referencia metodologica de F3; budget=90 sigue siendo el default recomendado)
+- Deuda arrastrada: ninguna nueva (observacion operativa: reflexiones 2da gen de 4-carbon pueden rozar LLM_TIMEOUT=600s, recuperadas por call_with_infra_retry; MAY elevarse a 900s en usos futuros)
+- Riesgos/reservas: el desvio de Base en 3.5-flash-lite low respecto de G1.1a (93.5% vs 91.8%) refleja variabilidad de temperatura fija 1.0 y/o snapshot del proveedor; todas las comparativas dentro del mismo lote mantienen una sola variable
+```
+
 ### 2026-12-07 — SPEC-130 (`LLM_MAX_TOKENS_<ROL>`) y cierre de `D-043`
 
 - **Causa raiz verificada en `D-043 (b)`:** la auditoria de `gepa==0.1.4` (`ReflectiveMutationProposer._propose_texts_batch_safe`), `shared/llm/reflection.py` y los `run.json` con `presupuesto.reflection=1` (`2026-12-05_165905_2d712811`, `2026-12-05_170901_aca18635`, `2026-12-05_174659_d1bb5355`, todos con `usage.reflection.calls == failures.attempts.reflection`) confirmo que `SPEC-105 FR-011` (`ReflectionGuard`) ya cortaba la segunda llamada HTTP ante `EmptyResponseError` (`finish_reason="length"`). Lo que indujo a pensar en doble gasto en `G3d` Paso 1 B fue el mensaje generico impreso por GEPA en el fallback per-task. Se explicito el mensaje relanzado en `ReflectionGuard.run` (`FR-006`) y se parametrizo `test_retry_of_failed_iteration_does_not_call_again` con `finish_reason="length"` verificando `usage["reflection"]["calls"]`.

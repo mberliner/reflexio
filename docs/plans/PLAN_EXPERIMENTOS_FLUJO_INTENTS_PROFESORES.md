@@ -14,7 +14,7 @@ reflexion extendido (`max_metric_calls: 180`).
 > ejecutado el programa, la sintesis ejecutiva y matriz de decision consolidada
 > viviran en `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md`.
 
-- **Estado:** Borrador listo para revision / ejecucion (`F0`..`F3` pendientes)
+- **Estado:** Programa 100% cerrado (`2026-12-07`) — **`F0`..`F3` completados** (`47/47` corridas en CSV — `33` en `budget=90` y `14` en `budget=180` — + pre-vuelo Azure `F0.0`; **`0` esperas `429`**, **`0` truncamientos `presupuesto`**, **`0` casos `NE` en test**; gasto real **`$37.66 USD`** en `DEFAULT_PRICING` 2027, dentro del techo `$26–$46 USD`). Sintesis ejecutiva y matriz de decision cerradas en `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md`, indexado en `00-INDEX.md` y registrado en `historial/sdd.md`.
 - **Fecha base de datos:** 2026-12-07 (referencias Anthropic `E1.1`, Gemini `G1.1` y
   Azure `2026-11-30` sobre el stack congelado `dspy==3.5.0`, `gepa==0.1.4`,
   `litellm==1.108.5`, `openai==3.57.0`)
@@ -337,13 +337,24 @@ python -m shared.utils.seed_protocol \
 
 | Brazo | Estudiante (`TASK`) | Profesor (`REFLECTION`) | N | Base | Opt | Rob `[min..max]` | SD | Gap | Color / `AI(P5=Si)` | `chg` | `R_calls` (`R_out`) | `$/run` | Delta vs `budget=90` |
 |---|---|---|---:|---:|---:|---|---:|---:|---|---|---|---:|---|
-| **F3.1** | `haiku-5-5 low/adap` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
-| **F3.2** | `azure/gpt-4.1-mini` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
+| **F3.1** | `haiku-5-5 low/adap` | `gemini-4-carbon med (65k)` | 5 | 90.83 | 89.83 | **82.67%** `[75.0..86.7]` | 4.30 | +7.17 | 76.00% / 80.00% | `3Y/2N` | `2.20` (`12,224`) | $0.990 | `-2.66 pp` vs `F2.1` (`85.33%`; `+51%` costo, mayor `gap +7.17`; **3/5 con `filtro_salida.task`** `1,10,2`) |
+| **F3.2** | `azure/gpt-4.1-mini` | `gemini-4-carbon med (65k)` | 3 | 86.67 | 90.28 | **81.67%** `[80.0..83.3]` | 1.36 | +8.61 | 78.89% / 71.79% | `3Y/0N` | `2.33` (`13,817`) | $1.588 | `-0.66 pp` vs `F2.5a` (`82.33%`, `RUIDO`; `+87%` costo, estabiliza rango pero `gap +8.61`; `ac451bb3` recupero timeout `600s` via retry) |
 | **F3.3** | `3.5-flash-lite low/adap` | `azure/gpt-5.4` | 3 | 92.50 | 93.05 | **87.78%** `[83.3..91.7]` | 3.43 | +5.28 | 81.11% / 89.74% | `2Y/1N` | `2.33` (`1,896`) | $1.008 | `-1.22 pp` vs `F2.4` (`89.00%`, `RUIDO`; `+44%` costo, mas mutaciones `2Y/1N` pero mayor `gap +5.28`) |
 | **F3.4** | `haiku-5-5 low/adap` | `azure/gpt-5.4` | 3 | 91.39 | 89.17 | **85.00%** `[83.3..86.7]` | 1.36 | +4.17 | 78.89% / 84.62% | `1Y/2N` | `2.00` (`1,860`) | $0.433 | `+0.33 pp` vs `F2.2` (`84.67%`, `RUIDO`; destraba `1Y` con `0` `filtro_salida`, baja `gap` `-1.33 pp`) |
 
-### 6.4 Trazabilidad de `Run IDs` y gasto acumulado
+### 6.4 Trazabilidad de `Run IDs` y gasto acumulado (`2026-12-07`, `47/47` corridas)
 
-| Etapa / Brazo | Ventana | Run IDs (orden de seed) | Subtotal USD | Acumulado USD |
+| Etapa / Brazo | Ventana (`2026-12-07`) | Run IDs (orden de seed) | Subtotal USD | Acumulado USD |
 |---|---|---|---:|---:|
-| *(completar al ejecutar)* | - | - | $0.00 | $0.00 |
+| **F0.1a + F1.1 + F2.5a** (`4.1-mini` x `4-carbon med`, `B=90`, `N=5`) | `10:01`..`15:05` | `ba93323a`, `4c338e81`, `71b2e833`, `e6d6c505`, `d22b6059` | $4.2355 | $4.2355 |
+| **F0.1b + F1.2** (`4.1-mini` x `4-neon med`, `B=90`, `N=3`) | `10:12`..`11:00` | `b9fb5911`, `29d45c50`, `3403834f` | $2.0305 | $6.2659 |
+| **F1.3 + F2.5b** (`4.1-mini` x `gpt-5.4`, `B=90`, `N=5`) | `11:08`..`15:20` | `8f73da77`, `5753a9a7`, `aa799107`, `7cc7ebbc`, `5cb38039` | $3.2138 | $9.4798 |
+| **F2.1** (`haiku-5-5 low` x `4-carbon med`, `B=90`, `N=5`) | `11:37`..`12:33` | `186633cc`, `faf78594`, `8cf8f13a`, `973f7b8d`, `e826cb1c` | $3.2691 | $12.7489 |
+| **F2.2** (`haiku-5-5 low` x `gpt-5.4`, `B=90`, `N=5`) | `12:43`..`13:25` | `98599398`, `331624a9`, `e6dc394e`, `e69171e1`, `baf664ff` | $1.5726 | $14.3215 |
+| **F2.3** (`3.5-flash-lite low` x `4-carbon med`, `B=90`, `N=5`) | `13:34`..`14:15` | `ca541d2c`, `a34e496d`, `375addbd`, `a9492066`, `2848056d` | $5.7948 | $20.1162 |
+| **F2.4** (`3.5-flash-lite low` x `gpt-5.4`, `B=90`, `N=5`) | `14:20`..`14:46` | `232aace7`, `456bfceb`, `7aee055b`, `caa6a788`, `168615ee` | $3.5049 | $23.6211 |
+| **F3.3** (`3.5-flash-lite low` x `gpt-5.4`, `B=180`, `N=3`) | `15:31`..`15:46` | `667c884c`, `caa25a33`, `a9741396` | $3.0233 | $26.6444 |
+| **F3.4** (`haiku-5-5 low` x `gpt-5.4`, `B=180`, `N=3`) | `15:55`..`16:14` | `e9b544f4`, `a1c5e631`, `0fad92f4` | $1.2997 | $27.9442 |
+| **F3.1** (`haiku-5-5 low` x `4-carbon med`, `B=180`, `N=5`) | `16:34`..`17:34` | `ca083776`, `ef2ffb08`, `349cc472`, `c6636381`, `89d97462` | $4.9521 | $32.8963 |
+| **F3.2** (`4.1-mini` x `4-carbon med`, `B=180`, `N=3`) | `17:45`..`18:24` | `0a2083a1`, `ac451bb3`, `22dab579` | $4.7640 | **$37.6603** |
+| **Total programa (`F0`..`F3`)** | `09:50`..`18:24` (**`47` corridas**) | `0` `429`, `0` `presupuesto`, `0` `NE` test | **$37.6603** | **$37.6603** |
