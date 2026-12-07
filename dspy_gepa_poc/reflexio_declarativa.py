@@ -221,6 +221,8 @@ class ReflexioDeclarativa:
         overrides = models_overrides(self.config.raw_config)
         for cfg in used:
             for key, value in overrides.items():
+                if key == "max_tokens" and "max_tokens" in cfg.env_sources:
+                    continue
                 setattr(cfg, key, value)
 
         self.seed = generate_seed()

@@ -223,6 +223,33 @@ class TestRunInferenceStrict:
         assert params["temperature"] == 0.1
         assert 4000 in (params.get("max_tokens"), params.get("max_completion_tokens"))
 
+    def test_run_inference_respeta_llm_max_tokens_task_sobre_snapshot(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        import dspy_gepa_poc.run_inference as ri
+
+        run = tmp_path / "run"
+        _write_run(run, _cfg(temperature=0.1, max_tokens=8000))
+        snapshot = {"models": {"temperature": 0.1, "max_tokens": 4000}}
+        (run / "config_snapshot.yaml").write_text(yaml.safe_dump(snapshot), encoding="utf-8")
+        monkeypatch.setenv("LLM_MODEL_TASK", "azure/gpt-4.1-mini")
+        monkeypatch.setenv("LLM_API_KEY", "secret-key-123")
+        monkeypatch.setenv("LLM_API_BASE", "https://x.openai.azure.com")
+        monkeypatch.setenv("LLM_MAX_TOKENS_TASK", "8000")
+        monkeypatch.setattr(ri, "load_dotenv", lambda *a, **k: None)
+        received: list = []
+
+        def fake_configure(lm):
+            received.append(lm)
+            raise _StopError
+
+        monkeypatch.setattr(ri, "configure_dspy", fake_configure)
+        with pytest.raises(_StopError):
+            ri.run_production_inference(str(run), strict=True)
+        out = capsys.readouterr().out
+        assert "[WARN]" not in out and "[ERROR]" not in out
+        assert received[0].engine.params["max_tokens"] == 8000
+
     def test_config_invalida_devuelve_1(self, tmp_path, monkeypatch):
         ri, run, _ = self._prepare(tmp_path, monkeypatch, _cfg(api_key=None), _cfg())
         assert ri.run_production_inference(str(run)) == 1
@@ -310,3 +337,34 @@ class TestScripts:
         monkeypatch.setattr(m, "configure_dspy", _boom)
         assert m.run(run_dir=str(tmp_path), strict=True) == 2
         assert calls == [tmp_path]
+
+    def test_diagnose_rule_baseline_pilot_respeta_llm_max_tokens_task(self, tmp_path, monkeypatch):
+        from dspy_gepa_poc.scripts import diagnose_rule_baseline as m
+
+        cfg_file = tmp_path / "pilot.yaml"
+        cfg_file.write_text(
+            yaml.safe_dump(
+                {
+                    "case": {"name": "pilot"},
+                    "models": {"temperature": 0.1, "max_tokens": 4000},
+                    "signature": {"instruction": "x", "inputs": [], "outputs": []},
+                    "data": {"csv_filename": "x.csv"},
+                }
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("LLM_MODEL_TASK", "azure/gpt-4.1-mini")
+        monkeypatch.setenv("LLM_API_KEY", "secret-key-123")
+        monkeypatch.setenv("LLM_API_BASE", "https://x.openai.azure.com")
+        monkeypatch.setenv("LLM_MAX_TOKENS_TASK", "8000")
+        monkeypatch.setattr(m, "load_dotenv", lambda *a, **k: None)
+        received: list = []
+
+        def fake_configure(lm):
+            received.append(lm)
+            raise _StopError
+
+        monkeypatch.setattr("shared.llm.dspy_lm.configure_dspy", fake_configure)
+        with pytest.raises(_StopError):
+            m._run_pilot(cfg_file, splits=["test"], repeats=1)
+        assert received[0].engine.params["max_tokens"] == 8000

@@ -50,6 +50,7 @@ _ENV_VARS = (
     "LLM_API_VERSION_JUDGE",
     "LLM_EFFORT_JUDGE",
     "LLM_THINKING_JUDGE",
+    "LLM_MAX_TOKENS_JUDGE",
     "LLM_ENV_FILE",
     "LLM_CACHE",
 )
@@ -433,6 +434,29 @@ class TestYamlOverridesAndInjection:
         assert call["api_key"] == "injected-key"
         assert adapter.judge_config is injected
         assert adapter.judge_model == "openai/injected-judge"
+
+    def test_judge_max_tokens_env_warns_without_judge_model_and_rag_keeps_adapter_cap(
+        self,
+        provider: list[dict],
+        caplog: pytest.LogCaptureFixture,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from gepa_standalone.adapters.simple_rag_adapter import DEFAULT_JUDGE_MAX_TOKENS
+
+        monkeypatch.setenv("LLM_MAX_TOKENS_JUDGE", "24000")
+        with caplog.at_level(logging.WARNING, logger="shared.llm.config"):
+            opt_inherited = _optimizer(max_tokens=777)
+        assert any("LLM_MAX_TOKENS_JUDGE" in r.getMessage() for r in caplog.records)
+        assert opt_inherited.judge_config.max_tokens == 777
+
+        # SPEC-130 FR-005: en RAG la llamada real del juez usa adapter.judge_max_tokens
+        # (o default 600), no LLM_MAX_TOKENS_JUDGE.
+        monkeypatch.setenv("LLM_MODEL_JUDGE", "openai/gpt-4.1")
+        monkeypatch.setenv("LLM_API_KEY_JUDGE", JUDGE_KEY)
+        opt_own = _optimizer(max_tokens=777)
+        _evaluate(opt_own)
+        (call,) = _judge_calls(provider)
+        assert call["max_tokens"] == DEFAULT_JUDGE_MAX_TOKENS
 
     def test_adapter_requires_the_judge_config(self) -> None:
         with pytest.raises(TypeError):

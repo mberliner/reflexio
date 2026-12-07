@@ -281,17 +281,17 @@ Hallazgos clave de `G3` + `G3d`:
   calidad ni su estabilidad (`85.00%` `SD 6.23` vs `88.33%` `SD 3.12`). En
   `text_to_sql` (`G3a.2`), `4-hydrogen med` tampoco mejoro (`56.67%`, `SD
   13.34`).
-- **Hallazgo tecnico de `G3d` (deuda `D-043`):** la escalera `B -> A -> C`
-  demostro dos hechos de ingenieria: (1) `models.max_tokens` en
-  `gepa_standalone` acopla `task` y `reflection` (sin variable independiente
-  para `reflection`); y (2) ante un `EmptyResponseError`/`LLMCallFailure` por
-  `finish_reason=length`, `_propose_texts_batch_safe` de `gepa==0.1.4` reintenta
-  inmediatamente la misma reflexion en modo per-task, **duplicando el gasto** de
-  cada iteracion truncada (`64,000` tokens = `~$1.28 USD` en `4-carbon` y
-  `~$0.96 USD` en `4-neon` por una sola iteracion fallida). Alternativa C no fue
-  necesaria porque `effort=low` corrio con `0` cortes (`2,153-3,545` out/call) y
-  los modelos premium en `med`/`high` son economicamente inviables incluso a
-  `32k`.
+- **Hallazgo tecnico de `G3d` (deuda `D-043`, cerrada `2026-12-07` por `SPEC-130`):** la escalera `B -> A -> C`
+  demostro que `models.max_tokens` acoplaba `task` y `reflection` sin control
+  independiente (resuelto en `SPEC-130` con `LLM_MAX_TOKENS_<ROL>`). Respecto al
+  reintento per-task de `_propose_texts_batch_safe` en `gepa==0.1.4`, la
+  auditoria de `2026-12-07` confirmo que `ReflectionGuard` (`SPEC-105 FR-011`)
+  ya bloqueaba la segunda llamada HTTP ante `EmptyResponseError` (`presupuesto`):
+  los `run.json` con `presupuesto.reflection=1` registraron `calls == attempts`
+  (la impresion de doble falla en consola provenia del mensaje generico
+  relanzado, ahora explicito en `SPEC-130 FR-006`). Alternativa C no fue
+  necesaria durante `G3d` porque `effort=low` corrio con `0` cortes (`2,153-3,545`
+  out/call) y los modelos premium en `med`/`high` truncaban aun a `32k`.
 
 ### 4.4 Optimizacion asimetrica de 3 roles en RAG y refutacion `2x2` de jueces Gemini (`G4.1`..`G4.5`)
 
@@ -369,12 +369,11 @@ Hallazgos clave de `G3` + `G3d`:
   - `D-040`, `D-041`, `D-042` (preventivas de `SPEC-125`): sin incidentes en
     `124` ejecuciones reales; se mantienen abiertas hasta observar payloads
     reales.
-  - **`D-043` (nueva, origen `G3d`):** (a) `models.max_tokens` en
-    `gepa_standalone` acopla `task` y `reflection` sin control independiente
-    (`LLM_MAX_TOKENS_REFLECTION` / `models.reflection_max_tokens`); y (b)
-    `_propose_texts_batch_safe` de `gepa==0.1.4` reintenta en modo per-task tras
-    un `EmptyResponseError`/`LLMCallFailure` por `finish_reason=length`,
-    duplicando el gasto en modelos caros de razonamiento.
+  - **`D-043` (origen `G3d`, resuelta `2026-12-07` por `SPEC-130`):** desacoplado
+    `max_tokens` por rol mediante `LLM_MAX_TOKENS_<ROL>` (`SPEC-130`, con
+    precedencia sobre `models.max_tokens` en ambos subproyectos) y confirmado
+    que `SPEC-105 FR-011` (`ReflectionGuard`) ya impide la segunda llamada HTTP
+    ante `presupuesto.reflection` (mensaje relanzado explicitado en `FR-006`).
 - **Siguiente paso de ingenieria:** con los tres proveedores medidos sobre el
   mismo stack (`Azure/OpenAI`, `Anthropic` `109` corridas y `Gemini` `116`
   corridas + `8` diagnosticos), la base empirica queda completa para

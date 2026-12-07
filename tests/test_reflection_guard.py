@@ -289,25 +289,40 @@ class TestReflectionProposer:
         assert len(calls) == 2  # un prompt por componente
         assert _attempts() == 1  # un intento por iteracion
 
+    @pytest.mark.parametrize(
+        ("content", "reason", "clase_key"),
+        [
+            ("sin bloque", "stop", "formato"),
+            (None, "length", "presupuesto"),
+        ],
+    )
     def test_retry_of_failed_iteration_does_not_call_again(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, content: str | None, reason: str, clase_key: str
     ) -> None:
-        # GEPA 0.1.4 reintenta la reflexion fallida en la misma iteracion.
-        calls = _patch_completion(monkeypatch, "sin bloque")
+        # GEPA 0.1.4 reintenta la reflexion fallida en la misma iteracion (SPEC-105 FR-011,
+        # SPEC-130 FR-006): sin nueva llamada HTTP ni doble conteo en uso ni en fallas.
+        from shared.llm.usage import get_tracker
+
+        calls = _patch_completion(monkeypatch, content, reason)
         proposer = _standalone_proposer()
         proposer.on_proposal_start({"iteration": 3})
-        for _ in range(2):
-            with pytest.raises(LLMCallFailure) as exc_info:
-                _propose(proposer)
-            assert exc_info.value.failure.case_id == "iteracion:3"
+        with pytest.raises(LLMCallFailure) as first_exc:
+            _propose(proposer)
+        assert first_exc.value.failure.clase.value == clase_key
+        with pytest.raises(LLMCallFailure) as retry_exc:
+            _propose(proposer)
+        assert retry_exc.value.failure.case_id == "iteracion:3"
+        assert "sin nueva llamada al LLM" in str(retry_exc.value)
         assert len(calls) == 1
         assert _attempts() == 1
-        assert _counts() == {"formato": {"reflection": 1}}
+        assert _counts() == {clase_key: {"reflection": 1}}
+        assert get_tracker().snapshot()["reflection"]["calls"] == 1
         proposer.on_proposal_start({"iteration": 4})
         with pytest.raises(LLMCallFailure):
             _propose(proposer)
         assert len(calls) == 2
-        assert _counts() == {"formato": {"reflection": 2}}
+        assert _counts() == {clase_key: {"reflection": 2}}
+        assert get_tracker().snapshot()["reflection"]["calls"] == 2
 
     def test_component_without_records_is_skipped(self, monkeypatch: pytest.MonkeyPatch) -> None:
         calls = _patch_completion(monkeypatch, VALID_PROPOSAL)

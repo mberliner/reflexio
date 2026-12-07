@@ -172,12 +172,10 @@ def _run_pilot(config_path: Path, splits: list[str], repeats: int) -> int:
     env_path = project_dir / ".env"
     if env_path.exists():
         load_dotenv(env_path)
-    task_config = LLMConfig.from_env("task")
-    # Mismo override que ReflexioDeclarativa.setup_models: aplica models.* del config
-    # (temperature/max_tokens/cache). Para reasoning models (gpt-5.4) get_dspy_lm fuerza
-    # temperature=1.0 y max_tokens>=16000 por su cuenta.
-    for key, value in models_overrides(raw).items():
-        setattr(task_config, key, value)
+    # Mismo override que ReflexioDeclarativa.setup_models y run_inference: aplica
+    # models.* del config respetando LLM_MAX_TOKENS_TASK (SPEC-130). Para reasoning
+    # models (gpt-5.4) get_dspy_lm fuerza temperature=1.0 y max_tokens>=16000.
+    task_config = LLMConfig.from_env("task", **models_overrides(raw))
     configure_dspy(task_config.get_dspy_lm())
     log_info(f"Task LM: {task_config.describe()} | zero-shot (sin few-shot)")
 

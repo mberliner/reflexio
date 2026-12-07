@@ -194,7 +194,13 @@ class ReflectionGuard:
         tracker = get_failure_tracker()
         tracker.check_abort()
         if self._failed is not None and self._failed[0] == self._iteration:
-            raise LLMCallFailure(self._failed[1])
+            failure = self._failed[1]
+            raise LLMCallFailure(
+                failure,
+                f"Reintento de GEPA omitido sin nueva llamada al LLM "
+                f"(iteracion:{self._iteration} ya fallo con clase={failure.clase.value}, "
+                f"causa={failure.causa})",
+            )
         case_id = self._attempt()
         try:
             result = call()

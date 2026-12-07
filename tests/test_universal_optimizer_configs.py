@@ -419,3 +419,105 @@ class TestFailuresSectionWiringDspy:
             "n_pareados": 1,
             "sin_casos_evaluados": False,
         }
+
+
+# ==================== SPEC-130: LLM_MAX_TOKENS_<ROL> ====================
+
+
+class TestMaxTokensPerRolePrecedence:
+    def test_gepa_env_reflection_beats_yaml_without_touching_task(
+        self, mock_env, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setenv("LLM_MODEL_REFLECTION", "gemini/gemini-4-carbon")
+        monkeypatch.setenv("LLM_API_KEY_REFLECTION", "gem-key")
+        monkeypatch.setenv("LLM_MAX_TOKENS_REFLECTION", "65536")
+
+        opt = UniversalOptimizer()
+        opt.config = {
+            "case": {"name": "fast_gate_v1"},
+            "adapter": {"type": "extractor", "required_fields": ["clasificacion"]},
+            "models": {"temperature": 0.1, "max_tokens": 4000},
+        }
+        opt.build_llm_configs()
+        opt.initialize_adapter()
+
+        assert opt.task_config.max_tokens == 4000
+        assert opt.adapter.task_max_tokens == 4000
+        assert opt.reflection_config.max_tokens == 65536
+        models = opt._run_models()
+        assert models["task"]["max_tokens"] == 4000
+        assert models["reflection"]["max_tokens"] == 65536
+        assert models["reflection"]["max_tokens_requested"] == 65536
+
+    def test_gepa_env_reflection_beats_default_without_yaml_max_tokens(
+        self, mock_env, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setenv("LLM_MODEL_REFLECTION", "azure/gpt-4o")
+        monkeypatch.setenv("LLM_MAX_TOKENS_REFLECTION", "32000")
+
+        opt = UniversalOptimizer()
+        opt.config = {"models": {}}
+        opt.build_llm_configs()
+
+        assert opt.reflection_config.max_tokens == 32000
+        assert opt.task_config.max_tokens == 1000
+
+    def test_gepa_extractor_respects_env_task_max_tokens_over_yaml(
+        self, mock_env, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setenv("LLM_MAX_TOKENS_TASK", "8000")
+
+        opt = UniversalOptimizer()
+        opt.config = {
+            "case": {"name": "fast_gate_v1"},
+            "adapter": {"type": "extractor", "required_fields": ["clasificacion"]},
+            "models": {"temperature": 0.1, "max_tokens": 4000},
+        }
+        opt.build_llm_configs()
+        opt.initialize_adapter()
+
+        assert opt.task_config.max_tokens == 8000
+        assert opt.adapter.max_response_tokens == 8000
+        assert opt.adapter.task_max_tokens == 8000
+        models = opt._run_models()
+        assert models["task"]["max_tokens"] == 8000
+        assert models["task"]["max_tokens_requested"] == 8000
+
+    def test_gepa_extractor_direct_uses_env_task_max_tokens_when_no_arg(
+        self, mock_env, monkeypatch: pytest.MonkeyPatch
+    ):
+        from gepa_standalone.adapters.simple_extractor_adapter import SimpleExtractorAdapter
+
+        monkeypatch.setenv("LLM_MAX_TOKENS_TASK", "9000")
+        adapter = SimpleExtractorAdapter(required_fields=["a"])
+        assert adapter.max_response_tokens == 9000
+        assert adapter.task_max_tokens == 9000
+
+    def test_dspy_setup_models_respects_env_max_tokens_per_role(
+        self, mock_env, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setenv("LLM_MODEL_REFLECTION", "gemini/gemini-4-carbon")
+        monkeypatch.setenv("LLM_API_KEY_REFLECTION", "gem-key")
+        monkeypatch.setenv("LLM_MAX_TOKENS_REFLECTION", "65536")
+
+        orch = ReflexioDeclarativa.__new__(ReflexioDeclarativa)
+        orch.config = SimpleNamespace(
+            raw_config={"models": {"temperature": 0.1, "max_tokens": 4000}}
+        )
+        orch.configure_failure_tracker = lambda: None
+        monkeypatch.setattr(LLMConfig, "validate", lambda self: None)
+        monkeypatch.setattr(LLMConfig, "validate_connection", lambda self: True)
+        monkeypatch.setattr("dspy_gepa_poc.reflexio_declarativa.configure_dspy", lambda lm: None)
+
+        orch.setup_models()
+
+        assert orch.task_config.max_tokens == 4000
+        assert orch.reflection_config.max_tokens == 65536
+        assert orch.reflection_lm.engine.params["max_tokens"] == 65536
+        assert orch.task_lm.engine.params["max_tokens"] == 4000
+
+        # Camino baseline_only (`roles=("task",)`): hereda LLM_MAX_TOKENS_TASK sobre YAML.
+        monkeypatch.setenv("LLM_MAX_TOKENS_TASK", "12000")
+        orch.setup_models(roles=("task",))
+        assert orch.task_config.max_tokens == 12000
+        assert orch.task_lm.engine.params["max_tokens"] == 12000

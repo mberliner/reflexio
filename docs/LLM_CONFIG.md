@@ -65,6 +65,7 @@ LLM_MODEL_REFLECTION=azure/gpt-4o
 | `LLM_MODEL_TASK` | Modelo para tareas (estudiante) | Si, sin default |
 | `LLM_MODEL_REFLECTION` | Modelo para reflexion (profesor) | Si, sin default |
 | `LLM_MODEL_JUDGE` | Modelo del juez (solo RAG en `gepa_standalone`) | No (sin ella, el juez usa la configuracion del profesor) |
+| `LLM_MAX_TOKENS_<ROL>` | Tope de salida por rol (`TASK`, `REFLECTION`), entero `>= 1` (`SPEC-130`). Tiene precedencia sobre `models.max_tokens` del YAML y los defaults (en `gepa_standalone` para `TASK` solo aplica a `extractor`; vacia = no definida) | No |
 | `LLM_ENV_FILE` | Ruta de un `.env` adicional | No |
 | `LLM_CACHE` | Cache de respuestas DSPy. Solo `false`: `true` falla al armar el LM de DSPy porque una respuesta cacheada no pasaria por el punto de llamada propio (sin uso de tokens ni `finish_reason`; SPEC-105 FR-009) | No (default: false) |
 
@@ -130,7 +131,9 @@ Sin `LLM_API_KEY_REFLECTION`, el arranque falla nombrando `reflection`,
 - Con `LLM_MODEL_JUDGE`, el juez es un rol mas: `LLM_API_KEY_JUDGE`,
   `LLM_API_BASE_JUDGE`, `LLM_API_VERSION_JUDGE`, `LLM_EFFORT_JUDGE` y
   `LLM_THINKING_JUDGE`. Los overrides `models:` del YAML se aplican al juez igual
-  que al profesor.
+  que al profesor; su tope de salida efectivo por llamada en RAG se fija en
+  `adapter.judge_max_tokens` (YAML) o `RAG_JUDGE_MAX_TOKENS` (default `600`, ver
+  `docs/YAML_CONFIG_REFERENCE.md`), no mediante `LLM_MAX_TOKENS_JUDGE`.
 - Se valida en el mismo paso que tarea y profesor, y su uso va a un bucket
   propio (`docs/METADATA_REPRODUCIBILIDAD.md`).
 - Fuera de RAG no se construye, no se valida ni se registra.
@@ -266,6 +269,36 @@ Se configuran por rol (`TASK`, `REFLECTION`, ...) en el `.env`, no en el YAML.
   lista de la tabla produce error.
 - La lista de effort es la misma para todo proveedor: `minimal` y `none`, que
   la API de OpenAI acepta, se rechazan tambien en `azure/` y `openai/`.
+
+#### `LLM_MAX_TOKENS_<ROL>` (`SPEC-130`)
+
+Permite fijar `max_tokens` por rol (`TASK`, `REFLECTION`) desde el
+entorno/`.env` sin editar los YAML ni acoplar el tope del profesor al del
+estudiante (por ejemplo, `LLM_MAX_TOKENS_REFLECTION=65536` con un estudiante
+`azure/gpt-4.1-mini` acotado a `4000` en el YAML). Contrato completo en
+[SPEC-130](../specs/SPEC-130-max-tokens-por-rol.md):
+
+- Entero positivo (`>= 1`); vacia equivale a no definida; cualquier otro valor
+  falla con `LLMConfigError` antes de llamar al proveedor.
+- Precedencia: `LLM_MAX_TOKENS_<ROL>` > `models.max_tokens` del YAML > default
+  del codigo.
+- **Alcance efectivo por subproyecto y adapter:**
+  - En `dspy_gepa_poc`, aplica a `TASK` y `REFLECTION` en el optimizador,
+    `baseline_only`, `run_inference` y los scripts que usan `models_overrides`.
+  - En `gepa_standalone`, `LLM_MAX_TOKENS_REFLECTION` aplica a todos los casos,
+    mientras que `LLM_MAX_TOKENS_TASK` solo tiene efecto en el adapter
+    `extractor` (`SimpleExtractorAdapter`); los adapters `classifier` (`50`),
+    `sql` (`200`) y `rag` (`400`) fijan su propio tope por llamada e ignoran
+    `LLM_MAX_TOKENS_TASK`.
+  - El tope de salida del juez RAG se configura con `adapter.judge_max_tokens`
+    (YAML) o `RAG_JUDGE_MAX_TOKENS` (default `600`, ver
+    `docs/YAML_CONFIG_REFERENCE.md`): `SimpleRAGAdapter` no consume
+    `LLM_MAX_TOKENS_JUDGE` en sus llamadas (solo dispara `[WARN]` si se define
+    sin `LLM_MODEL_JUDGE`).
+- Las restricciones del perfil (`apply_constraints`, p. ej. piso `>= 16000` con
+  razonamiento activo) se aplican sobre el valor resuelto.
+- `effective_params()` registra `max_tokens` y `max_tokens_requested` en
+  `run.json` por rol.
 
 ## Uso en Codigo
 

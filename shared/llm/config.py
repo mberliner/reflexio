@@ -67,12 +67,30 @@ def _env(name: str) -> str | None:
     return value or None
 
 
+def _parse_max_tokens(raw: str, var: str, model: str, role: str) -> int:
+    """Parsea `LLM_MAX_TOKENS_<ROL>` (SPEC-130 FR-002): entero positivo (>= 1)."""
+    from .errors import LLMConfigError
+
+    if raw.isascii() and raw.isdigit():
+        value = int(raw)
+        if value >= 1:
+            return value
+    raise LLMConfigError(
+        message=(
+            f"{var}={raw!r} is not valid for {model or role} (role {role}): must be an integer >= 1"
+        ),
+        model=model,
+        parameter=var,
+    )
+
+
 _JUDGE_ROLE_VARS = (
     "LLM_API_KEY_JUDGE",
     "LLM_API_BASE_JUDGE",
     "LLM_API_VERSION_JUDGE",
     "LLM_EFFORT_JUDGE",
     "LLM_THINKING_JUDGE",
+    "LLM_MAX_TOKENS_JUDGE",
 )
 
 
@@ -94,7 +112,12 @@ def resolve_judge_config(reflection_config: "LLMConfig") -> "LLMConfig":
             "configuracion del profesor.",
             ", ".join(ignored),
         )
-    judge = replace(reflection_config, role="judge", env_role="reflection")
+    judge = replace(
+        reflection_config,
+        role="judge",
+        env_role="reflection",
+        env_sources=dict(reflection_config.env_sources),
+    )
     judge._global_base_ignored = reflection_config._global_base_ignored
     return judge
 
@@ -400,6 +423,14 @@ class LLMConfig:
         )
         config.env_sources = sources
         config.inherits_global = inherits
+        # SPEC-130 FR-001/FR-002/FR-003: tope de salida por rol en el entorno.
+        max_tokens_var = f"LLM_MAX_TOKENS_{suffix}"
+        raw_max_tokens = _env(max_tokens_var)
+        if raw_max_tokens is not None:
+            config.max_tokens = _parse_max_tokens(
+                raw_max_tokens, max_tokens_var, model, model_name.lower()
+            )
+            sources["max_tokens"] = max_tokens_var
         # El aviso solo aplica si el global era para este rol: ancla del mismo proveedor
         # (SPEC-125 FR-009).
         config._global_base_ignored = bool(
@@ -416,8 +447,10 @@ class LLMConfig:
         except ValueError:
             config.timeout = 600.0
 
-        # Apply overrides
+        # Apply overrides (SPEC-130 FR-003: LLM_MAX_TOKENS_<ROL> tiene precedencia).
         for key, value in overrides.items():
+            if key == "max_tokens" and "max_tokens" in sources:
+                continue
             if hasattr(config, key):
                 setattr(config, key, value)
 

@@ -209,9 +209,16 @@ class UniversalOptimizer:
             logger.debug("LLM_MODEL_JUDGE ignorado: el caso no es RAG")
 
         for cfg in (self.task_config, self.reflection_config, self.judge_config):
-            if cfg is not None and models_cfg.get("max_tokens"):
+            if (
+                cfg is not None
+                and models_cfg.get("max_tokens")
+                and "max_tokens" not in cfg.env_sources
+            ):
                 cfg.max_tokens = models_cfg["max_tokens"]
-        if not models_cfg.get("max_tokens"):
+        if (
+            not models_cfg.get("max_tokens")
+            and "max_tokens" not in self.reflection_config.env_sources
+        ):
             # default usado por create_reflection_lm_function
             self.reflection_config.max_tokens = _REFLECTION_DEFAULT_MAX_TOKENS
 
@@ -430,7 +437,11 @@ class UniversalOptimizer:
         elif adapter_type == "extractor":
             required_fields = self.config["adapter"]["required_fields"]
             max_pos = self.config["adapter"].get("extractor_max_positive_examples")
-            max_resp = self.config.get("models", {}).get("max_tokens")
+            max_resp = (
+                self.task_config.max_tokens
+                if "max_tokens" in self.task_config.env_sources
+                else self.config.get("models", {}).get("max_tokens")
+            )
             opt_cfg = self.config.get("optimization", {})
             ignore_fields = opt_cfg.get("ignore_in_metric", [])
 

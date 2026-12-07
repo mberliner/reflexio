@@ -140,6 +140,57 @@ class TestLLMConfigFromEnv:
         assert config.temperature == 0.0
         assert config.max_tokens == 50
 
+    def test_reads_max_tokens_per_role_and_records_env_source(self, mock_env, monkeypatch):
+        monkeypatch.setenv("LLM_MODEL_REFLECTION", "azure/gpt-4o")
+        monkeypatch.setenv("LLM_MAX_TOKENS_REFLECTION", "65536")
+        task = LLMConfig.from_env("task")
+        reflection = LLMConfig.from_env("reflection")
+        assert task.max_tokens == 1000
+        assert "max_tokens" not in task.env_sources
+        assert reflection.max_tokens == 65536
+        assert reflection.env_sources["max_tokens"] == "LLM_MAX_TOKENS_REFLECTION"
+
+    @pytest.mark.parametrize("raw", ["", "   "])
+    def test_max_tokens_env_empty_is_unset(self, mock_env, monkeypatch, raw):
+        monkeypatch.setenv("LLM_MAX_TOKENS_TASK", raw)
+        config = LLMConfig.from_env("task", max_tokens=4000)
+        assert config.max_tokens == 4000
+        assert "max_tokens" not in config.env_sources
+
+    def test_max_tokens_env_wins_over_from_env_override(self, mock_env, monkeypatch):
+        monkeypatch.setenv("LLM_MODEL_REFLECTION", "azure/gpt-4o")
+        monkeypatch.setenv("LLM_MAX_TOKENS_REFLECTION", "32000")
+        config = LLMConfig.from_env("reflection", temperature=0.2, max_tokens=2000)
+        assert config.temperature == 0.2
+        assert config.max_tokens == 32000
+        assert config.env_sources["max_tokens"] == "LLM_MAX_TOKENS_REFLECTION"
+
+    @pytest.mark.parametrize("bad", ["0", "-5", "abc", "16.5", "16_000", "true"])
+    def test_max_tokens_env_invalid_raises_config_error(self, mock_env, monkeypatch, bad):
+        from shared.llm.errors import LLMConfigError
+
+        monkeypatch.setenv("LLM_MODEL_REFLECTION", "gemini/gemini-4-carbon")
+        monkeypatch.setenv("LLM_MAX_TOKENS_REFLECTION", bad)
+        with pytest.raises(LLMConfigError) as exc_info:
+            LLMConfig.from_env("reflection")
+        assert exc_info.value.parameter == "LLM_MAX_TOKENS_REFLECTION"
+        assert "LLM_MAX_TOKENS_REFLECTION" in str(exc_info.value)
+
+    def test_max_tokens_env_preserves_reasoning_floor_and_higher_values(
+        self, mock_env, monkeypatch
+    ):
+        monkeypatch.setenv("LLM_MODEL_REFLECTION", "gemini/gemini-4-carbon")
+        monkeypatch.setenv("LLM_API_KEY_REFLECTION", "gem-key")
+        monkeypatch.setenv("LLM_MAX_TOKENS_REFLECTION", "4000")
+        low_eff = LLMConfig.from_env("reflection").effective_params()
+        assert low_eff["max_tokens_requested"] == 4000
+        assert low_eff["max_tokens"] == 16000
+
+        monkeypatch.setenv("LLM_MAX_TOKENS_REFLECTION", "65536")
+        high_eff = LLMConfig.from_env("reflection").effective_params()
+        assert high_eff["max_tokens_requested"] == 65536
+        assert high_eff["max_tokens"] == 65536
+
     @pytest.mark.parametrize("env_val", ["true", "True", "TRUE"])
     def test_cache_parsing_true(self, mock_env, monkeypatch, env_val):
         monkeypatch.setenv("LLM_CACHE", env_val)

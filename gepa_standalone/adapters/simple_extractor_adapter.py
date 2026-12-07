@@ -68,7 +68,12 @@ class SimpleExtractorAdapter(BaseAdapter):
         else:
             self.max_positive_examples = 2
 
-        self.max_response_tokens = max_response_tokens if max_response_tokens is not None else 4000
+        if max_response_tokens is not None:
+            self.max_response_tokens = max_response_tokens
+        elif "max_tokens" in self._config.env_sources:
+            self.max_response_tokens = self._config.max_tokens
+        else:
+            self.max_response_tokens = 4000
         self.task_max_tokens = self.max_response_tokens
 
     def _task_call(self, system_prompt: str, example: dict[str, Any]) -> str:

@@ -73,6 +73,7 @@ SSOTs de `00-INDEX.md`; NO se registran aqui (modelo del proyecto testigo
 | SPEC-115-limite-de-tasa-proveedor | Espera ante limite de tasa del proveedor (429) | active | 7 | `SPEC-115-limite-de-tasa-proveedor.md` |
 | SPEC-120-costo-real-por-resolucion | Costo real de cada combinacion de roles | draft | 1 | `SPEC-120-costo-real-por-resolucion.md` |
 | SPEC-125-proveedor-gemini | Gemini como proveedor verificado sobre perfiles de proveedor | active | 5 | `SPEC-125-proveedor-gemini.md` |
+| SPEC-130-max-tokens-por-rol | Tope de salida por rol (`LLM_MAX_TOKENS_<ROL>`) | active | 2 | `SPEC-130-max-tokens-por-rol.md` |
 
 ## Roadmap de iteraciones
 
