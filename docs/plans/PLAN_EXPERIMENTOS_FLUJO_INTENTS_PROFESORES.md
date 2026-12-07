@@ -338,9 +338,9 @@ python -m shared.utils.seed_protocol \
 | Brazo | Estudiante (`TASK`) | Profesor (`REFLECTION`) | N | Base | Opt | Rob `[min..max]` | SD | Gap | Color / `AI(P5=Si)` | `chg` | `R_calls` (`R_out`) | `$/run` | Delta vs `budget=90` |
 |---|---|---|---:|---:|---:|---|---:|---:|---|---|---|---:|---|
 | **F3.1** | `haiku-5-5 low/adap` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
-| **F3.2** | `azure/gpt-4.1-mini` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F3.3** | `3.5-flash-lite low/adap` | `azure/gpt-5.4` | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F3.4** | `haiku-5-5 low/adap` | `azure/gpt-5.4` | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
+| **F3.2** | `azure/gpt-4.1-mini` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
+| **F3.3** | `3.5-flash-lite low/adap` | `azure/gpt-5.4` | 3 | 92.50 | 93.05 | **87.78%** `[83.3..91.7]` | 3.43 | +5.28 | 81.11% / 89.74% | `2Y/1N` | `2.33` (`1,896`) | $1.008 | `-1.22 pp` vs `F2.4` (`89.00%`, `RUIDO`; `+44%` costo, mas mutaciones `2Y/1N` pero mayor `gap +5.28`) |
+| **F3.4** | `haiku-5-5 low/adap` | `azure/gpt-5.4` | 3 | 91.39 | 89.17 | **85.00%** `[83.3..86.7]` | 1.36 | +4.17 | 78.89% / 84.62% | `1Y/2N` | `2.00` (`1,860`) | $0.433 | `+0.33 pp` vs `F2.2` (`84.67%`, `RUIDO`; destraba `1Y` con `0` `filtro_salida`, baja `gap` `-1.33 pp`) |
 
 ### 6.4 Trazabilidad de `Run IDs` y gasto acumulado
 
