@@ -95,3 +95,4 @@ Cada archivo de `docs/` actua como SSOT (single source of truth) para su dominio
 | Analisis: resultados consolidados y matriz de decision Anthropic (`E1` a `E6.1`, opt vs prod) | `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md` |
 | Plan: experimentos con modelos Gemini (`gemini/`, diseno G1 a G6 + G3d, gates y trazabilidad `Run IDs`) | `docs/plans/PLAN_EXPERIMENTOS_GEMINI.md` |
 | Analisis: resultados consolidados y matriz de decision Gemini (`G1` a `G6` + `G3d`, tri-proveedor opt vs prod) | `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md` |
+| Plan: experimentos de profesores de gama alta sobre estudiantes simples multi-marca en Fast Gate (`rule_v1`, `F0`..`F3`) | `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md` |
