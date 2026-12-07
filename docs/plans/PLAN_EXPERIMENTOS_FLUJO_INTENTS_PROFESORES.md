@@ -299,24 +299,31 @@ python -m shared.utils.seed_protocol \
 
 ### 6.1 F0 — Pre-vuelo Azure y pilotos `SPEC-130` (`65536`)
 
-- **Deployments Azure confirmados (`F0.0`):** *(pendiente)*
+- **Deployments Azure confirmados (`F0.0`, `2026-12-07`):** activos `gpt-4.1-mini`, `gpt-4.1-nano`, `gpt-4.1`, `gpt-4o`, `gpt-5.4` y `gpt-5.4-mini`; ausentes `gpt-5.5`, `gpt-5.5-mini`, `gpt-5.2` y `gpt-5.3`. `dryrun_config` OK (`40/60/30`).
+- **Nota operativa:** el primer intento de `F0.1b` recibio `503 UNAVAILABLE` transitorio de Google AI Studio en el chequeo de conexion (`$0`, `0` directorios huerfanos); el reintento inmediato completo sin incidencias.
 
 | Brazo | Estudiante | Profesor (`effort` / `max_tokens`) | Run ID | Base | Opt | Rob | `R_calls` | `R_out/call` | `presup.R` | Costo USD | Decision gate |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| **F0.1a** | `azure/gpt-4.1-mini` | `gemini-4-carbon` (`med` / `65536`) | *(pend.)* | - | - | - | - | - | - | - | *(pend.)* |
-| **F0.1b** | `azure/gpt-4.1-mini` | `gemini-4-neon` (`med` / `65536`) | *(pend.)* | - | - | - | - | - | - | - | *(pend.)* |
+| **F0.1a** | `azure/gpt-4.1-mini` | `gemini-4-carbon` (`med` / `65536`) | `ba93323a` | 86.67 | 90.00 | **88.33** *(Col 86.7%, AI 76.9%, gap +1.67)* | 1 | 23,435 | **0** | **$1.100** | **GO `F1.1`** (cuenta como seed 1; `$1.10 <= $2.20`) |
+| **F0.1b** | `azure/gpt-4.1-mini` | `gemini-4-neon` (`med` / `65536`) | `b9fb5911` | 88.33 | 86.67 | **73.33** *(Col 63.3%, AI 61.5%, gap +13.34)* | 1 | 6,726 | **0** | **$0.694** | **GO `F1.2`** (cuenta como seed 1; `$0.69 <= $2.20`) |
 
 ### 6.2 F1 y F2 — Resultados agregados (`budget=90`, `flujo_intents_fast_gate_rule_v1.yaml`)
 
+- **Gate `F1 -> F2` ejecutado (`2026-12-07`, gasto acumulado `F0+F1`: `$6.564 USD`, `9/9` corridas, `0` fallas, `0` `429`):**
+  - Ninguno de los 3 profesores supero a la referencia `sonnet-5-5 med` (`82.78%`, `gap +6.25`) en `gpt-4.1-mini` bajo `budget=90` (`Rc=1.00` en `9/9` corridas).
+  - Ranking `F1`: **#1 `gemini-4-carbon med`** (`81.67%`, `Col 76.67%`, `gap +8.89`, `$0.880/run`), **#2 `azure/gpt-5.4`** (`79.44%`, `Col 72.22%`, `gap +11.39`, `$0.632/run`), **#3 `gemini-4-neon med`** (`77.78%`, `Col 68.89%`, `gap +10.56`, `$0.677/run`).
+  - **Decision:** avanzan los **2 profesores top multi-marca** (`#1 gemini-4-carbon med` y `#2 azure/gpt-5.4`) a la matriz completa `F2` (`N=5` en los 3 estudiantes simples, aprovechando que el costo real de `4-carbon med` `$0.88/run` dejo amplio margen dentro del techo `$46` para ejecutar `F2` completo **y** `F3` `budget=180`).
+
 | Brazo | Estudiante (`TASK`) | Profesor (`REFLECTION`) | N | Base | Opt | Rob `[min..max]` | SD | Gap | Color / `AI(P5=Si)` | `N->R` / `R->N` | `chg` | `R_calls` (`R_out`) | `$/run` | `Prod / 1k` | Veredicto vs ref |
 |---|---|---|---:|---:|---:|---|---:|---:|---|---|---|---|---:|---:|---|
-| **F1.1** | `azure/gpt-4.1-mini` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F1.2** | `azure/gpt-4.1-mini` | `gemini-4-neon med (65k)` | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F1.3** | `azure/gpt-4.1-mini` | `azure/gpt-5.4` | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F2.1** | `haiku-5-5 low/adap` | *(Profesor #1 F1)* | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F2.2** | `haiku-5-5 low/adap` | *(Profesor #2 F1)* | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F2.3** | `3.5-flash-lite low/adap` | *(Profesor #1 F1)* | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F2.4** | `3.5-flash-lite low/adap` | *(Profesor #2 F1)* | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
+| **F1.1** | `azure/gpt-4.1-mini` | `gemini-4-carbon med (65k)` | 3 | 89.17 | 90.56 | **81.67%** `[75.0..88.3]` | 5.44 | +8.89 | 76.67% / 71.79% | 9 / 1 | `3Y/0N` | `1.0` (`12,884`) | $0.880 | $2.137 | `#1 F1` (`RUIDO`, `-1.11 pp` vs ref; avanza a `F2`) |
+| **F1.2** | `azure/gpt-4.1-mini` | `gemini-4-neon med (65k)` | 3 | 86.94 | 88.33 | **77.78%** `[73.3..83.3]` | 4.16 | +10.56 | 68.89% / 71.79% | 9 / 2 | `3Y/0N` | `1.0` (`6,527`) | $0.677 | $1.991 | `#3 F1` (`-5.00 pp`, `SOBREAJUSTE`; descartado en `F2`) |
+| **F1.3** | `azure/gpt-4.1-mini` | `azure/gpt-5.4` | 3 | 86.67 | 90.83 | **79.44%** `[75.0..85.0]` | 4.16 | +11.39 | 72.22% / 69.23% | 9 / 2 | `2Y/1N` | `1.0` (`1,764`) | $0.632 | $2.086 | `#2 F1` (`-3.34 pp`, `SOBREAJUSTE`; avanza a `F2` multi-marca) |
+| **F2.1** | `haiku-5-5 low/adap` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
+| **F2.2** | `haiku-5-5 low/adap` | `azure/gpt-5.4` | - | - | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
+| **F2.3** | `3.5-flash-lite low/adap` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
+| **F2.4** | `3.5-flash-lite low/adap` | `azure/gpt-5.4` | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
+| **F2.5** | `azure/gpt-4.1-mini` | `4-carbon med` + `gpt-5.4` (`N=5`) | - | - | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
 
 ### 6.3 F3 — Extension de presupuesto (`budget=180`, `flujo_intents_fast_gate_rule_b180_v1.yaml`)
 
