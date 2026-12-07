@@ -150,18 +150,28 @@ metricas exactas, `filtro_salida` / `presupuesto` y costos reales.)*
 > para ver si los profesores de gama alta logran acercar a `gpt-4.1-mini` a ese nivel.
 
 ### 4.2 Fase B0 (`N=1` pilotos en `rag_optimization.yaml`)
-- Estado: **`B0.1` completado (`2026-12-07`, `19:05..19:24`, `$1.5419 USD`, `0` truncamientos, `0` `429`); `B0.2` en ejecucion.**
+- Estado: **completado (`2026-12-07`, `19:05..19:56`, `6/6` pilotos, `$3.9609 USD`, `0` truncamientos, `0` `filtro_salida`, `0` `429`)**.
 
-| Brazo | Perfil (`T / R / J`) | Run ID | Base | Opt | Rob | Gap | R calls / R out | $/run | Fallas / 429 | Gate |
-|---|---|---|---:|---:|---:|---:|---|---:|---|---|
-| **B0.1a** | `gpt-4.1-mini / 4-neon med (65536) / sonnet-5-5 med` | `ad9d006c` | 31.25 | 50.00 | **75.00** | -25.00 | 8 / 2,483 | **$0.590** | `0` / `0` | **PASS** (costo muy bajo) |
-| **B0.1b** | `gpt-4.1-mini / 4-carbon med (65536) / sonnet-5-5 med` | `3f8166fe` | 31.25 | **75.00** | **70.00** | +5.00 | 7 / 4,437 | **$0.952** | `0` / `0` | **PASS** (`<$2.50`, `Opt +15.2 pp` vs Ref) |
+| Brazo | Perfil (`T / R / J`) | Run ID | Base | Opt | Rob | Gap | R calls / R out | chg (plen) | $/run | Fallas / 429 | Gate |
+|---|---|---|---:|---:|---:|---:|---|---|---:|---|---|
+| **B0.1a** | `gpt-4.1-mini / 4-neon med (65536) / sonnet-5-5 med` | `ad9d006c` | 31.25 | 50.00 | **75.00** | -25.00 | 8 / 2,483 | Si (1,537) | **$0.590** | `0` / `0` | **PASS -> B1.1a** |
+| **B0.1b** | `gpt-4.1-mini / 4-carbon med (65536) / sonnet-5-5 med` | `3f8166fe` | 31.25 | **75.00** | **70.00** | +5.00 | 7 / 4,437 | Si (5,559) | **$0.952** | `0` / `0` | **PASS -> B1.1b** |
+| **B0.2a** | `3.5-flash-lite low / 4-neon med (65536) / sonnet-5-5 med` | `f25f9636` | 56.25 | 56.25 | 62.50 | -6.25 | 8 / 2,300 | Si (1,836) | **$0.601** | `0` / `0` | **PASS -> B1.2a** |
+| **B0.2b** | `3.5-flash-lite low / 4-carbon med (65536) / sonnet-5-5 med` | `3235c08f` | 43.75 | 56.25 | 62.50 | -6.25 | 8 / 2,381 | Si (3,291) | **$0.694** | `0` / `0` | **PASS -> B1.2b** |
+| **B0.2c** | `haiku-5-5 low / 4-neon med (65536) / sonnet-5-5 med` | `218de578` | 81.25 | 75.00 | 62.50 | +12.50 | 7 / 2,146 | Si (2,412) | **$0.533** | `0` / `0` | **PASS -> B1.3a** |
+| **B0.2d** | `haiku-5-5 low / 4-carbon med (65536) / sonnet-5-5 med` | `06954593` | 68.75 | 68.75 | 62.50 | +6.25 | 8 / 1,690 | No (160) | **$0.591** | `0` / `0` | **PASS -> B1.3b** |
 
-> **Decision Gate `B0.1 -> B0.2`:** ambos profesores pasan holgadamente el control de
-> costo (`$0.590` y `$0.952/run`, muy debajo del limite de `$2.50/run`) con `0`
-> truncamientos (`presupuesto.reflection = 0`). Se mantiene `effort=medium` y
-> `LLM_MAX_TOKENS_REFLECTION=65536` para los 4 pilotos de `B0.2` (`3.5-flash-lite low`
-> y `haiku-5-5 low`).
+> **Decision Gate `B0 -> B1`:** todos los pilotos pasaron holgadamente el control de
+> costo (`$0.533-$0.952/run`, muy por debajo de `$2.50/run`), con `0` truncamientos
+> (`presupuesto.reflection=0`) y `0` `filtro_salida` (incluso en `haiku-5-5 low`).
+> Con `A1` proyectado en `~$3.20 USD` totales y `B0` en `$3.96 USD`, el presupuesto
+> restante (`~$17.80 USD`) permite expandir la matriz completa `3x2` a `N=5` (`+4`
+> corridas por brazo, est. `~$16.20 USD`, total programa `~$23.3 USD <= $25.00 USD`).
+> Orden de ejecucion para evitar colision de Azure TPM con `A1` y proteger el tope:
+> 1) `B1.2` (`3.5-flash-lite low`, `+4` x 2, en paralelo con el cierre de `A1`);
+> 2) `B1.1` (`gpt-4.1-mini`, `+4` x 2, maxima senal, al cerrar `A1`);
+> 3) `B1.3` (`haiku-5-5 low`, `+4` x 2, ajustando `N` solo si hiciera falta para no
+> superar `$25.00 USD`).
 
 ### 4.3 Fase A1 (`N=5` en `flujo_intents_triage_factibilidad.yaml`)
 - Estado: pendiente.
