@@ -321,17 +321,26 @@ python -m shared.utils.seed_protocol \
 | **F1.3** | `azure/gpt-4.1-mini` | `azure/gpt-5.4` | 3 | 86.67 | 90.83 | **79.44%** `[75.0..85.0]` | 4.16 | +11.39 | 72.22% / 69.23% | 9 / 2 | `2Y/1N` | `1.0` (`1,764`) | $0.632 | $2.086 | `#2 F1` (`-3.34 pp`, `SOBREAJUSTE`; avanza a `F2` multi-marca) |
 | **F2.1** | `haiku-5-5 low/adap` | `gemini-4-carbon med (65k)` | 5 | 91.83 | 90.83 | **85.33%** `[80.0..90.0]` | 3.23 | +5.50 | 79.33% / 84.62% | 3 / 8 | `3Y/2N` | `1.6` (`10,066`) | $0.654 | $1.023 | `RUIDO` (`-2.34 pp` vs `E1.1b` `87.67%`; **4/5 con `filtro_salida.task`** `2,17,3,3`) |
 | **F2.2** | `haiku-5-5 low/adap` | `azure/gpt-5.4` | 5 | 89.17 | 90.17 | **84.67%** `[83.3..86.7]` | 1.64 | +5.50 | 81.33% / 80.00% | 0 / 13 | `0Y/5N` | `1.0` (`1,960`) | $0.315 | $0.978 | `RUIDO + ESTABILIZA` (`-3.00 pp` vs `E1.1b`; `0` mutaciones aceptadas, `0` fallas) |
-| **F2.3** | `3.5-flash-lite low/adap` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
-| **F2.4** | `3.5-flash-lite low/adap` | `azure/gpt-5.4` | - | - | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
-| **F2.5** | `azure/gpt-4.1-mini` | `4-carbon med` + `gpt-5.4` (`N=5`) | - | - | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
+| **F2.3** | `3.5-flash-lite low/adap` | `gemini-4-carbon med (65k)` | 5 | 93.50 | 91.83 | **86.67%** `[81.7..93.3]` | 3.94 | +5.17 | 81.33% / 81.54% | 12 / 0 | `1Y/4N` | `1.2` (`19,743`) | $1.159 | $2.372 | `RUIDO` (`-0.33 pp` vs `G1.1a` `87.00%`, `0` fallas; `2848056d` uso `30.6k` out sin truncar) |
+| **F2.4** | `3.5-flash-lite low/adap` | `azure/gpt-5.4` | 5 | 93.50 | 92.83 | **89.00%** `[83.3..91.7]` | 3.09 | +3.83 | 84.00% / 87.69% | 8 / 0 | `1Y/4N` | `1.0` (`1,403`) | $0.701 | $2.305 | **Mejor `F2`** (`+2.00 pp` vs `G1.1a`, `+2.33 pp` vs `4-carbon`, `-40%` costo; `232aace7` `chg=Y` dio `91.67%`, `AI_P5 100%`) |
+| **F2.5a** | `azure/gpt-4.1-mini` *(N=5)* | `gemini-4-carbon med (65k)` | 5 | 88.83 | 90.17 | **82.33%** `[75.0..88.3]` | 4.29 | +7.84 | 77.33% / 73.85% | 14 / 2 | `3Y/2N` | `1.0` (`12,271`) | $0.847 | $2.066 | `RUIDO` (`-0.45 pp` vs `sonnet med`, `+3.66 pp` sobre `gpt-5.4`; `0` fallas) |
+| **F2.5b** | `azure/gpt-4.1-mini` *(N=5)* | `azure/gpt-5.4` | 5 | 88.00 | 90.83 | **78.67%** `[73.3..85.0]` | 4.27 | +12.17 | 72.00% / 69.23% | 15 / 5 | `4Y/1N` | `1.0` (`1,775`) | $0.643 | $2.124 | `SOBREAJUSTE` (`-4.11 pp` vs `sonnet med`; las `4/4` `chg=Y` cayeron `73.3..81.7%`) |
 
 ### 6.3 F3 — Extension de presupuesto (`budget=180`, `flujo_intents_fast_gate_rule_b180_v1.yaml`)
 
+- **Gate `F2 -> F3` (`2026-12-07`, acumulado `F0..F2`: `$23.621 USD` en `33/33` corridas, `0` `429`, `0` truncamientos, saldo disponible `$22.38 USD` bajo techo `$46`):**
+  - En `budget=90`, `17/33` corridas no cambiaron el prompt (`chg=N`) y casi todas se limitaron a `Rc=1.0`. Se crea `flujo_intents_fast_gate_rule_b180_v1.yaml` (`max_metric_calls: 180`) para probar `4` brazos enfocados (`14` corridas, est. `~$13–$15 USD`, acumulado proyectado `~$37–$39 USD`):
+    - **`F3.1` (`N=5`):** `haiku-5-5 low` + `gemini-4-carbon med (65k)` (profesor que muto `3/5` en `F2.1`).
+    - **`F3.2` (`N=3`):** `gpt-4.1-mini` + `gemini-4-carbon med (65k)` (mejor profesor en `4.1-mini`).
+    - **`F3.3` (`N=3`):** `3.5-flash-lite low` + `azure/gpt-5.4` (mejor combinacion de `F2`, `89.00%`).
+    - **`F3.4` (`N=3`):** `haiku-5-5 low` + `azure/gpt-5.4` (control barato para verificar si `budget=180` destraba mutaciones sin `filtro_salida`).
+
 | Brazo | Estudiante (`TASK`) | Profesor (`REFLECTION`) | N | Base | Opt | Rob `[min..max]` | SD | Gap | Color / `AI(P5=Si)` | `chg` | `R_calls` (`R_out`) | `$/run` | Delta vs `budget=90` |
 |---|---|---|---:|---:|---:|---|---:|---:|---|---|---|---:|---|
-| **F3.1** | `haiku-5-5 low/adap` | *(Mejor profesor F1/F2)* | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F3.2** | `azure/gpt-4.1-mini` | *(Mejor profesor F1/F2)* | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
-| **F3.3** *(cond.)* | `3.5-flash-lite low/adap` | *(Mejor profesor F1/F2)* | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
+| **F3.1** | `haiku-5-5 low/adap` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | *(en curso)* |
+| **F3.2** | `azure/gpt-4.1-mini` | `gemini-4-carbon med (65k)` | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
+| **F3.3** | `3.5-flash-lite low/adap` | `azure/gpt-5.4` | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
+| **F3.4** | `haiku-5-5 low/adap` | `azure/gpt-5.4` | - | - | - | - | - | - | - | - | - | - | *(pend.)* |
 
 ### 6.4 Trazabilidad de `Run IDs` y gasto acumulado
 
