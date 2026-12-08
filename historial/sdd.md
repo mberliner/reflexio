@@ -71,6 +71,26 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-08 — Cierre Fase 3 Flujo de Intents 100% Gemini (ablacion YAML + `N=3`, `$5.41 USD`, promocion `flujo_intents_fast_gate_rule_zs_predict_v1.yaml`)
+
+- **Ejecucion limpia (`16` corridas `C1..C8` + seeds `N=3`, `$5.4052 USD`, `0` fallbacks DSPy, `0` `429`, `0` truncamientos, `0` `filtro_salida`, `0` carpetas huerfanas; acumulado programa completo `$30.9216 USD` 2027 / `$30.0848 USD` dic-2026):**
+  - **`flujo_intents_fast_gate_rule_fixfs_v1.yaml` descartada (`C1`, `C2`):** empeora calidad y sube costo tanto en `3.5-flash-lite med` (`83.33%`, `$4.69/1k` vs `88.00%`, `$3.86/1k`) como en `4-hydrogen med` (`90.00%`, `$16.96/1k` vs `91.67%`, `$14.92/1k`). Confirma interferencia de demos few-shot sobre las reglas explicitas de `rule_derived`.
+  - **Descomposicion factorial `zero-shot` + `predict` (`C3..C5`):** quitar los 8 few-shots (`C3`: `-61%` tokens de entrada, `-27.3%` costo) y cambiar `predictor_type: "cot" -> "predict"` (`C4`: quita campo `reasoning` redundante con thinking adaptativo nativo + `razonamiento`, ahorro adicional `-12.7%` costo y `2.2x` menos latencia `281s -> 126s`) preserva `95.00%` y elimina la interferencia en `TC-N-06`.
+  - **Estabilidad `N=3` en los 4 niveles sobre `flujo_intents_fast_gate_rule_zs_predict_v1.yaml` (sin GEPA):**
+    - **`gemini-4-neon (low)` (`N=3`):** **`95.00% [95.00..95.00]` (`SD 0.00`)**, `Color 93.33%`, `AI(P5=Si) 100.00% (39/39)`, `0` `N->R`, **`Prod $15.82/1k`** (`-34.8%` vs `4-neon low rule_v1`, **`-54.7%`** vs `4-neon med rule_v1`, estabiliza `SD 1.57 -> 0.00` y domina a `4-neon med`/`xhigh` y `4-carbon high`).
+    - **`gemini-4-hydrogen (medium)` (`N=3`):** **`94.44% [93.33..95.00]` (`SD 0.79`)**, `Color 92.22%`, `AI(P5=Si) 100.00% (39/39)`, `0` `N->R`, **`Prod $11.89/1k`** (`MEJORA` disjunta `+2.77 pp` y `-20.3%` $ vs `rule_v1`).
+    - **`gemini-4-hydrogen (low)` (`N=3`):** **`93.89% [93.33..95.00]` (`SD 0.79`)**, `Color 91.11%`, `AI(P5=Si) 100.00% (39/39)`, `0` `N->R`, **`Prod $7.52/1k`** (`+2.22 pp`, `-22.9%` $, supera la media de `haiku-5-5 high` `93.33%` con `0` fuga `Negro`).
+    - **`gemini-3.5-flash-lite (medium)` (`N=3`):** **`92.22% [91.67..93.33]` (`SD 0.78`)**, `Color 88.89%`, `AI(P5=Si) 92.31% (36/39)`, `1.0` `N->R`, **`Prod $3.15/1k`** (`MEJORA` disjunta `+4.22 pp` y `-18.3%` $ frente a `G1.1b` con GEPA `88.00%`, `$3.86/1k`).
+  - **Artefactos y docs actualizados:** creada `dspy_gepa_poc/configs/flujo_intents_fast_gate_rule_zs_predict_v1.yaml` (conservando `flujo_intents_fast_gate_rule_v1.yaml` sin cambios), actualizados `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`, `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md` y `00-INDEX.md`. Validado con `./shared/utils/ci_local.sh`.
+
+```
+[SDD-Check]
+- Entregable: cierre de Fase 3 Flujo de Intents 100% Gemini (16 corridas, ablacion YAML + N=3) y promocion de `dspy_gepa_poc/configs/flujo_intents_fast_gate_rule_zs_predict_v1.yaml`
+- Invariantes: stack congelado, `LLM_MAX_TOKENS_TASK=65536` (SPEC-130), sonda preventiva 4 min activa, `flujo_intents_fast_gate_rule_v1.yaml` y `.env` sin modificar, `0` fallbacks / `0` 429 / `0` carpetas huerfanas, `./shared/utils/ci_local.sh` verde
+- Specs / SSOTs: `SPEC-102`, `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`, `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`, `00-INDEX.md`
+- Deuda arrastrada: sin cambios (permanecen abiertas las listadas en la tabla superior, incl. `D-015c`)
+```
+
 ### 2026-12-08 — Cierre Fase 2 Flujo de Intents 100% Gemini (`10` corridas + auditoria, `$6.29 USD`, blueprint 4 etapas)
 
 - **Ejecucion limpia (`10` corridas `S1_intake`, `S2_solidez`, `P2.1`, `P2.2`, `P2.3` x2, `P2.4` x2, `P2.5` x2, `$6.2938 USD`, `0` `429`, `0` truncamientos, `0` `filtro_salida`, `0` carpetas huerfanas; total programa `$25.5164 USD` / `$24.6796 USD` dic-2026):**

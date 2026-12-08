@@ -7,10 +7,10 @@
 > para medir el techo puro de Gemini Gen 4 y seleccionar candidatos a estudiante
 > para una eventual Fase 2 con profesores `4-neon`/`4-carbon`.
 
-Estado: **100% completado — Fase 1 (`6` brazos, `$19.22 USD`) + Fase 2 (`10` corridas + auditoria de fichas, `$6.29 USD`) = `$25.52 USD` totales (`$24.68 USD` dic-2026); `0` `429`, `0` `presupuesto.task`, `0` `filtro_salida`, `0` carpetas huerfanas**
+Estado: **100% completado — Fase 1 (`6` brazos, `$19.22 USD`) + Fase 2 (`10` corridas + auditoria de fichas, `$6.29 USD`) + Fase 3 (`16` corridas ablacion YAML + estabilidad `N=3`, `$5.41 USD`) = `32` corridas, `$30.92 USD` totales (`$30.08 USD` dic-2026); `0` `429`, `0` `presupuesto.task`, `0` `filtro_salida`, `0` carpetas huerfanas**
 Fecha de apertura: `2026-12-08`
-Fecha de cierre definitivo: `2026-12-08 14:10`
-Gasto real acumulado: **`$25.5164 USD`** en `DEFAULT_PRICING` 2027 (`$19.2226` Fase 1 + `$6.2938` Fase 2; **`$24.6796 USD`** factura dic-2026)
+Fecha de cierre definitivo: `2026-12-08 15:21`
+Gasto real acumulado: **`$30.9216 USD`** en `DEFAULT_PRICING` 2027 (`$19.2226` Fase 1 + `$6.2938` Fase 2 + `$5.4052` Fase 3; **`$30.0848 USD`** factura dic-2026)
 
 Referencias SSOT:
 - Analisis consolidado y blueprint 100% Gemini de las 4 etapas: `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`
@@ -201,3 +201,42 @@ Tras cerrar Fase 1, se ejecutaron los cuatro bloques de alto retorno (`Bloque 3`
 > - `P2.1` (`4-neon med` s1: `95.00%`, `$1.0135`), `P2.5_s2` (`95.00%`, `$1.0771`), `P2.5_s3` (`95.00%`, `$1.0536`).
 > - `P2.2` (`4-neon low` s1: `96.67%`, `$0.7272`), `P2.4_s2` (`96.67%`, `$0.7198`), `P2.4_s3` (`93.33%`, `$0.7356`).
 > - `P2.3_s2` (`4-hyd med` s2: `91.67%`, `$0.4609`), `P2.3_s3` (`91.67%`, `$0.4637`).
+
+---
+
+## 6. Registro de ejecucion y resultados (Fase 3 — Ablacion de configuracion YAML + estabilidad `N=3`, `$5.4052 USD`, `16` corridas)
+
+- Estado: **completado (`2026-12-08`, `15:04..15:21`, `16` corridas `C1..C8` + seeds `N=3`, `$5.4052 USD`, `0` fallbacks DSPy, `0` `429`, `0` truncamientos, `0` `filtro_salida`, `0` carpetas huerfanas).**
+- Objetivo: evaluar si cambiar la configuracion YAML de Etapa 4 (manteniendo intacto `flujo_intents_fast_gate_rule_v1.yaml`) mejora calidad o recorta `Prod / 1k` en modelos Gemini con thinking adaptativo nativo:
+  - **Parte A (`C1..C2`):** probar la config existente `dspy_gepa_poc/configs/flujo_intents_fast_gate_rule_fixfs_v1.yaml` (8 demos fijas balanceadas `2/2/2/2`) en `3.5-flash-lite (med)` y `4-hydrogen (med)`.
+  - **Parte B (`C3..C8` + gate `N=3`):** aislar `use_few_shot: false` (`zero-shot`) y `predictor_type: "predict"` (quitar el campo redundante `reasoning` de `ChainOfThought` dado que Gemini ya ejecuta thinking nativo y la signature ya emite `razonamiento`).
+
+### 6.1 Tamizado inicial y descomposicion factorial (`test=30`, `N=1`)
+
+| Brazo | Config YAML probada | Modelo (`TASK`) | `effort` | Test | Color (30) | `AI(P5=Si)` (13) | `N->R` / `R->N` | Tok/c (`in / out`) | Costo USD | `Prod / 1k` | Duracion | Lectura |
+|---|---|---|---|---:|---:|---:|---|---|---:|---:|---:|---|
+| **C1** | `rule_fixfs_v1.yaml` (8 demos fijas) | `gemini-3.5-flash-lite` | `medium` | `83.33%` | 76.67% (23) | 76.92% (10) | `3` / `0` | 4,430 / 1,344 | `$0.1406` | `$4.69` | `69s` | **Descartada (`-4.67 pp` y `+21%` $ vs `G1.1b`)** |
+| **C2** | `rule_fixfs_v1.yaml` (8 demos fijas) | `gemini-4-hydrogen` | `medium` | `90.00%` | 86.67% (26) | 92.31% (12) | `1` / `0` | 4,630 / 1,335 | `$0.5088` | `$16.96` | `270s` | **Descartada (`-1.67 pp` y `+14%` $ vs `rule_v1`)** |
+| **C3** | `zero-shot + cot` (`k=0`, `cot`) | `gemini-4-neon` | `low` | **`95.00%`** | **93.33%** (28) | **100.00%** (13) | **`0` / `0`** | 1,672 / 842 | `$0.5292` | `$17.64` | `281s` | Quitar demos baja `-27.3%` $ manteniendo techo |
+| **C4** | `zero-shot + predict` (`k=0`, `predict`) | `gemini-4-neon` | `low` | **`95.00%`** | **93.33%** (28) | **100.00%** (13) | **`0` / `0`** | **1,430 / 741** | `$0.4621` | **`$15.40`** | **`126s`** | Quitar `cot` baja otros `-12.7%` $ y **`2.2x` latencia** |
+| **C5** | `zero-shot + predict` (`k=0`, `predict`) | `gemini-4-neon` | `medium` | **`95.00%`** | **93.33%** (28) | **100.00%** (13) | **`0` / `0`** | 1,430 / 1,431 | `$0.7725` | `$25.75` | `182s` | `-26.3%` $ vs `rule_v1` (`$34.94`), dominado por `4-neon low` |
+| **C6** | `zero-shot + predict` (`k=0`, `predict`) | `gemini-4-hydrogen` | `medium` | **`95.00%`** | **93.33%** (28) | **100.00%** (13) | **`0` / `0`** | 1,430 / 1,293 | `$0.3552` | **`$11.84`** | `97s` | **`+3.33 pp` vs `rule_v1`: resuelve `TC-N-06`!** |
+| **C7** | `zero-shot + predict` (`k=0`, `predict`) | `gemini-4-hydrogen` | `low` | **`93.33%`** | 90.00% (27) | **100.00%** (13) | **`0` / `0`** | 1,430 / 741 | `$0.2310` | **`$7.70`** | `61s` | **`0` `N->R`, empata `haiku-5-5 high` (`93.33%`)** |
+| **C8** | `zero-shot + predict` (`k=0`, `predict`) | `gemini-3.5-flash-lite` | `medium` | **`93.33%`** | 90.00% (27) | 92.31% (12) | `1` / `0` | 1,419 / 1,044 | `$0.0911` | **`$3.04`** | `54s` | **`+5.33 pp` y `-21%` $ vs `G1.1b` (`88.00%`)** |
+
+### 6.2 Validacion de estabilidad `N=3` sobre `zero-shot + predict` (`test=30`, sin profesor)
+
+| Perfil (`TASK`, `rule_zs_predict_v1`) | Seeds (`test=30`) | N | Test `[min..max]` | SD | Color (avg) | `AI(P5=Si)` (sum) | `N->R` / `R->N` (sum) | Tok/c (`in / out`) | `Prod / 1k` (avg) | Duracion (avg) | Veredicto vs `rule_v1` |
+|---|---|---:|---|---:|---:|---:|---|---|---:|---:|---|
+| **`gemini-3.5-flash-lite (medium)`** | `C8`, `C8_s2`, `C8_s3` | **3** | **`92.22%`** `[91.67..93.33]` | 0.78 | 88.89% | 92.31% (36/39) | `3` / `0` | 1,419 / 1,091 | **`$3.15`** | `56s` | **`MEJORA` disjunta (`+4.22 pp`, `-18.3%` $ vs `G1.1b` `88.00%`); resuelve `TC-N-06` `3/3`** |
+| **`gemini-4-hydrogen (low)`** | `C7`, `C7_s2`, `C7_s3` | **3** | **`93.89%`** `[93.33..95.00]` | 0.79 | 91.11% | **100.00%** (39/39) | **`0` / `0`** | 1,430 / 717 | **`$7.52`** | `60s` | **`MEJORA` (`+2.22 pp`, `-22.9%` $); `0/3` `N->R`; unico miss extra `TC-V-07` (`ve->am`, 2/3)** |
+| **`gemini-4-hydrogen (medium)`** | `C6`, `C6_s2`, `C6_s3` | **3** | **`94.44%`** `[93.33..95.00]` | 0.79 | 92.22% | **100.00%** (39/39) | **`0` / `0`** | 1,430 / 1,299 | **`$11.89`** | `97s` | **`MEJORA` disjunta (`+2.77 pp`, `-20.3%` $ vs `rule_v1` `91.67%`); `0/3` `N->R`; miss `TC-V-07` 1/3** |
+| **`gemini-4-neon (low)`** | `C4`, `C4_s2`, `C4_s3` | **3** | **`95.00%`** `[95.00..95.00]` | **0.00** | **93.33%** | **100.00%** (39/39) | **`0` / `0`** | 1,430 / 768 | **`$15.82`** | `133s` | **`ESTABILIZA` (`SD 1.57->0.00`, `0/3 N->R`), `-34.8%` $ vs `4-neon low` y `-54.7%` vs `4-neon med rule_v1`** |
+
+> **Trazabilidad detallada de corridas Fase 3 (`2026-12-08`, `0` fallas, `0` fallbacks DSPy, `0` `429`):**
+> - `C1_fixfs_35lite_med` (`$0.1406`), `C2_fixfs_4hyd_med` (`$0.5088`), `C3_zs_cot_4neon_low` (`$0.5292`), `C5_zs_pred_4neon_med` (`$0.7725`).
+> - `4-neon low` (`N=3`): `C4` (`95.00%`, `$0.4621`), `C4_s2` (`95.00%`, `$0.4784`), `C4_s3` (`95.00%`, `$0.4829`).
+> - `4-hydrogen med` (`N=3`): `C6` (`95.00%`, `$0.3552`), `C6_s2` (`93.33%`, `$0.3632`), `C6_s3` (`95.00%`, `$0.3515`).
+> - `4-hydrogen low` (`N=3`): `C7` (`93.33%`, `$0.2310`), `C7_s2` (`95.00%`, `$0.2244`), `C7_s3` (`93.33%`, `$0.2216`).
+> - `3.5-flash-lite med` (`N=3`): `C8` (`93.33%`, `$0.0911`), `C8_s2` (`91.67%`, `$0.0960`), `C8_s3` (`91.67%`, `$0.0967`).
+> - **Promocion al repo:** creada `dspy_gepa_poc/configs/flujo_intents_fast_gate_rule_zs_predict_v1.yaml` (conservando `flujo_intents_fast_gate_rule_v1.yaml` intacto para comparabilidad historica) y validada con `./shared/utils/ci_local.sh`.

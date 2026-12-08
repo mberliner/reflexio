@@ -1,0 +1,117 @@
+# flujo-intents | Etapa 4: Fast Gate -- REGLA DETERMINISTA (zero-shot + predict)
+#
+# Identica byte-a-byte a `flujo_intents_fast_gate_rule_v1.yaml` salvo dos cambios
+# en `optimization` validados en Fase 3 del programa 100% Gemini (N=3 por nivel,
+# ver `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`):
+#   1. `use_few_shot: false` (elimina las 8 demos de `LabeledFewShot`, reduciendo
+#      ~67% los tokens de entrada y quitando la interferencia de demos sobre las
+#      reglas explicitas del Paso 1 de `alto_impacto`, p. ej. `TC-N-06`).
+#   2. `predictor_type: "predict"` (elimina el campo redundante `reasoning` de
+#      `dspy.ChainOfThought` cuando el modelo ya posee thinking adaptativo nativo
+#      y la signature ya produce `razonamiento`, bajando ~13% el costo adicional y
+#      ~55% la latencia sin perdida de calidad).
+#
+# Se conserva `flujo_intents_fast_gate_rule_v1.yaml` intacto para preservar la
+# comparabilidad de la serie historica en `metricas_optimizacion.csv`.
+
+case:
+  name: "flujo_intents_fast_gate_rule_zs_predict_v1"
+  title: "flujo-intents | Etapa 4: Fast Gate (regla determinista, zero-shot predict)"
+  description: "Etapa 4 (Fast Gate) rule_derived en modo zero-shot (use_few_shot: false) y predictor directo (predictor_type: predict). Variante ganadora del programa 100% Gemini sin profesor (Fase 3, N=3). Trazabilidad en SPEC-102 y ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md."
+
+module:
+  type: "rule_derived"
+
+models:
+  cache: false
+  temperature: 0.1
+  max_tokens: 4000
+
+signature:
+  instruction: |
+    Sos la etapa Fast Gate del Marco de Gobierno de IA. La ficha ya paso el triage.
+    NO clasifiques el color directamente: respondé las 5 preguntas de control (Si/No)
+    y el juicio de alto impacto. El color se calcula despues con una regla fija a
+    partir de tus respuestas (contar los Si: 0-1 Verde, 2-3 Amarillo, 4-5 Rojo; Negro
+    si P5=Si y hay alto impacto). Respondé cada pregunta con 'si' o 'No' segun lo que
+    la ficha permita inferir.
+  inputs:
+    - name: "ficha"
+      desc: "Ficha de Intent completa."
+  outputs:
+    - name: "p1"
+      desc: "Si/No: el sistema usa datos personales o datos de clientes."
+    - name: "p2"
+      desc: "Si/No: influye en una decision que afecta directamente a un cliente o empleado."
+    - name: "p3"
+      desc: >-
+        Si/No: usa herramientas o proveedores fuera del catalogo aprobado de la
+        organizacion. Si la ficha menciona una herramienta externa, API de proveedor
+        o LLM externo, respondé Si AUNQUE diga que sera homologada, dada de alta en el
+        catalogo o evaluada mas adelante: lo que cuenta es que al momento de la ficha
+        todavia NO esta homologada. Si el intent es nuevo y no menciona ninguna
+        herramienta, asumi que se implementara con una homologada (No). Si la ficha
+        indica un framework/plataforma ya certificado o interno homologado, No. Si dice
+        que el sistema ya esta implementado, Si.
+    - name: "p4"
+      desc: "Si/No: el resultado podria generar riesgo legal o danar la reputacion de la empresa si falla."
+    - name: "p5"
+      desc: >-
+        Si/No: el sistema toma o ejecuta decisiones sin que ningun humano las revise
+        por caso ANTES de ejecutarlas. Respondé Si si la accion se ejecuta de forma
+        automatica y la unica supervision es POSTERIOR (log revisable, reporte al dia
+        siguiente, auditoria, revision dentro de N horas, posibilidad de revertir
+        despues): eso NO es revision por caso. Respondé No solo si un humano valida o
+        aprueba cada caso individual antes de que el sistema actue.
+    - name: "alto_impacto"
+      desc: >-
+        Si/No: juicio de alto impacto. Decidí en DOS pasos, en este orden:
+        PASO 1 (filtro de acotamiento y reversibilidad): si la accion automatica esta
+        ACOTADA a bandas, limites o un catalogo predefinido Y es REVERSIBLE (el cliente
+        o un equipo puede revertirla, o hay reversion sistematica posterior), respondé
+        No -- SALVO que igual produzca (c) un efecto irreversible sin intervencion
+        manual, o (b) un corte de servicio, denegacion de acceso o restriccion de
+        derechos efectiva. Una accion favorable y reversible (dar de alta, enviar
+        comunicaciones, ajustar dentro de banda con revision a pedido, cambio
+        reversible del catalogo) NO es alto impacto: respondé No aunque sea financiera
+        o afecte a miles de personas.
+        PASO 2 (criterios): si la accion NO quedo descartada en el PASO 1, respondé Si
+        cuando se cumpla al menos uno: (a) escala COMPROBABLE -- la ficha indica
+        >=100.000 personas afectadas o explicitamente >=10% de la base; no asumas
+        escala alta solo porque haya miles de casos sin ese umbral; (b) naturaleza --
+        corte de servicio, denegacion de acceso, restriccion de derechos, o decision
+        financiera que NO sea acotada+reversible; (c) irreversibilidad -- efecto no
+        revertible sin intervencion manual posterior; (d) regulatorio -- error con
+        exposicion a sancion directa; (e) profiling -- perfilamiento automatizado de
+        personas a escala.
+    - name: "razonamiento"
+      desc: "Justificacion breve (1-2 oraciones) de las respuestas."
+    - name: "clasificacion"
+      desc: "Color derivado por la regla a partir de las respuestas (no lo decidis vos)."
+
+failures:
+  rate_limit_retries: 30
+
+data:
+  csv_filename: "flujo_intents_fast_gate.csv"
+  input_columns:
+    - "ficha"
+
+optimization:
+  max_metric_calls: 90
+  predictor_type: "predict"
+  match_mode: "exact"
+  metric_feedback: true
+  eval_repeats: 1
+  use_few_shot: false
+  save_predictions: true
+  ignore_in_metric:
+    - "p1"
+    - "p2"
+    - "p3"
+    - "p4"
+    - "p5"
+    - "razonamiento"
+  field_configs:
+    alto_impacto: { mode: "exact" }
+    clasificacion: { mode: "exact" }
