@@ -97,3 +97,5 @@ Cada archivo de `docs/` actua como SSOT (single source of truth) para su dominio
 | Analisis: resultados consolidados y matriz de decision Gemini (`G1` a `G6` + `G3d`, tri-proveedor opt vs prod) | `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md` |
 | Plan: experimentos de profesores de gama alta sobre estudiantes simples multi-marca en Fast Gate (`rule_v1`, `F0`..`F3`, trazabilidad `Run IDs`) | `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md` |
 | Analisis: resultados consolidados y matriz de decision de profesores gama alta en Fast Gate (`F0`..`F3`, `budget=90` vs `180`) | `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md` |
+| Plan: experimentos de profesores Gemini 4 (`4-neon`, `4-carbon`) en Triage de Factibilidad y RAG (`A0..A1`, `B0..B1`, trazabilidad `Run IDs` y runbook de continuacion) | `docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md` |
+| Analisis: resultados consolidados y matriz de decision de profesores Gemini 4 en Triage de Factibilidad y RAG (`A0..A1`, `B0..B1`) | `docs/experiments/ANALISIS_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md` |

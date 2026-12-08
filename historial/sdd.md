@@ -71,6 +71,26 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-07 — Cierre de jornada del programa `A0..A1` / `B0..B1` (profesores Gemini 4 en `Triage de Factibilidad` y `RAG Optimization`)
+
+- **Ejecucion limpia (`43/45` corridas + `3` `baseline_only`, `$22.53 USD` / `$25.00 USD` tope, `0` `429`, `0` truncamientos `presupuesto.reflection`, `0` carpetas huerfanas):**
+  - **Bloque A (`flujo_intents_triage_factibilidad.yaml`, 100% completado):**
+    - `A0`: `gemini-3.5-flash-lite (low)` alcanza `Test 100.00% (24/24)` / `Val 95.83%` sin GEPA; `claude-haiku-5-5 (low)` aborta en baseline por `filtro_salida` (`7/20 = 35%`, mismo patron `E6.1`); `azure/gpt-4.1-mini` (`Val 79.17% / Test 75.00%`) seleccionado para `A1`.
+    - `A1` (`15/15`, `$2.52 USD`): progresion estrictamente monotona `4-carbon med` (`Rob 94.16%`, `SD 3.33`, `5Y/0N`, `gap +0.83`, `$0.206/run`) > `4-neon med` (`Rob 92.50%`, `SD 4.86`, `Prod $0.699/1k`, `$0.159/run`) > `sonnet-5-5 med` (`Rob 90.00%`, `SD 9.72`, `$0.141/run`).
+  - **Bloque B (`rag_optimization.yaml`, `J=sonnet-5-5 med` fijo, `28/30`, `$20.01 USD`):**
+    - `B1.1` (`gpt-4.1-mini`, `N=5` x 2): `4-neon med` (`Rob 70.00%`, `SD 6.12`, `Prod $0.299/1k`) y `4-carbon med` (`Rob 69.00%`, `SD 9.70`) superan a Ref `sonnet med` (`62.86%`) y `E3a.4` `sonnet high` (`67.50%`), subiendo el piso en `+12.50 pp`.
+    - `B1.2` (`3.5-flash-lite low`, `N=5` x 2): orden invertido — `G4.1` `4-hydrogen med` (`77.50%`, `SD 5.00`, `$0.389/run`) > `4-neon med` (`72.50%`, `SD 9.35`) > `4-carbon med` (`65.00%`, `SD 16.58`, `$0.935/run`).
+    - `B1.3` (`haiku-5-5 low`, `0` `filtro_salida`): `B1.3a` `4-neon med` (`N=5`: `Rob 72.50%`, `gap +7.50`, `Prod $0.171/1k`) y `B1.3b` `4-carbon med` (`N=3/5` parcial: `Rob 66.67%`, `1Y/2N`, `gap +13.75`) quedan por debajo de `E4.3` `sonnet-5-5 med` (`82.50%`, `SD 6.89`).
+  - **Continuacion manana:** restan unicamente `+2` seeds de `B1.3b` (`~$1.40 USD`, ~15 min) con comandos listos en `docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md` (seccion 5).
+- **Documentacion SSOT y trazabilidad:**
+  - Plan + trazabilidad de los 43 `Run IDs` + runbook de continuacion: `docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`.
+  - Analisis consolidado y matriz de decision: `docs/experiments/ANALISIS_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`.
+  - Indice actualizado en `00-INDEX.md`.
+- **[SDD-Check]:**
+  - **Specs / docs tocados:** solo documentacion de experimentos (`docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`, `docs/experiments/ANALISIS_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`, `00-INDEX.md`, `historial/sdd.md`); sin cambios de codigo, configs YAML ni `.env`.
+  - **Verificacion:** `0` carpetas huerfanas (`15/15` DSPy, `28/28` GEPA en disco y CSV), `0` `429`, `0` truncamientos `presupuesto.reflection` (`SPEC-130` validado en 38 corridas Gemini 4), gasto acumulado `$22.53 USD <= $25.00 USD`.
+  - **Deuda arrastrada:** ninguna nueva de codigo; pendiente operativo de cierre `45/45` (`+2` seeds de `B1.3b` registrados en seccion 5 del plan).
+
 ### 2026-12-07 — Cierre del programa experimental `F0`..`F3` (profesores gama alta x estudiantes simples multi-marca en Fast Gate `rule_v1`)
 
 - **Ejecucion completa (`47/47` corridas, `$37.66 USD` en `DEFAULT_PRICING` 2027, dentro del techo `$26–$46 USD`, `0` `429`, `0` `presupuesto`, `0` `NE` test):**

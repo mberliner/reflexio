@@ -4,11 +4,13 @@
 > gates y costos) del programa `A0..A1` (`flujo_intents_triage_factibilidad`,
 > `dspy_gepa_poc`) y `B0..B1` (`rag_optimization`, `gepa_standalone`).
 
-Estado: **En ejecucion (arranque A0 + B0.1)**
+Estado: **Pausa coherente de jornada (`43/45` corridas ejecutadas, `$22.53 USD` / `$25.00 USD`; Bloque A 100% completado `15/15`, Bloque B `28/30` — `5/6` brazos a `N=5` y `B1.3b` en `N=3`)**
 Fecha de apertura: `2026-12-07`
-Presupuesto tope autorizado: **`$20.00 - $25.00 USD`** (tope duro `$25.00 USD`; ejecucion desatendida con gates automaticos y sonda cada 5 min)
+Fecha de corte parcial: `2026-12-07 23:07` (`0` carpetas huerfanas, `0` `429`, `0` truncamientos `presupuesto.reflection`)
+Presupuesto tope autorizado: **`$20.00 - $25.00 USD`** (tope duro `$25.00 USD`; gasto real acumulado: `$22.5312 USD` GEPA/DSPy + `~$0.03 USD` `A0` = **`~$22.56 USD`**, remanente **`~$2.44 USD`**)
 
 Referencias SSOT:
+- Analisis consolidado y matriz de decision de este programa: `docs/experiments/ANALISIS_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`
 - Protocolo de senal vs ruido (`N` seeds): `docs/PROTOCOLO_N_SEEDS.md`
 - Desacoplo de `max_tokens` por rol (`LLM_MAX_TOKENS_REFLECTION=65536`): `specs/SPEC-130-max-tokens-por-rol.md`
 - Configuracion LLM multi-proveedor: `docs/LLM_CONFIG.md`
@@ -198,7 +200,7 @@ metricas exactas, `filtro_salida` / `presupuesto` y costos reales.)*
 > prompts `~3.2k` chars vs `~6.6k` chars de `4-carbon`).
 
 ### 4.4 Fase B1 (expansion `N=5` en `rag_optimization.yaml`, reutilizando `B0` como seed 1)
-- Estado: **`B1.2` (`3.5-flash-lite low`, `10/10`) y `B1.1` (`gpt-4.1-mini`, `10/10`) completados; `B1.3` (`haiku-5-5 low`) en ejecucion.**
+- Estado: **corte limpio de jornada (`28/30` corridas completadas, `$20.0066 USD`, `0` fallas, `0` truncamientos, `0` `filtro_salida`, `0` `429`). `B1.1a`, `B1.1b`, `B1.2a`, `B1.2b` y `B1.3a` cerrados a `N=5`; `B1.3b` en `N=3` (restan `+2` seeds para manana, est. `~$1.40 USD`).**
 
 | Brazo | Perfil (`T / R / J=sonnet-5-5 med`) | Estado | N | Base | Opt | Rob `[min..max]` | SD | Gap | chg | R calls / R out | $/run (sum) | Prod / 1k | Fallas / 429 | Ref mismo estudiante |
 |---|---|---|---:|---:|---:|---|---:|---:|---|---|---|---:|---|---|
@@ -210,11 +212,87 @@ metricas exactas, `filtro_salida` / `presupuesto` y costos reales.)*
 | **B1.2a** | `3.5-flash-lite low / 4-neon med (65536)` | **completado** | 5 | 45.50 | 69.25 | **72.50** `[62.50..87.50]` | 9.35 | -3.25 | `5Y/0N` | 8.0 / 2,403 | `$0.599` (`$2.993`) | `$0.381` | `0` / `0` | `-5.00 pp` Rob vs `G4.1`, `SD 1.87x` |
 | **B1.2b** | `3.5-flash-lite low / 4-carbon med (65536)` | **completado** | 5 | 42.50 | 60.00 | **65.00** `[37.50..87.50]` | 16.58 | -5.00 | `4Y/1N` | 8.2 / 3,621 | `$0.935` (`$4.673`) | `$0.494` | `0` / `0` | `-12.50 pp` Rob vs `G4.1`, `SD 3.32x` |
 | Ref `E4.3` | `haiku-5-5 low / sonnet-5-5 med` | medido | 5 | 74.75 | 83.75 | **82.50** `[75.00..92.50]` | **6.89** | +1.25 | `5Y/0N` | - | **$0.422** (`$2.110`) | `$0.255` | `0` / `0` | *(ancla Anthropic)* |
-| **B1.3a** | `haiku-5-5 low / 4-neon med (65536)` | en curso | 1/5 | - | - | - | - | - | - | - | - | - | - | `E4.3` `82.50%`, `SD 6.89` |
-| **B1.3b** | `haiku-5-5 low / 4-carbon med (65536)` | en curso | 1/4..5 | - | - | - | - | - | - | - | - | - | - | `E4.3` `82.50%`, `SD 6.89` |
+| **B1.3a** | `haiku-5-5 low / 4-neon med (65536)` | **completado** | 5 | 77.50 | 80.00 | **72.50** `[62.50..87.50]` | 9.35 | +7.50 | `5Y/0N` | 8.0 / 2,102 | `$0.549` (`$2.745`) | **`$0.171`** | `0` / `0` | `-10.00 pp` Rob vs `E4.3`, `gap +7.50` |
+| **B1.3b** | `haiku-5-5 low / 4-carbon med (65536)` | **parcial (3/5)** | 3 | 70.00 | 80.42 | **66.67** `[62.50..75.00]` | 5.89 | +13.75 | `1Y/2N` | 8.3 / 2,031 | `$0.660` (`$1.981`) | `$0.215` | `0` / `0` | `-15.83 pp` Rob vs `E4.3` (`+2` seeds manana) |
 
-> **Trazabilidad `B1.1` y `B1.2` (`2026-12-07`, `SD` poblacional `pstdev`, incluye seed 1 de `B0`):**
+> **Trazabilidad completa Bloque B (`28/30` runs, `2026-12-07`, `SD` poblacional `pstdev`, incluye seed 1 de `B0`):**
 > - `B1.1a` (`19:12:26` + `21:13:20..21:34:24`, `$2.8360`): `ad9d006c`, `89ca8be1`, `4178e529`, `ccfa135b`, `94037745`.
 > - `B1.1b` (`19:24:09` + `21:44:25..22:15:12`, `$4.7784`): `3f8166fe`, `2d05e198`, `6c94aa5f`, `95db0b9c`, `54eff220`.
 > - `B1.2a` (`19:32:32` + `20:03:53..20:25:05`, `$2.9927`): `f25f9636`, `7b7afbbc`, `f67638c8`, `2870d7d6`, `6d29b2a3`.
 > - `B1.2b` (`19:40:16` + `20:35:29..21:05:36`, `$4.6732`): `3235c08f`, `84e3f04e`, `2b25fa78`, `2c97c08d`, `20a11972`.
+> - `B1.3a` (`19:47:53` + `22:24:48..22:48:01`, `$2.7453`): `218de578`, `e3afc415`, `02f4ea20`, `617de416`, `797ebfeb`.
+> - `B1.3b` (`19:56:06`, `22:56:53`, `23:06:56`, `$1.9810`, `3/5`): `06954593`, `ea96da24`, `059d5792`.
+
+---
+
+## 5. Instrucciones para continuar manana
+
+### 5.1 Paso unico obligatorio para cerrar el programa (`45/45`, est. `~$1.40 USD`, ~15 min)
+
+Completar los **`+2` seeds restantes de `B1.3b`** (`T=anthropic/claude-haiku-5-5 low`,
+`R=gemini/gemini-4-carbon med 65536`, `J=anthropic/claude-sonnet-5-5 med`) para
+cerrar el sexto y ultimo brazo de `RAG` en `N=5` (total proyectado del programa:
+`~$23.95 USD <= $25.00 USD`):
+
+1. **Opcion recomendada (usando el script auxiliar sin tocar `.env`):**
+   ```bash
+   .venv/bin/python /home/fer/.gemini/antigravity-cli/brain/2487790e-6f94-42de-b3ee-de29206eac6f/scratch/run_arm.py \
+     --mode seed_protocol \
+     --config gepa_standalone/experiments/configs/rag_optimization.yaml \
+     --task-model anthropic/claude-haiku-5-5 --effort-task low \
+     --refl-model gemini/gemini-4-carbon --effort-refl medium --max-tokens-refl 65536 \
+     --judge-model anthropic/claude-sonnet-5-5 --effort-judge medium \
+     --timeout 900 --seeds 2
+   ```
+   *(Alternativa directa desde la raiz del repo exportando variables por rol segun
+   `docs/LLM_CONFIG.md` y `specs/SPEC-130-max-tokens-por-rol.md`, sin editar
+   `gepa_standalone/.env`:)*
+   ```bash
+   LLM_MODEL_TASK=anthropic/claude-haiku-5-5 \
+   LLM_EFFORT_TASK=low \
+   LLM_MODEL_REFLECTION=gemini/gemini-4-carbon \
+   LLM_EFFORT_REFLECTION=medium \
+   LLM_MAX_TOKENS_REFLECTION=65536 \
+   LLM_MODEL_JUDGE=anthropic/claude-sonnet-5-5 \
+   LLM_EFFORT_JUDGE=medium \
+   LLM_TIMEOUT=900 \
+   BATCH_COOLDOWN=5 \
+   .venv/bin/python -m shared.utils.seed_protocol \
+     --config gepa_standalone/experiments/configs/rag_optimization.yaml \
+     --seeds 2
+   ```
+   *(Asegurar que `LLM_API_KEY` sea la de Anthropic y `LLM_API_KEY_REFLECTION` la de
+   Gemini, con `LLM_API_BASE=""` y `LLM_API_VERSION=""`.)*
+
+2. **Re-agregar los 45 runs y verificar totales:**
+   ```bash
+   python3 /home/fer/.gemini/antigravity-cli/brain/2487790e-6f94-42de-b3ee-de29206eac6f/scratch/analyze_ab_program.py
+   ```
+   *(O en una sesion nueva: filtrar ambos `metricas_optimizacion.csv` desde `Fecha >= 2026-12-07 19:00:00`.)*
+
+3. **Actualizar y versionar el cierre definitivo `45/45`:**
+   - Actualizar la fila `B1.3b` (`3 -> 5` seeds) y los 2 nuevos `Run IDs` en este plan
+     y en `docs/experiments/ANALISIS_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`.
+   - Cambiar el estado de ambos docs de cierre parcial a **100% completado (`45/45`)**.
+   - Commitear el cierre en `main`.
+
+### 5.2 Extensiones opcionales para evaluar manana (fuera del presupuesto `$25 USD`)
+
+Si tras cerrar `B1.3b` se quisiera profundizar en las dos hipotesis mas fuertes que
+emergieron hoy:
+
+1. **Contraste de control `R=azure/gpt-5.4` en `triage_factibilidad` (`N=5`, est. `~$1.00 USD`):**
+   en `A1`, `gemini-4-carbon med` (`94.16%`, `SD 3.33`) y `gemini-4-neon med` (`92.50%`,
+   `SD 4.86`) superaron a `claude-sonnet-5-5 med` (`90.00%`, `SD 9.72`). Un brazo
+   `A1.4` con `R=azure/gpt-5.4` sobre `T=azure/gpt-4.1-mini` cerraria el tri-proveedor
+   de profesores en `triage_factibilidad` por apenas `~$1 USD`.
+2. **Contraste `effort=low` en `4-carbon` sobre `RAG` (`gpt-4.1-mini` o `3.5-flash-lite`):**
+   en `RAG`, `4-carbon med` produjo prompts muy largos (`4k-6.7k` chars) que degradaron
+   a `3.5-flash-lite` (`65.0%` vs `77.5%` de `4-hydrogen`) y costaron `$0.94/run`.
+   Probar `LLM_EFFORT_REFLECTION=low` en `4-carbon` responderia si la causa es el
+   exceso de verbosidad/reglamentacion o el estilo del modelo.
+3. **Evaluacion con `eval_repeats=3` o dataset RAG ampliado:** en `rag_optimization.yaml`
+   el cuello metodologico principal sigue siendo `test=2` (`12.5 pp` por paso parcial del
+   juez), que vuelve casi imposible separar mejoras de `+5..+7 pp` con criterio estricto de
+   no solapamiento (`SPEC-100`). Ampliar `rag_qa.csv` a `test>=10-15` seria el paso de
+   mayor retorno antes de seguir iterando profesores en RAG.
