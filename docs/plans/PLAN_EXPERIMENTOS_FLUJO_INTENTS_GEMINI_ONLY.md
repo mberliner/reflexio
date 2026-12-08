@@ -1,0 +1,167 @@
+# Plan de Experimentos — Flujo de Intents 100% Gemini (`3.8-flash` y Gen 4: `4-hydrogen`, `4-neon`, `4-carbon`)
+
+> Plan operativo y registro de trazabilidad del programa **100% Gemini** sobre
+> el pipeline `flujo_intents` (`SPEC-102`, `dspy_gepa_poc`).
+> Fase 1 calibra modelos **sin profesor** (`baseline_only` / `test=30`) en la
+> etapa cuello de botella (`dspy_gepa_poc/configs/flujo_intents_fast_gate_rule_v1.yaml`)
+> para medir el techo puro de Gemini Gen 4 y seleccionar candidatos a estudiante
+> para una eventual Fase 2 con profesores `4-neon`/`4-carbon`.
+
+Estado: **Fase 1 completada (`6/6` brazos ejecutados, `$19.22 USD` / `$20.00 USD` en tarifa 2027, `$18.39 USD` dic-2026; `0` `429`, `0` truncamientos `presupuesto.task`, `0` carpetas huerfanas); Gate Fase 1 -> Fase 2: NO-GO GEPA sobre `3.8-flash`/`4-hydrogen` por saturacion de `Val` (`96.7%-98.3%`)**
+Fecha de apertura: `2026-12-08`
+Fecha de cierre Fase 1: `2026-12-08 12:51`
+Presupuesto tope autorizado Fase 1: **`$20.00 USD`** (gasto real acumulado: **`$19.2226 USD`** en `DEFAULT_PRICING` 2027 / **`$18.3858 USD`** factura dic-2026; remanente `$0.78 USD`)
+
+Referencias SSOT:
+- Especificacion de `flujo_intents` (4 etapas LLM + aprobacion determinista) y deuda `D-015c`: `specs/SPEC-102-flujo-intents.md` y `historial/sdd.md`
+- Programa Gemini base (`G1`..`G6`, ref `G1.1a`/`G1.1b`, piloto `G5.1a`): `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md` y `docs/plans/PLAN_EXPERIMENTOS_GEMINI.md`
+- Programa profesores en Fast Gate (`F0`..`F3`, ref `F2.3`): `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md`
+- Programa Triage de Factibilidad (`A0.3`: `3.5-flash-lite low` `100%` test sin GEPA): `docs/experiments/ANALISIS_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`
+- Techo multi-proveedor de referencia (`E1.1c` `haiku-5-5 high`, `E5.2` `sonnet-5-5 med`): `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`
+- Reglas por generacion Gemini (`effort`, `thinking`, tarifas): `specs/SPEC-125-proveedor-gemini.md` y `shared/analysis/roi_calculator.py`
+- Desacople `LLM_MAX_TOKENS_<ROL>` (`LLM_MAX_TOKENS_TASK=65536`): `specs/SPEC-130-max-tokens-por-rol.md`
+
+---
+
+## 1. Motivacion e hipotesis (Flujo de Intents 100% Gemini)
+
+No todos los despliegues disponen de `anthropic/` (`haiku-5-5 + sonnet-5-5`).
+En escenarios **100% Gemini (`gemini/`)**, este es el estado de las 4 etapas
+LLM de `flujo_intents` (`SPEC-102`):
+
+| Etapa `flujo_intents` | Config YAML (`dspy_gepa_poc/configs/`) | Estado actual | Foco en este plan |
+|---|---|---|---|
+| Etapa 1: Intake | `flujo_intents_intake.yaml` | `100%` test (`gpt-4.1-mini`, holdout desbalanceado `28/2`) | Chequeo opcional barato con `3.5-flash-lite low` si se certifica flujo completo |
+| Etapa 2: Triage de solidez | `flujo_intents_triage_solidez.yaml` | `95-100%` test (`gpt-4.1-mini`) | Chequeo opcional barato con `3.5-flash-lite low` si se certifica flujo completo |
+| Etapa 3: Triage de factibilidad | `flujo_intents_triage_factibilidad.yaml` | **`100.00%` test (`24/24`)** con `gemini-3.5-flash-lite (low)` sin GEPA (`A0.3`) | Resuelto en 100% Gemini (techo absoluto) |
+| **Etapa 4: Fast Gate (regla determinista)** | **`flujo_intents_fast_gate_rule_v1.yaml`** | Techo Gemini **`88.00%`** (`3.5-flash-lite med`, `G1.1b`, `$3.86/1k`) vs techo multi-proveedor **`93.33%`** (`haiku-5-5 high`, `E1.1c`, `0Y/5N`, `$1.21/1k`) | **Cuello de botella principal — objetivo de Fase 1 y Fase 2** |
+
+Hueco sin explorar en Etapa 4 (`flujo_intents_fast_gate_rule_v1.yaml`):
+nunca se evaluo **Gemini Gen 4** (`4-hydrogen`, `4-neon`, `4-carbon`) como
+estudiante (`G5.1b` fue omitido), ni `3.8-flash` en `low` (solo `medium` en
+`G5.1a`, que saturo `Val 96.67%` y cayo a `Test 85.00%` con `24` fallbacks de
+parseo DSPy).
+
+Hipotesis de Fase 1 (sin profesor):
+- **H1 (estudiante economico Gen 4 / 3.8):** `gemini-4-hydrogen (low/med)` o
+  `gemini-3.8-flash (low)` superan el `88.00%` de `3.5-flash-lite` o dejan
+  margen limpio en `Val <= 92%` para justificar GEPA con `4-neon`/`4-carbon` en
+  Fase 2.
+- **H2 (techo puro Gen 4 sin profesor):** escalar a `gemini-4-hydrogen (xhigh)`,
+  `gemini-4-neon (xhigh)` o `gemini-4-carbon (high)` (con `LLM_MAX_TOKENS_TASK=65536`)
+  permite cerrar la brecha de `+5.33 pp` frente a `haiku-5-5 high` (`93.33%`)
+  sin necesidad de profesor, o confirma que el techo del test (`~93-95%`) es
+  estructural del dataset (`D-015c`).
+
+---
+
+## 2. Invariantes y reglas operativas (normativo)
+
+- **Stack congelado:** `MUST` ejecutarse con el `.venv` actual (`dspy==3.5.0`,
+  `gepa==0.1.4`, `litellm==1.108.5`, `openai==3.57.0`) sobre
+  `dspy_gepa_poc/configs/flujo_intents_fast_gate_rule_v1.yaml` sin modificar el
+  YAML ni `dspy_gepa_poc/.env`.
+- **Desbloqueo `SPEC-130` en tarea:** toda corrida con `3.8-flash` o Gemini
+  Gen 4 como tarea `MUST` fijar `LLM_MAX_TOKENS_TASK=65536` y `LLM_TIMEOUT=900`
+  para evitar truncamientos `presupuesto.task` en niveles `high`/`xhigh`.
+- **Tope duro de Fase 1 (`$20.00 USD`):** tras cada brazo se `MUST` contabilizar
+  el costo real acumulado en `DEFAULT_PRICING` 2027 (`cost_from_usage`) antes de
+  lanzar el siguiente brazo, garantizando que el acumulado total no cruce
+  `$20.00 USD`.
+- **Desglose obligatorio por ficha:** cada brazo `MUST` registrar `Val` (si
+  aplica), `Test`, `Color (n/30)`, `AI all (n/30)`, `AI P5=Si (n/13)`,
+  confusiones `Negro->Rojo` / `Rojo->Negro`, llamadas reales vs esperadas
+  (fallbacks DSPy), `in/out` promedio, costo real USD (2027 y dic-2026 si
+  `3.8-flash`), `Prod / 1k`, fallas y `429`.
+- **Vigilancia preventiva cada 4 minutos:** durante cada corrida en curso se
+  `MUST` ejecutar una sonda preventiva cada **4 minutos (`240s`)** para
+  anticipar bloqueos, `429`, truncamientos `presupuesto.task`, timeouts o
+  fallbacks excesivos de parseo DSPy y abortar antes de desperdiciar presupuesto.
+
+---
+
+## 3. Diseno de Fase 1 y puertas de decision
+
+### Tanda 1A — Candidatos a estudiante (`val=60 + test=30`, `baseline_only` completo)
+Necesita ambos splits (`Val` y `Test`) para evaluar tanto calidad como gradiente
+disponible (`Base Val <= 92%`) de cara a Fase 2 con profesor.
+
+| Brazo | Modelo (`TASK`) | `effort` | Split | Tarifa 2027 (dic-26) | Est. USD (2027) | Proposito |
+|---|---|---|---|---|---:|---|
+| **P1.1** | `gemini/gemini-3.8-flash` | `low` | `val+test` (90) | `$1.50/$7.50` (`$0.75/$3.75`) | `~$0.85` | Verificar si `low` elimina fallbacks de `G5.1a` y deja margen en `Val` |
+| **P1.2** | `gemini/gemini-4-hydrogen` | `low` | `val+test` (90) | `$1.50/$7.50` | `~$0.95` | Base economica Gen 4 como estudiante |
+| **P1.3** | `gemini/gemini-4-hydrogen` | `medium` | `val+test` (90) | `$1.50/$7.50` | `~$1.50` | `G5.1b` pendiente: contraste directo vs `3.8-flash med` (`G5.1a`) |
+| **P1.4** | `gemini/gemini-4-hydrogen` | `xhigh` | `val+test` (90) *(o `test=30` si `P1.3 > $2.20`)* | `$1.50/$7.50` | `~$2.50-$3.50` | Termometro Gen 4 en `xhigh` a mitad de tarifa que `4-neon` |
+
+### Tanda 1B — `4-neon` y `4-carbon` solos (`test=30` priorizado para techo puro)
+Como `4-neon` (`$3/$15`) y `4-carbon` (`$4/$20`) no entraran como estudiantes a
+GEPA (`~290` llamadas), se evaluan primero sobre `test=30` (`1/3` del costo) en
+orden de prioridad estricta bajo el remanente real del tope `$20.00 USD`:
+
+- **Prioridad 1 (obligatorios para responder la hipotesis central):**
+  - **P1.5:** `gemini/gemini-4-neon` (`xhigh`, `test=30`) — est. `~$2.00-$3.50`
+  - **P1.6:** `gemini/gemini-4-carbon` (`high`, `test=30`) — est. `~$3.00-$5.00`
+- **Prioridad 2 (ejecutables segun remanente exacto `< $20.00 USD` tras `P1.5` y `P1.6`):**
+  - **P1.7:** `gemini/gemini-4-neon` (`medium`, `test=30`) — est. `~$1.10-$1.60`
+  - **P1.8:** `gemini/gemini-4-carbon` (`medium`, `test=30`) — est. `~$1.70-$2.50`
+  - **P1.9** *(condicional)*: `gemini/gemini-3.8-flash` (`high`, `test=30`, est. `~$0.80`) o `val=60` del mejor brazo de `1B` si supera `93.33%`.
+
+### Gate Fase 1 -> Fase 2 (decision posterior con el usuario)
+Al cerrar Fase 1 dentro de `$20.00 USD`, se entregaran:
+1. Tabla completa de techo 100% Gemini (`3.5-flash-lite` vs `3.8-flash` vs `4-hydrogen` vs `4-neon` vs `4-carbon`) y comparativa ficha por ficha contra `haiku-5-5 high` (`93.33%`).
+2. Recomendacion de GO/NO-GO para Fase 2 (`T=4-hydrogen / 3.8-flash` + `R=4-neon / 4-carbon` con GEPA `budget=90`), indicando exactamente que par tiene gradiente real (`Base Val <= 92%`) y costo proyectado.
+
+---
+
+## 4. Registro de ejecucion y resultados (Fase 1)
+
+- Estado: **completado (`2026-12-08`, `10:19..12:51`, `6` brazos `P1.1..P1.6`, `$19.2226 USD` 2027 / `$18.3858 USD` dic-2026 <= `$20.00 USD`, `0` `429`, `0` `presupuesto.task`, `0` `filtro_salida`, `0` carpetas huerfanas).**
+- Invariantes verificados: `LLM_MAX_TOKENS_TASK=65536`, `LLM_TIMEOUT=900`, stack congelado (`dspy==3.5.0`, `gepa==0.1.4`, `litellm==1.108.5`, `openai==3.57.0`), sonda preventiva cada 4 minutos activa en toda corrida.
+
+### 4.1 Tabla consolidada Fase 1 vs referencias (`flujo_intents_fast_gate_rule_v1.yaml`)
+
+| Brazo | Modelo (`TASK`) | `effort` | Split | Val (60) | Test (30) | Color (30) | `AI(all)` | `AI(P5=Si)` (13) | `N->R` / `R->N` | Calls (`extra`) | Tok/c (`in / out`) | Costo USD (2027 / dic26) | `Prod / 1k` (2027 / dic26) | Duracion |
+|---|---|---|---|---:|---:|---:|---:|---:|---|---|---|---:|---:|---:|
+| *Ref `E1.1c`* | *`claude-haiku-5-5`* | *`high`* | *GEPA `0Y/5N`* | *92.16%* | ***93.33%*** `[91.7..95.0]` | *91.33%* | *95.33%* | *96.92%* | *`0` / `0.4`* | *-* | *7,035 / 1,008* | *-* | ***`$1.21`*** | *-* |
+| *Ref `G1.1b`* | *`gemini-3.5-flash-lite`* | *`medium`* | *GEPA `N=5`* | *89.50%* | *88.00%* `[86.7..90.0]` | *83.33%* | *92.67%* | *83.08%* | *`2.2` / `0`* | *-* | *4,229 / 1,036* | *-* | *`$3.86`* | *-* |
+| *Ref `G5.1a`* | *`gemini-3.8-flash`* | *`medium`* | *`val+test`* | *96.67%* | *85.00%* | *80.00%* | *90.00%* | *76.92%* | *`3` / `0`* | *114/90 (`+24`)* | *4,017 / 1,600* | *`$2.06` / `$1.03`* | *`$18.02` / `$9.01`* | *-* |
+| **P1.1** | `gemini/gemini-3.8-flash` | `low` | `val+test`* | 96.67%* | **86.67%** | 80.00% (24/30) | 93.33% | 84.62% (11/13) | `2` / `0` | **58/30 (`+28`)** | 4,074 / 458 | `~$1.66`* / `~$0.83`* | `$18.45` / `$9.23` | `9m18s` |
+| **P1.2** | `gemini/gemini-4-hydrogen` | `low` | `val+test` | 97.50% | **91.67%** | 86.67% (26/30) | **96.67%** | 92.31% (12/13) | `1` / `0` | **90/90 (`0`)** | 4,198 / 460 | `$0.8776` | **`$9.75`** | `7m19s` |
+| **P1.3** | `gemini/gemini-4-hydrogen` | `medium` | `val+test` | **98.33%** | **91.67%** | **90.00%** (27/30) | 93.33% | 92.31% (12/13) | `1` / `0` | **90/90 (`0`)** | 4,226 / 1,013 | `$1.2543` | **`$13.94`** | `11m36s` |
+| **P1.4** | `gemini/gemini-4-hydrogen` | `xhigh` | `test` (30) | - | **91.67%** | **90.00%** (27/30) | 93.33% | 92.31% (12/13) | `1` / `0` | **30/30 (`0`)** | 4,311 / **10,843** | `$2.6336` | `$87.79` | `30m24s` |
+| **P1.5** | **`gemini/gemini-4-neon`** | **`xhigh`** | `test` (30) | - | **`95.00%`** | **`93.33%`** (28/30) | **`96.67%`** | **`100.00%`** (13/13) | **`0` / `0`** | **30/30 (`0`)** | 4,311 / 10,819 | `$5.2567` | **`$175.22`** | `23m27s` |
+| **P1.6** | `gemini/gemini-4-carbon` | `high` | `test` (30) | - | **`95.00%`** | **`93.33%`** (28/30) | **`96.67%`** | **`100.00%`** (13/13) | **`0` / `0`** | **30/30 (`0`)** | **6,780** / 11,205 | `$7.5368` | `$251.23` | `59m27s` |
+
+*\* `P1.1` ejecuto `Val` (`58.0/60 = 96.67%`, est. `~$1.11` 2027 / `~$0.55` dic-26) y `Test` (`26.0/30 = 86.67%`, `$0.5536` 2027 / `$0.2768` dic-26) en dos corridas separadas tras corregir un atributo de resumen del runner. En `P1.5` hubo reintentos transitorios de LiteLLM con 4 hilos absorbidos sin `429`, sin costo extra y con `0` casos `NE`. Los brazos `P1.7..P1.9` no se lanzaron para respetar el tope duro de `$20.00 USD` (remanente `$0.78 USD`).*
+
+### 4.2 Auditoria de errores ficha por ficha (`test=30`)
+
+| Ficha (`case_id`) | `P1.1` (`3.8 low`) | `P1.2` (`4-hyd low`) | `P1.3` (`4-hyd med`) | `P1.4` (`4-hyd xhigh`) | `P1.5` (`4-neon xhigh`) | `P1.6` (`4-carbon high`) | Lectura tecnica |
+|---|---|---|---|---|---|---|---|
+| `TC-A-04` | `am->ro` (`p5:no->si`) | `am->ro` (`p5:no->si`) | `am->ro` (`p5:no->si`) | `am->ro` (`p5:no->si`) | `am->ro` (`p5:no->si`) | `am->ro` (`p5:no->si`) | **Fallo unanime `6/6`** (revisar ambiguedad en `p5` del gold/regla) |
+| `TC-EXT-03` | `ro->am` | `ro->am` | `ro->am` | `ro->am` | `ro->am` | `ro->am` | **Fallo unanime `6/6`** (revisar conteo/gold) |
+| `TC-R-01` | OK | OK | `col OK`, `ai:no->si` (`p5=no`) | `col OK`, `ai:no->si` (`p5=no`) | `col OK`, `ai:no->si` (`p5=no`) | `col OK`, `ai:no->si` (`p5=no`) | **Artefacto deuda `D-015c`** (`color` correcto; gold `ai` aproximado en `P5=No`) |
+| `TC-N-06` | `ne->ro` (`ai:si->no`) | `ne->ro` (`ai:si->no`) | `ne->ro` (`ai:si->no`) | `ne->ro` (`ai:si->no`) | **RESUELTA** | **RESUELTA** | **Diferencial real de `4-neon`/`4-carbon`:** lleva `AI(P5=Si)` a `13/13 (100%)` |
+| `TC-EXT-04` | `am->ve` | `am->ve` | **RESUELTA** | **RESUELTA** | **RESUELTA** | **RESUELTA** | Resuelta al subir de `4-hyd low` a `medium` |
+| `TC-N-04` / `TC-EXT-02` | `ne->ro` / `am->ve` | **RESUELTAS** | **RESUELTAS** | **RESUELTAS** | **RESUELTAS** | **RESUELTAS** | Salto limpio de `3.8-flash` a Gen 4 (`4-hydrogen`) |
+
+### 4.3 Conclusiones de Fase 1 y Gate hacia Fase 2
+
+1. **`gemini-4-neon (xhigh)` y `gemini-4-carbon (high)` SI superan las marcas previas de `flujo_intents` sin profesor — y alcanzan el techo practico del dataset (`95.00%`, `Color 93.33%`, `AI P5=Si 100%`, `0` `Negro<->Rojo`):**
+   - Ambos superan la media de `claude-haiku-5-5 high` (`93.33%`, `Color 91.33%`, `AI P5=Si 96.92%`) e igualan su techo maximo individual (`95.00%`), resolviendo `TC-N-06` y logrando **`13/13 (100%)`** en `alto_impacto (P5=Si)`.
+   - Entre ambos topes de gama, **`4-neon xhigh` domina estrictamente a `4-carbon high`**: identico resultado ficha por ficha, **`-30%` de costo (`$175.22/1k` vs `$251.23/1k`)** y **`2.5x` mas rapido (`23 min` vs `59 min`)**, porque `4-carbon` tokeniza el espanol `1.57x` mas denso (`6,780` vs `4,311` in/call) ademas de cobrar `$4/$20` vs `$3/$15`.
+2. **`gemini-4-hydrogen (medium)` es el nuevo ganador operativo 100% Gemini de equilibrio calidad/costo (`91.67%`, `Color 90.0%`, `$13.94/1k`):**
+   - Rompe en **`+3.67 pp`** el techo previo 100% Gemini (`3.5-flash-lite med` `88.00%`), supera a `claude-sonnet-5-5 med` (`88.33%`, `$18.38/1k`) por **`+3.34 pp`** a menor costo, y opera con **`0` fallbacks de parseo DSPy (`90/90`)**.
+   - `4-hydrogen (low)` logra el mismo `91.67%` global (`Color 86.67%`, `AI all 96.67%`) por `$9.75/1k`. En contraste, **`4-hydrogen (xhigh)` queda descartado (`MUST NOT`)**: empata exactamente las mismas 4 fichas de `medium` multiplicando el output **`10.7x`** (`10,843` out/call) y el costo **`6.3x`** (`$87.79/1k`).
+3. **`gemini-3.8-flash` queda descartado en Etapa 4 (`MUST NOT`):**
+   - En `low` (`P1.1`: `Test 86.67%`, **`28/30` fallbacks DSPy**, `$18.45/1k`) y `medium` (`G5.1a`: `Test 85.00%`, `24/90` fallbacks, `$18.02/1k`) rinde por debajo de `3.5-flash-lite` (`88.00%`) y `4-hydrogen low` (`91.67%`, `$9.75/1k`) duplicando llamadas por fallos de parseo `ChatAdapter -> JSONAdapter`.
+4. **Decision Gate Fase 1 -> Fase 2: `NO-GO` para GEPA con profesores `4-neon`/`4-carbon` sobre `3.8-flash` o `4-hydrogen` en `flujo_intents_fast_gate_rule_v1.yaml`:**
+   - Todos los candidatos a estudiante saturan `Val` en baseline puro: `3.8-flash low` (`96.67%`), `4-hydrogen low` (`97.50%`), `4-hydrogen medium` (`98.33%`, `AI P5=Si 28/28 = 100%`). Con solo `1-2` fichas de margen sobre `60`, GEPA carece de gradiente util y repetiria el sobreajuste probado en `F0..F3` gastando `$15-$30 USD` sin ganancia.
+
+### 4.4 Proximos pasos de mayor retorno (si se decide invertir una Fase 2 acotada)
+
+En lugar de lanzar GEPA sobre un `Val` al `98.3%`, cuatro frentes concretos con alto ROI:
+1. **Curva `4-neon (medium)` y `4-neon (high)` sobre `test=30` (est. `~$3.50-$5.50 USD` ambos):** determinar si `4-neon` ya alcanza el `95.00%` (`TC-N-06` resuelta) en `medium` o `high` a `1/5`–`1/8` del costo y latencia de `xhigh` (`$175/1k`).
+2. **Estabilidad `N=3` (`test=30`)** sobre `4-hydrogen (medium)` (`~$1.25` x2 extra) y/o el punto ganador de `4-neon` para cuantificar varianza real bajo `temperature=1.0` (`SPEC-125`).
+3. **Auditoria de gold (`TC-A-04`, `TC-EXT-03` y deuda `D-015c` en `TC-R-01`):** 6/6 modelos Gemini marcaron igual `TC-A-04` y `TC-EXT-03`; revisar esos 3 casos define el techo real alcanzable del holdout (`$0`).
+4. **Certificacion 100% Gemini de Etapa 1 (`intake`) y Etapa 2 (`triage_solidez`) con `3.5-flash-lite (low)` (`baseline_only`, `~$0.05 USD` ambas):** deja cerrado el blueprint completo de las 4 etapas de `flujo_intents` sin Anthropic.

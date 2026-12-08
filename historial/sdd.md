@@ -71,6 +71,20 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-08 — Fase 1 Flujo de Intents 100% Gemini (`flujo_intents_fast_gate_rule_v1`, sin profesor, `$19.22 USD`)
+
+- **Ejecucion limpia (`6` brazos `P1.1..P1.6` con `LLM_MAX_TOKENS_TASK=65536`, `LLM_TIMEOUT=900`, sonda preventiva cada 4 min, `$19.2226 USD` 2027 / `$18.3858 USD` dic-2026 <= `$20.00 USD`, `0` `429`, `0` `presupuesto.task`, `0` `filtro_salida`, `0` carpetas huerfanas):**
+  - `P1.5` (`gemini-4-neon xhigh`, `test=30`, `$5.2567`) y `P1.6` (`gemini-4-carbon high`, `test=30`, `$7.5368`) empatan bit a bit en **`95.00%` Test (`Color 93.33% [28/30]`, `AI P5=Si 100.00% [13/13]`, `0` `Negro<->Rojo`)**, superando la media de `haiku-5-5 high` (`93.33%`) sin profesor. `4-neon xhigh` domina a `4-carbon high` (`-30%` costo `$175.22` vs `$251.23/1k`, `2.5x` mas rapido; `4-carbon` tokeniza `1.57x` mas denso el espanol: `6,780` vs `4,311` in/call).
+  - `P1.2`/`P1.3` (`gemini-4-hydrogen low/medium`, `val+test`, `$0.88`/`$1.25`, `0` fallbacks DSPy) fijan el nuevo punto operativo 100% Gemini en **`91.67%` Test** (`Color 90.00%` en `medium` a `$13.94/1k`; `+3.67 pp` sobre `3.5-flash-lite med` `88.00%` y `+3.34 pp` sobre `sonnet-5-5 med` `88.33%`). `P1.4` (`4-hydrogen xhigh`, `$2.63`) empata exactamente a `medium` (`91.67%`) con `10.7x` output (`10,843` out/call, `$87.79/1k`) -> descartado.
+  - `P1.1` (`gemini-3.8-flash low`, `Val 96.67%`, `Test 86.67%`, **`28/30` fallbacks DSPy**, `$18.45/1k` 2027 / `$9.23` dic-26) confirma descarte de `3.8-flash` en Etapa 4 junto a `G5.1a`.
+  - **Auditoria de errores:** `6/6` modelos fallan identicamente `TC-A-04` y `TC-EXT-03`; `TC-R-01` acierta el color y solo pierde `0.5` por el gold aproximado de `D-015c` (`P5=No`); `TC-N-06` es el diferencial que resuelven `4-neon xhigh` y `4-carbon high`.
+  - **Gate Fase 1 -> Fase 2:** `NO-GO` para GEPA sobre `3.8-flash` o `4-hydrogen` en `fast_gate_rule_v1` porque saturan `Val` en baseline (`96.67%-98.33%`); siguientes pasos recomendados: `4-neon medium/high`, estabilidad `N=3` y auditoria de las 3 fichas limite.
+- **Documentacion SSOT:** creado `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md` e indexado en `00-INDEX.md`.
+- **[SDD-Check]:**
+  - **Specs / docs tocados:** `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`, `00-INDEX.md`, `historial/sdd.md` (sin cambios de codigo, configs YAML ni `.env`).
+  - **Verificacion:** `0` carpetas huerfanas en `dspy_gepa_poc/results/runs/`, `0` `429`, `0` truncamientos `presupuesto.task`, gasto total `$19.2226 USD <= $20.00 USD` (`SPEC-125`, `SPEC-130`).
+  - **Deuda arrastrada:** refuerza evidencia sobre `D-015c` (`TC-R-01` gold aproximado `P5=No`) y senala revisar `TC-A-04` / `TC-EXT-03`.
+
 ### 2026-12-08 — Cierre definitivo `45/45` del programa `A0..A1` / `B0..B1` (`B1.3b` completado a `N=5`)
 
 - **Ejecucion de cierre (`+2` seeds de `B1.3b`, `$1.3943 USD`, `0` fallas, `0` `429`, `0` truncamientos `presupuesto.reflection`, `0` `filtro_salida`):**
