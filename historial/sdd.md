@@ -71,6 +71,21 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-08 — Extension `E5.4` Anthropic en Etapa 4 Fast Gate (`sonnet-5-5 xhigh` + `rule_zs_predict_v1` = nuevo techo multi-proveedor `95.00% SD=0.00`, `$12.21/1k`)
+
+- **Ejecucion limpia (`8` evaluaciones `baseline` `A1..A3` + `S1` x3 + `S2` + `S3`, `$3.1823 USD`, `LLM_MAX_TOKENS_TASK=32000`, `0` fallbacks DSPy, `0` `429`, `0` `filtro_salida`, `0` carpetas huerfanas):**
+  - **`claude-sonnet-5-5 (xhigh)` + `flujo_intents_fast_gate_rule_zs_predict_v1.yaml` (`S1`, `N=3`):** **`95.00% [95.00..95.00]` (`SD 0.00`)**, `Color 93.33% (28/30 en 3/3)`, `AI(P5=Si) 100.00% (39/39)`, `0/3` `Negro->Rojo`, `in/out = 2,389 / 743`, **`Prod $12.21/1k`** (`89s`) — supera en `+5.00 pp` y `-53.6%` de costo al mismo `sonnet-5-5 xhigh` sobre `rule_v1` (`S2`: `90.00%`, `1 N->R`, `$26.34/1k`) y desplaza a `gemini-4-neon low` (`$15.82/1k`, `133s`) como nuevo campeon multi-proveedor en el techo `95.00% SD=0.00`.
+  - **Umbral de thinking y contraste por proveedor:** `sonnet-5-5 (high)` apenas activa thinking adaptativo (`326-574` out/c -> `88.33%`/`86.67%`, `2-3 N->R`) y satura `Val` en `97.50%` (`S3`, `AI P5=Si 28/28 = 100%`), cerrando `GEPA T=sonnet-5-5 high + R=gemini-4-neon high` como **NO-GO**. Por su parte, `haiku-5-5 (high)` cae a `85.00%` en `zs_predict_v1` (`A3`, `2 R->N`), confirmando que solo el modelo liviano necesita `rule_v1` (`93.33%`, `$1.21/1k`), mientras que los modelos de frontera razonadores (Gemini Gen 4 y Sonnet 5.5 `xhigh`) maximizan calidad y costo en `rule_zs_predict_v1`.
+  - **Docs actualizados (doc-only):** `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`, `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md` y `historial/sdd.md`.
+
+```
+[SDD-Check]
+- Entregable: registro de Extension E5.4 (8 evaluaciones baseline Anthropic en Fast Gate, incl. sonnet-5-5 xhigh N=3 en rule_zs_predict_v1)
+- Invariantes: stack congelado, LLM_MAX_TOKENS_TASK=32000, sonda preventiva 4 min activa, .env y codigo intactos, 0 fallbacks / 0 429 / 0 filtro_salida / 0 carpetas huerfanas (doc-only: sin cambios de codigo)
+- Specs / SSOTs: SPEC-102, SPEC-103, docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md, docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md
+- Deuda arrastrada: sin cambios (permanecen abiertas las listadas en la tabla superior, incl. D-015c)
+```
+
 ### 2026-12-08 — Cierre Fase 3 Flujo de Intents 100% Gemini (ablacion YAML + `N=3`, `$5.41 USD`, promocion `flujo_intents_fast_gate_rule_zs_predict_v1.yaml`)
 
 - **Ejecucion limpia (`16` corridas `C1..C8` + seeds `N=3`, `$5.4052 USD`, `0` fallbacks DSPy, `0` `429`, `0` truncamientos, `0` `filtro_salida`, `0` carpetas huerfanas; acumulado programa completo `$30.9216 USD` 2027 / `$30.0848 USD` dic-2026):**

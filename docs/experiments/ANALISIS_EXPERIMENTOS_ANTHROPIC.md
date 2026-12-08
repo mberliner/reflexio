@@ -4,14 +4,12 @@ SSOT de analisis consolidado, comparativa de calidad/estabilidad/costos
 (optimizacion vs produccion) y guia prescriptiva de configuracion para modelos
 `anthropic/` en `dspy_gepa_poc` y `gepa_standalone`.
 
-- **Fecha de corte:** 2026-12-03 (`109` corridas de optimizacion + `2`
-  evaluaciones diagnosticas en `E1`, `E2`, `E3a`, `E4.1`..`E4.4`, `E5.1`,
-  piloto `E5.2`, `E5.3` y `E6.1`; gasto real acumulado **`$25.12 USD`** en
-  corridas + **`$0.13 USD`** validacion cruzada `E4.4` + **`$1.65 USD`**
-  piloto `baseline_only` `E5.2` = **`$26.91 USD`**, recalculado el `2026-12-06`
-  tras corregir `gpt-4.1-mini` a `$0.40/$1.60` (`+$0.84 USD` en los brazos
-  hibridos `E3a`, `E4.1` y `E4.2`); stack congelado `dspy==3.5.0`,
-  `gepa==0.1.4`, `litellm==1.108.5`, `openai==3.57.0`).
+- **Fecha de corte:** 2026-12-08 (`109` corridas de optimizacion + `2`
+  evaluaciones diagnosticas en `E1`..`E6.1` = **`$26.91 USD`** recalculados el
+  `2026-12-06` + Extension `E5.4` del `2026-12-08` con `8` evaluaciones
+  `baseline` en Fast Gate = **`$3.18 USD`** -> acumulado **`$30.09 USD`**;
+  stack congelado `dspy==3.5.0`, `gepa==0.1.4`, `litellm==1.108.5`,
+  `openai==3.57.0`).
 - **Separacion de SSOTs (sin duplicacion):**
   - Diseno de brazos, hipotesis, comandos, tablas crudas por brazo y
     trazabilidad de `Run IDs`: `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`.
@@ -281,6 +279,43 @@ nuevas con modelos Anthropic:
   `28/28` corridas** con `haiku-5-5` y alcanza `93.33%` (`E1.1c`). Esto vuelve
   innecesario invertir `~$9.90-$10.80` en `E6.2`/`E6.3` salvo requerimiento
   explicito de mantener la firma directa legacy.
+
+### 4.6 Extension `E5.4` (`2026-12-08`): `sonnet-5-5 (xhigh)` en `rule_zs_predict_v1` como nuevo techo multi-proveedor (`95.00%`, `SD = 0.00`)
+
+Al evaluar `claude-sonnet-5-5` (`high` y `xhigh`) y `claude-haiku-5-5 (high)`
+sobre la nueva config promovida `flujo_intents_fast_gate_rule_zs_predict_v1.yaml`
+vs `rule_v1` (trazabilidad completa en `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`,
+`$3.18 USD`, `0` fallbacks, `0` `filtro_salida`), emergieron tres hallazgos clave:
+
+- **Umbral de activacion de thinking en `sonnet-5-5` (`high` vs `xhigh`):**
+  igual que en `medium` (`E5.2`: `88.33%`, `463` out/c), en `high` el modelo
+  casi no activa thinking adaptativo (`326` out/c en `zs_predict_v1` ->
+  `88.33%`; `574` out/c en `rule_v1` -> `86.67%`) y falla `2-3` casos `Negro`.
+  Al subir a **`xhigh`**, el output se duplica (`743` out/c en `zs_predict_v1`,
+  `1,243` en `rule_v1`) y resuelve todos los `Negro`.
+- **Interferencia de few-shots en frontera vs calibracion en modelo liviano:**
+  - **`claude-sonnet-5-5 (xhigh)` + `rule_zs_predict_v1` (`N=3`):** alcanza
+    **`95.00% [95.00..95.00]` (`SD = 0.00`)**, **`Color 93.33% (28/30 en 3/3)`**,
+    **`AI P5=Si = 100.00% (39/39)`**, **`0/3` `Negro->Rojo`** por
+    **`$12.21 / 1k fichas`** (`89s`). Supera en **`+5.00 pp`** y **`-53.6%` de
+    costo** al mismo `sonnet-5-5 (xhigh)` en `rule_v1` (`90.00%`, `1 N->R`,
+    `$26.34/1k`, `160s`), y se convierte en el **nuevo campeon multi-proveedor
+    en el techo estructural `95.00% SD=0.00`** (`-22.8%` mas barato y `1.5x` mas
+    rapido que `gemini-4-neon low` en `zs_predict_v1`: `$15.82/1k`, `133s`).
+  - **`claude-haiku-5-5 (high)` + `rule_zs_predict_v1` (`N=1`):** cae **`-8.33 pp`**
+    (`85.00%`, `$0.83/1k`, `2 Rojo->Negro`) frente a `rule_v1` (`E1.1c`:
+    `93.33%`, `$1.21/1k`): a diferencia de los modelos razonadores de frontera
+    (`sonnet-5-5 xhigh` y Gemini Gen 4), `haiku-5-5` necesita las demos `k=8` +
+    `cot` de `rule_v1` para calibrar severidad.
+- **Gate GEPA `T=sonnet-5-5 (high)` + `R=gemini-4-neon (high)` cerrado como
+  `NO-GO`:** el chequeo `S3` sobre `Val=60` en `rule_zs_predict_v1` dio
+  **`97.50%` (`Color 95.0%`, `AI P5=Si = 28/28 = 100%`)**, dejando cero
+  gradiente `Negro` para GEPA y haciendo innecesario optimizar cuando
+  `sonnet-5-5 (xhigh)` zero-shot ya clava `95.00% SD=0.00`.
+- **Regla operativa actualizada en Etapa 4 (`Fast Gate`, multi-proveedor):**
+  - **Costo minimo (`$1.21/1k`, `93.33%`):** `claude-haiku-5-5 (high)` + `flujo_intents_fast_gate_rule_v1.yaml`.
+  - **Techo absoluto `95.00% SD=0.00` (`0` fuga `Negro`, `$12.21/1k`):** **`claude-sonnet-5-5 (xhigh)` + `flujo_intents_fast_gate_rule_zs_predict_v1.yaml`** (sin GEPA).
+  - **Despliegue 100% Gemini (sin Anthropic):** ver `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md` (`4-hydrogen low` `$7.52/1k` `93.89%` `0 N->R` / `4-neon low` `$15.82/1k` `95.00% SD=0.00`).
 
 ---
 

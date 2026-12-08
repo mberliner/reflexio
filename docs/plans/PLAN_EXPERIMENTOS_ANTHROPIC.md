@@ -9,8 +9,8 @@ subproyectos (`dspy_gepa_poc` y `gepa_standalone`).
 > transversal, la comparativa de costos de optimizacion vs produccion y la matriz
 > de decision consolidada viven en `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`.
 
-Estado: Programa 100% completado (`E1`, `E2`, `E3a`, `E4.1`..`E4.4`, `E5.1`..`E5.3`, `E6.1`: 109 corridas + 2 auditorias = $26.91 USD recalculados el `2026-12-06` con `gpt-4.1-mini` a `$0.40/$1.60`, `+$0.84` sobre `$26.07` originales; `D-039b` cerrada); `E3b`, `E5.2` GEPA y `E6.2`/`E6.3` cerrados por gate
-Fecha base de datos: 2026-12-03 (incluye resultados completos de E1, E2, E3a, E4.1/E4.2/E4.3/E4.4, E5.1/piloto E5.2/E5.3 y E6.1)
+Estado: Programa 100% completado (`E1`, `E2`, `E3a`, `E4.1`..`E4.4`, `E5.1`..`E5.3`, `E6.1`: 109 corridas + 2 auditorias = `$26.91 USD` + Extension `E5.4` del `2026-12-08`: 8 evaluaciones `baseline` = `$3.18 USD`; acumulado `$30.09 USD`; `D-039b` cerrada); `E3b`, `E5.2`/`E5.4` GEPA y `E6.2`/`E6.3` cerrados por gate
+Fecha base de datos: 2026-12-08 (incluye E1..E6.1 del 2026-12-03 + Extension E5.4 del 2026-12-08 en Fast Gate `rule_zs_predict_v1` / `rule_v1`)
 Referencias SSOT:
 - Analisis consolidado, matriz de decision y costos de produccion (`E1` a `E6.1`): `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`
 - Matriz de soporte, `effort`, `thinking` y restricciones: `specs/SPEC-103-proveedor-anthropic.md` y `docs/LLM_CONFIG.md`
@@ -724,3 +724,26 @@ decision y bloque de resultados pendiente para activar tras `E1`.
   3. **Penalizacion de calidad y costo sin mejora:** desactivar thinking en `fast_gate_v1.yaml` bajo `Rob` **`-6.01 pp`** (`77.78%` vs `83.79%`) con fuerte sobreajuste (`gap +10.61 pp`, `3Y/0N`) y no recorto el costo (`$0.247` vs `$0.238/run`, porque DSPy `CoT` igual genera `681` out tok/call y las reflexiones subieron a `$0.171` vs `$0.159`).
   4. **Resolucion arquitectonica (contraste con `rule_derived`):** en `fast_gate_v1.yaml` (firma legacy directa), el LLM clasifica casos de personas directamente con la etiqueta `"Negro"`, disparando falsos positivos intermitentes del filtro de salida de Anthropic en `haiku-5-5`; en `flujo_intents_fast_gate_rule_v1.yaml` (arquitectura `rule_derived`, donde el LLM responde `P1..P5 + alto_impacto` y Python deriva el color `"Negro"`), el conteo de `filtro_salida` es **`0` en `28/28` corridas** (`Ref n=8`, `E1.1a/b/c n=15`, `E5.1 n=5`) con **`Rob 93.33%`**.
   5. **Gate `E6.2`/`E6.3`:** dado que `fast_gate_v1.yaml` (`test=4`, firma directa) queda superado tanto en calidad (`93.33%` vs `83.79%`) como en confiabilidad (`0` vs `23` rechazos) por `flujo_intents_fast_gate_rule_v1.yaml`, se recomienda **omitir `E6.2` (`~$4.20-$5.10`) y `E6.3` (`~$5.70`)** salvo requerimiento explicito de mantener la firma directa legacy sobre Anthropic (ahorro `~$9.90-$10.80 USD`).
+
+---
+
+### Extension `E5.4` (`2026-12-08`) — `claude-sonnet-5-5` (`high` / `xhigh`) y `haiku-5-5 (high)` sobre `rule_zs_predict_v1` vs `rule_v1` (`$3.1823 USD`, `8` evaluaciones `baseline`)
+
+- **Motivacion:** tras promover `dspy_gepa_poc/configs/flujo_intents_fast_gate_rule_zs_predict_v1.yaml` (Fase 3 de `PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`), se evaluo si `claude-sonnet-5-5` en `high` o `xhigh` rompe su techo de `E5.2` (`88.33%` en `medium`), si `haiku-5-5 (high)` tambien mejora en `zs_predict_v1`, y si `sonnet-5-5 (high)` deja gradiente en `Val` para GEPA con profesor `gemini-4-neon (high)`.
+- **Invariantes verificados:** stack congelado (`dspy==3.5.0`, `gepa==0.1.4`, `litellm==1.108.5`, `openai==3.57.0`), `LLM_MAX_TOKENS_TASK=32000`, `LLM_TIMEOUT=900`, `thinking=adaptive`, sonda preventiva cada 4 min activa, `.env` sin modificar, `0` fallbacks DSPy, `0` `429`, `0` `filtro_salida`, `0` carpetas huerfanas.
+- **Resultados `E5.4` (`2026-12-08`, `17:01..17:24`, `$3.1823 USD` totales = `$0.8557` tamiz `A1..A3` + `$2.3266` bloque `S1..S3`):**
+
+| Brazo | Modelo (`effort / thinking`) | Config YAML | Split | N | Score `[min..max]` | SD | Color | `AI(P5=Si)` | `N->R` / `R->N` | Tok/c (`in / out`) | Costo USD | `Prod / 1k` | Duracion |
+|---|---|---|---|---:|---|---:|---:|---:|---|---|---:|---:|---:|
+| **A1** | `claude-sonnet-5-5 (high / adaptive)` | `rule_zs_predict_v1` | `test` (30) | 1 | `88.33%` | - | 83.33% (25) | 84.62% (11/13) | `2` / `0` | 2,389 / 326 | `$0.2411` | `$8.04` | `42s` |
+| **A2** | `claude-sonnet-5-5 (high / adaptive)` | `rule_v1` | `test` (30) | 1 | `86.67%` | - | 83.33% (25) | 76.92% (10/13) | `3` / `0` | 6,955 / 574 | `$0.5896` | `$19.65` | `83s` |
+| **A3** | `claude-haiku-5-5 (high / adaptive)` | `rule_zs_predict_v1` | `test` (30) | 1 | `85.00%` | - | 80.00% (24) | 84.62% (11/13) | `0` / `2` | 2,389 / 1,190 | `$0.0250` | `$0.83` | `92s` |
+| **`S1` (`N=3`)** | **`claude-sonnet-5-5 (xhigh / adaptive)`** | **`rule_zs_predict_v1`** | **`test` (30)** | **3** | **`95.00%` `[95.00..95.00]`** | **0.00** | **93.33%** (84/90) | **100.00%** (39/39) | **`0` / `0`** | 2,389 / **743** | `$1.0988` | **`$12.21`** | **`89s`** |
+| **S2** | `claude-sonnet-5-5 (xhigh / adaptive)` | `rule_v1` | `test` (30) | 1 | `90.00%` | - | 86.67% (26) | 92.31% (12/13) | `1` / `0` | 6,955 / 1,243 | `$0.7903` | `$26.34` | `160s` |
+| **S3** *(gate)* | `claude-sonnet-5-5 (high / adaptive)` | `rule_zs_predict_v1` | `val` (60) | 1 | **`Val 97.50%`** (58.5/60) | - | 95.00% (57/60) | **100.00%** (28/28) | `0` / `0` | 2,159 / 297 | `$0.4375` | `$7.29` | `74s` |
+
+> **Trazabilidad por seed (`S1` `N=3`, misses unicos `TC-A-04`, `TC-EXT-03`, `TC-R-01` en `3/3`):**
+> - `S1`: `95.00%`, `in/out=2389/738`, `$0.3646`, `Prod $12.15/1k`, `87.3s`.
+> - `S1_s2`: `95.00%`, `in/out=2389/742`, `$0.3658`, `Prod $12.19/1k`, `89.9s`.
+> - `S1_s3`: `95.00%`, `in/out=2389/750`, `$0.3684`, `Prod $12.28/1k`, `88.9s`.
+> - **Decision de gate GEPA (`T=sonnet-5-5 high` + `R=gemini-4-neon high`):** **NO-GO definitivo** (`S3` dio `Val 97.50%` con `28/28 = 100%` en `AI P5=Si` -> cero gradiente `Negro` en `Val`, y `S1` sin profesor ya clava el techo `95.00% SD=0.00`).
