@@ -4,13 +4,13 @@
 > (`dspy_gepa_poc`, `flujo_intents_triage_factibilidad.yaml`) y `B0..B1`
 > (`gepa_standalone`, `rag_optimization.yaml`).
 > Trazabilidad operativa completa (`Run IDs`, ventanas horarias, gates y
-> runbook de continuacion): `docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`.
+> registro de cierre `45/45`): `docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`.
 
-Fecha de corte: `2026-12-07 23:07`
-Estado: **Bloque A 100% cerrado (`15/15` + `A0`); Bloque B `28/30` (`5/6` brazos a `N=5`, `B1.3b` en `N=3` con `+2` seeds pendientes para manana).**
+Fecha de cierre: `2026-12-08 08:23`
+Estado: **100% cerrado (`45/45` corridas + `A0`; Bloque A `15/15`, Bloque B `30/30` — `6/6` brazos a `N=5`).**
 Stack congelado: `dspy==3.5.0`, `gepa==0.1.4`, `litellm==1.108.5`, `openai==3.57.0` (`SPEC-130` `LLM_MAX_TOKENS_REFLECTION=65536`).
-Gasto real acumulado: **`$22.5312 USD`** (`$2.5246` Bloque A + `$20.0066` Bloque B; mas `~$0.03` de `A0` = `~$22.56 USD`, dentro del tope `$25.00 USD`).
-Incidentes tecnicos en las 43 corridas GEPA/DSPy: **`0` `429`, `0` truncamientos `presupuesto.reflection`, `0` `filtro_salida`, `0` carpetas huerfanas.**
+Gasto real acumulado: **`$23.9256 USD`** (`$2.5246` Bloque A + `$21.4009` Bloque B; mas `~$0.03` de `A0` = `~$23.96 USD`, dentro del tope `$25.00 USD`).
+Incidentes tecnicos en las 45 corridas GEPA/DSPy: **`0` `429`, `0` truncamientos `presupuesto.reflection`, `0` `filtro_salida`, `0` carpetas huerfanas.**
 
 ---
 
@@ -43,10 +43,10 @@ entre la capacidad de razonamiento del estudiante y la potencia del profesor**:
      estricto y elevan `Prod/1k` en `+35%` (`$0.494` vs `$0.365`).
    - En **`claude-haiku-5-5 low` (`RAG`)**: `E4.3` (`sonnet-5-5 med`: **`82.50%`**,
      `SD 6.89`, `gap +1.25`, `$0.422/run`) sigue siendo imbatible. Tanto `4-neon med`
-     (`72.50%`, `gap +7.50`, `N=5`) como `4-carbon med` (`66.67%`, `gap +13.75`, `1Y/2N`,
-     `N=3` parcial) sufren sobreajuste sobre `val=4` o no logran superar el baseline
-     alto de `haiku` (`70-81%`), aunque ambos operan con **`0` `filtro_salida`** en RAG
-     (y `4-neon` produjo el menor `Prod/1k` medido: `$0.171/1k`).
+     (`72.50%`, `SD 9.35`, `gap +7.50`, `N=5`) como `4-carbon med` (`70.00%`, `SD 6.12`,
+     `gap +6.50`, `2Y/3N`, `N=5`) sufren sobreajuste sobre `val=4` o no logran superar
+     el baseline alto de `haiku` (`68.8-81.3%`), aunque ambos operan con **`0`
+     `filtro_salida`** en RAG (y `4-neon` produjo el menor `Prod/1k` medido: `$0.171/1k`).
 3. **Dos hallazgos operativos clave de `A0` (`triage_factibilidad`):**
    - `gemini/gemini-3.5-flash-lite (low)` alcanza **`Val 95.83% (23/24)` y `Test 100.00% (24/24)`
      en zero-shot sin GEPA** (`~$0.01` de `baseline_only`), lo que en produccion lo vuelve
@@ -96,7 +96,7 @@ Dataset: `36/24/24` balanceado (`8/8/8` por clase), `max_metric_calls: 60`, `zer
 
 Dataset: `rag_qa.csv` (`9/4/2`), `max_metric_calls: 60`, prompt semilla `188` chars,
 `J=anthropic/claude-sonnet-5-5 (medium)` fijo en todos los brazos, `SD` poblacional
-(`pstdev`). Total ejecutado hoy: **`28/30` runs (`$20.0066 USD`)**.
+(`pstdev`). Total ejecutado: **`30/30` runs (`$21.4009 USD`)**.
 
 | Estudiante (`T`) | Brazo / Ref | Profesor (`R`) | N | Base | Opt | Rob `[min..max]` | SD | Gap | chg | $/run | Prod / 1k | Veredicto vs ancla mismo `T` |
 |---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
@@ -109,23 +109,21 @@ Dataset: `rag_qa.csv` (`9/4/2`), `max_metric_calls: 60`, prompt semilla `188` ch
 | `3.5-flash-lite low` | `B1.2b` | `4-carbon med (65536)` | **5** | 42.50 | 60.00 | 65.00 `[37.50..87.50]` | 16.58 | -5.00 | `4Y/1N` | `$0.935` | `$0.494` | Peor que `G4.1` (`-12.50 pp`, `SD 3.32x`, `2.4x` $) |
 | **`haiku-5-5 low`** | **`E4.3`** | **`sonnet-5-5 med`** | **5** | 74.75 | **83.75** | **82.50** `[75.00..92.50]` | **6.89** | **+1.25** | `5Y/0N` | **`$0.422`** | `$0.255` | **GANADOR GLOBAL RAG** *(ancla Anthropic)* |
 | `haiku-5-5 low` | `B1.3a` | `4-neon med (65536)` | **5** | 77.50 | 80.00 | 72.50 `[62.50..87.50]` | 9.35 | +7.50 | `5Y/0N` | `$0.549` | **`$0.171`** | Peor que `E4.3` (`-10.00 pp`, `gap +7.50`, `0` filt.) |
-| `haiku-5-5 low` | `B1.3b`* | `4-carbon med (65536)` | **3*** | 70.00 | 80.42 | 66.67 `[62.50..75.00]` | 5.89 | +13.75 | `1Y/2N` | `$0.660` | `$0.215` | Provisional (`N=3`): `-15.83 pp`, `2/3` sin cambio (`+2` manana) |
-
-*\* `B1.3b` quedo en `N=3` al corte coherente de la jornada (`23:07`); ver seccion 5 del plan para completar los `+2` seeds manana (`~$1.40 USD`).*
+| `haiku-5-5 low` | `B1.3b` | `4-carbon med (65536)` | **5** | 72.00 | 76.50 | 70.00 `[62.50..75.00]` | 6.12 | +6.50 | `2Y/3N` | `$0.675` | `$0.215` | Peor que `E4.3` (`-12.50 pp`, `3/5` sin cambio, `gap +6.50`) |
 
 ---
 
 ## 4. Validacion de `SPEC-130` (`LLM_MAX_TOKENS_REFLECTION=65536`) y seguridad
 
-- **`0` truncamientos `presupuesto.reflection` en `38/38` corridas con profesores Gemini 4**
-  (`10` en `triage_factibilidad` + `28` en `rag_optimization`, con hasta `9` llamadas de
+- **`0` truncamientos `presupuesto.reflection` en `40/40` corridas con profesores Gemini 4**
+  (`10` en `triage_factibilidad` + `30` en `rag_optimization`, con hasta `9` llamadas de
   reflexion por corrida en RAG).
 - **Costo real de `4-neon`/`4-carbon` mucho menor en prompts cortos que en `Fast Gate`:**
   en `RAG` (prompt semilla `188` chars), `4-neon med` promedia `2,100-2,400` out/call
-  (`$0.55-$0.60/run` incluyendo juez Sonnet `$0.25`) y `4-carbon med` `2,000-4,100` out/call
-  (`$0.66-$0.96/run`), sin ningun timeout a `LLM_TIMEOUT=900`.
+  (`$0.55-$0.60/run` incluyendo juez Sonnet `$0.25`) y `4-carbon med` `2,100-4,100` out/call
+  (`$0.68-$0.96/run`), sin ningun timeout a `LLM_TIMEOUT=900`.
 - **Seguridad (`filtro_salida`):** en `RAG` (politicas de RR. HH. neutras), `haiku-5-5 low`
-  registro **`0` rechazos en `8/8` corridas** con `4-neon` y `4-carbon`. En contraste, en
+  registro **`0` rechazos en `10/10` corridas** con `4-neon` y `4-carbon`. En contraste, en
   `triage_factibilidad` (fichas de riesgo regulatorio), `haiku-5-5 low` aborto en baseline
   (`7/20 = 35%`), confirmando que el gatillo de `filtro_salida` de Anthropic es el dominio
   sensible de las fichas/instrucciones de `flujo_intents`, no el hecho de usar un profesor
@@ -145,9 +143,12 @@ Dataset: `rag_qa.csv` (`9/4/2`), `max_metric_calls: 60`, prompt semilla `188` ch
 
 ---
 
-## 6. Pendiente para cierre definitivo (`45/45`)
+## 6. Estado de cierre (`45/45`) y extensiones opcionales
 
-Resta exclusivamente completar **`+2` seeds de `B1.3b`** (`haiku-5-5 low` x `4-carbon med`,
-est. `~$1.40 USD`, ~15 min) siguiendo la seccion 5.1 de
-`docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`. Las conclusiones de `A1`, `B1.1`,
-`B1.2` y `B1.3a` ya cuentan con `N=5` completo y no cambian.
+El programa quedo **100% cerrado el `2026-12-08`** al completar los `+2` seeds de `B1.3b`
+(`31c3acdc`, `a34467ba`, `+$1.3943 USD`, total `$23.9256 USD <= $25.00 USD`). El cierre de
+`B1.3b` en `N=5` (`Rob 70.00%`, `SD 6.12`, `2Y/3N`) mantiene intactas todas las
+conclusiones y la matriz de decision de la seccion 5. Las extensiones opcionales fuera de
+este presupuesto (`A1.4` con `gpt-5.4` en `triage_factibilidad`, `4-carbon effort=low` en
+`RAG` y ampliacion de `rag_qa.csv`) quedan registradas en la seccion 5.2 de
+`docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`.

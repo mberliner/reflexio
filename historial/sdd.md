@@ -71,6 +71,19 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-08 — Cierre definitivo `45/45` del programa `A0..A1` / `B0..B1` (`B1.3b` completado a `N=5`)
+
+- **Ejecucion de cierre (`+2` seeds de `B1.3b`, `$1.3943 USD`, `0` fallas, `0` `429`, `0` truncamientos `presupuesto.reflection`, `0` `filtro_salida`):**
+  - Nuevas corridas en `rag_optimization.yaml` (`T=anthropic/claude-haiku-5-5 low`, `R=gemini/gemini-4-carbon med 65536`, `J=anthropic/claude-sonnet-5-5 med`, `LLM_TIMEOUT=900`): `31c3acdc` (`08:03:27`, `Base 75.00%`, `Opt 62.50%`, `Rob 75.00%`, `chg=No`, `$0.5968`) y `a34467ba` (`08:23:00`, `Base 75.00%`, `Opt 78.75%`, `Rob 75.00%`, `chg=Si`, `$0.7975`).
+  - Consolidado `B1.3b` (`N=5`): `Base 72.00%`, `Opt 76.50%`, `Rob 70.00% [62.50..75.00]`, `SD 6.12`, `gap +6.50`, `2Y/3N`, `$0.675/run` (`$3.3753`), `Prod $0.215/1k`. Confirma que sobre `haiku-5-5 low` ningun profesor Gemini 4 supera a `E4.3` (`sonnet-5-5 med`: `82.50%`).
+  - Totales definitivos del programa: **`45/45` corridas + `A0`** (`15/15` Bloque A `$2.5246 USD`, `30/30` Bloque B `$21.4009 USD`, total **`$23.9256 USD`** + `~$0.03` `A0` = **`~$23.96 USD <= $25.00 USD`**), **`40/40`** corridas con profesores Gemini 4 sin truncamientos (`SPEC-130`), **`0`** carpetas huerfanas.
+- **Documentacion SSOT actualizada:**
+  - `docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md` y `docs/experiments/ANALISIS_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md` pasados a estado **100% completado (`45/45`)**.
+- **[SDD-Check]:**
+  - **Specs / docs tocados:** solo documentacion de experimentos, indice y log SDD (`docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`, `docs/experiments/ANALISIS_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`, `00-INDEX.md`, `historial/sdd.md`); sin cambios de codigo, configs YAML ni `.env`.
+  - **Verificacion:** `15/15` DSPy y `30/30` GEPA alineados entre disco y CSV (`0` carpetas huerfanas), `0` `429`, `0` `presupuesto.reflection`, `0` `filtro_salida`, gasto final `$23.9256 USD <= $25.00 USD`.
+  - **Deuda arrastrada:** ninguna nueva; cierre operativo `45/45` completado.
+
 ### 2026-12-07 — Cierre de jornada del programa `A0..A1` / `B0..B1` (profesores Gemini 4 en `Triage de Factibilidad` y `RAG Optimization`)
 
 - **Ejecucion limpia (`43/45` corridas + `3` `baseline_only`, `$22.53 USD` / `$25.00 USD` tope, `0` `429`, `0` truncamientos `presupuesto.reflection`, `0` carpetas huerfanas):**
