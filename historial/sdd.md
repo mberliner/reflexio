@@ -71,6 +71,21 @@ resolverse, se mueve a "Deuda resuelta" con la fecha y el cierre.
 
 ## Log de fases
 
+### 2026-12-08 — Cierre Fase 2 Flujo de Intents 100% Gemini (`10` corridas + auditoria, `$6.29 USD`, blueprint 4 etapas)
+
+- **Ejecucion limpia (`10` corridas `S1_intake`, `S2_solidez`, `P2.1`, `P2.2`, `P2.3` x2, `P2.4` x2, `P2.5` x2, `$6.2938 USD`, `0` `429`, `0` truncamientos, `0` `filtro_salida`, `0` carpetas huerfanas; total programa `$25.5164 USD` / `$24.6796 USD` dic-2026):**
+  - **Auditoria de fichas limite (`$0`):** `TC-R-01` confirmado como artefacto `D-015c` (`Color=Rojo` correcto; gold `ai=No` aproximado en `P5=No`); `TC-A-04` (conflicto regla `P5` vs "resolucion automatizada >= 55%") y `TC-EXT-03` (ambiguedad `P1`/`P2`) fallan `12/12` en Gen 4; `TC-N-06` es el diferencial real de razonamiento (override de denegacion de acceso en Paso 1).
+  - **Certificacion Etapas 1 y 2 (`$0.0424 USD`, `3.5-flash-lite low` sin GEPA):** `intake` `Val 100%` / `Test 96.67% (29/30)` (`$0.531/1k`), `triage_solidez` `Val 95%` / `Test 95.00% (19/20, 10/10 rechazos)` (`$0.462/1k`). Con `A0.3` (`factibilidad` `100%`), las 3 primeras etapas quedan certificadas 100% Gemini por `~$1.44/1k` combinadas.
+  - **Curva `4-neon` y estabilidad `N=3` en Etapa 4 (`test=30`, `temperature=1.0`, `SPEC-125`):**
+    - **`gemini-4-neon (low)` (`N=3`):** **`95.56%` `[93.33..96.67]`**, `SD 1.57`, `Color 92.22%`, `AI(P5=Si) 97.44%` (`38/39`), **`Prod $24.25/1k`** (`7.2x` mas barato que `xhigh`, rango disjunto arriba de `4-hyd med` por `+3.89 pp`).
+    - **`gemini-4-neon (medium)` (`N=3`):** **`95.00%` `[95.00..95.00]`**, **`SD 0.00`**, `Color 93.33%` (`28/30` en `3/3`), **`AI(P5=Si) 100.00%` (`39/39`, `0` `Negro<->Rojo`)**, **`Prod $34.94/1k`** (domina estrictamente a `4-neon xhigh` `$175.22/1k` y `4-carbon high` `$251.23/1k`; se omitio `4-neon high` ahorrando `~$3.50`).
+    - **`gemini-4-hydrogen (medium)` (`N=3`):** **`91.67%` `[91.67..91.67]`**, **`SD 0.00`**, `Color 90.00%`, `AI(P5=Si) 92.31%`, **`Prod $14.92/1k`** (tier equilibrado).
+- **Documentacion SSOT:** creado `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`; actualizados `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md` y `00-INDEX.md`.
+- **[SDD-Check]:**
+  - **Specs / docs tocados:** `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`, `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`, `00-INDEX.md`, `historial/sdd.md` (sin cambios de codigo, configs YAML ni `.env`).
+  - **Verificacion:** `0` carpetas huerfanas en `dspy_gepa_poc/results/runs/`, `0` `429`, `0` truncamientos `presupuesto.task`, estabilidad `N=3` verificada bajo `temperature=1.0`, gasto Fase 2 `$6.2938 USD` (total programa `$25.5164 USD`).
+  - **Deuda arrastrada:** confirma impacto concreto de `D-015c` (`TC-R-01`) y documenta ambiguedad en `TC-A-04` y `TC-EXT-03` para eventual curacion del gold de `SPEC-102`.
+
 ### 2026-12-08 — Fase 1 Flujo de Intents 100% Gemini (`flujo_intents_fast_gate_rule_v1`, sin profesor, `$19.22 USD`)
 
 - **Ejecucion limpia (`6` brazos `P1.1..P1.6` con `LLM_MAX_TOKENS_TASK=65536`, `LLM_TIMEOUT=900`, sonda preventiva cada 4 min, `$19.2226 USD` 2027 / `$18.3858 USD` dic-2026 <= `$20.00 USD`, `0` `429`, `0` `presupuesto.task`, `0` `filtro_salida`, `0` carpetas huerfanas):**

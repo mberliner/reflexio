@@ -99,4 +99,5 @@ Cada archivo de `docs/` actua como SSOT (single source of truth) para su dominio
 | Analisis: resultados consolidados y matriz de decision de profesores gama alta en Fast Gate (`F0`..`F3`, `budget=90` vs `180`) | `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md` |
 | Plan: experimentos de profesores Gemini 4 (`4-neon`, `4-carbon`) en Triage de Factibilidad y RAG (`A0..A1`, `B0..B1`, trazabilidad `Run IDs` y cierre `45/45`) | `docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md` |
 | Analisis: resultados consolidados y matriz de decision de profesores Gemini 4 en Triage de Factibilidad y RAG (`A0..A1`, `B0..B1`) | `docs/experiments/ANALISIS_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md` |
-| Plan: experimentos Flujo de Intents 100% Gemini (`3.8-flash` y Gen 4 `4-hydrogen`/`4-neon`/`4-carbon` en `fast_gate_rule_v1`, Fase 1 cerrada y Gate Fase 2) | `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md` |
+| Plan: experimentos Flujo de Intents 100% Gemini (`3.8-flash` y Gen 4 `4-hydrogen`/`4-neon`/`4-carbon`, Fase 1 + Fase 2 cerradas, `16` corridas + auditoria) | `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md` |
+| Analisis: blueprint 100% Gemini de las 4 etapas de `flujo_intents` (sin Anthropic, estabilidad `N=3` y matriz de decision) | `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md` |
