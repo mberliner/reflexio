@@ -198,18 +198,23 @@ metricas exactas, `filtro_salida` / `presupuesto` y costos reales.)*
 > prompts `~3.2k` chars vs `~6.6k` chars de `4-carbon`).
 
 ### 4.4 Fase B1 (expansion `N=5` en `rag_optimization.yaml`, reutilizando `B0` como seed 1)
-- Estado: **`B1.2` (`3.5-flash-lite low`, `10/10` runs acumulados) completado (`2026-12-07 20:03..21:05`); `B1.1` (`gpt-4.1-mini`) en ejecucion; `B1.3` (`haiku-5-5 low`) pendiente.**
+- Estado: **`B1.2` (`3.5-flash-lite low`, `10/10`) y `B1.1` (`gpt-4.1-mini`, `10/10`) completados; `B1.3` (`haiku-5-5 low`) en ejecucion.**
 
 | Brazo | Perfil (`T / R / J=sonnet-5-5 med`) | Estado | N | Base | Opt | Rob `[min..max]` | SD | Gap | chg | R calls / R out | $/run (sum) | Prod / 1k | Fallas / 429 | Ref mismo estudiante |
 |---|---|---|---:|---:|---:|---|---:|---:|---|---|---|---:|---|---|
+| Ref `n=14` | `gpt-4.1-mini / sonnet-5-5 med` | medido | 14 | 35.71 | 59.82 | 62.86 `[50.00..92.50]` | 10.43 | -3.04 | - | - | `$0.449` | `$0.413` | `0` / `0` | *(ancla `gpt-4.1-mini`)* |
+| Ref `E3a.4` | `gpt-4.1-mini / sonnet-5-5 high` | medido | 5 | 35.75 | 68.50 | 67.50 `[50.00..87.50]` | 12.75 | +1.00 | `5Y/0N` | 8.2 / 1,865 | `$0.502` (`$2.510`) | - | `0` / `0` | `+4.64 pp` Rob vs Ref |
+| **B1.1a** | `gpt-4.1-mini / 4-neon med (65536)` | **completado** | 5 | 33.25 | 57.50 | **70.00** `[62.50..75.00]` | **6.12** | -12.50 | `5Y/0N` | 7.6 / 2,361 | `$0.567` (`$2.836`) | **`$0.299`** | `0` / `0` | **`+7.14 pp` Rob vs Ref, `SD -41%`, piso `+12.5 pp`** |
+| **B1.1b** | `gpt-4.1-mini / 4-carbon med (65536)` | **completado** | 5 | 36.25 | **67.00** | **69.00** `[62.50..87.50]` | 9.70 | **-2.00** | `5Y/0N` | 7.6 / 4,111 | `$0.956` (`$4.778`) | `$0.453` | `0` / `0` | **`+6.14 pp` Rob vs Ref, piso `+12.5 pp`** |
 | Ref `G4.1` | `3.5-flash-lite low / 4-hydrogen med` | medido | 5 | 47.50 | 74.25 | **77.50** `[75.00..87.50]` | **5.00** | -3.25 | `5Y/0N` | 7.2 / 1,991 | **$0.389** (`$1.943`) | `$0.365` | `0` / `0` | *(ancla Gemini)* |
 | **B1.2a** | `3.5-flash-lite low / 4-neon med (65536)` | **completado** | 5 | 45.50 | 69.25 | **72.50** `[62.50..87.50]` | 9.35 | -3.25 | `5Y/0N` | 8.0 / 2,403 | `$0.599` (`$2.993`) | `$0.381` | `0` / `0` | `-5.00 pp` Rob vs `G4.1`, `SD 1.87x` |
 | **B1.2b** | `3.5-flash-lite low / 4-carbon med (65536)` | **completado** | 5 | 42.50 | 60.00 | **65.00** `[37.50..87.50]` | 16.58 | -5.00 | `4Y/1N` | 8.2 / 3,621 | `$0.935` (`$4.673`) | `$0.494` | `0` / `0` | `-12.50 pp` Rob vs `G4.1`, `SD 3.32x` |
-| **B1.1a** | `gpt-4.1-mini / 4-neon med (65536)` | en curso | 1/5 | - | - | - | - | - | - | - | - | - | - | Ref `62.86%` / `E3a.4` `67.50%` |
-| **B1.1b** | `gpt-4.1-mini / 4-carbon med (65536)` | en curso | 1/5 | - | - | - | - | - | - | - | - | - | - | Ref `62.86%` / `E3a.4` `67.50%` |
-| **B1.3a** | `haiku-5-5 low / 4-neon med (65536)` | pendiente | 1/5 | - | - | - | - | - | - | - | - | - | - | `E4.3` `82.50%`, `SD 6.89` |
-| **B1.3b** | `haiku-5-5 low / 4-carbon med (65536)` | pendiente | 1/5 | - | - | - | - | - | - | - | - | - | - | `E4.3` `82.50%`, `SD 6.89` |
+| Ref `E4.3` | `haiku-5-5 low / sonnet-5-5 med` | medido | 5 | 74.75 | 83.75 | **82.50** `[75.00..92.50]` | **6.89** | +1.25 | `5Y/0N` | - | **$0.422** (`$2.110`) | `$0.255` | `0` / `0` | *(ancla Anthropic)* |
+| **B1.3a** | `haiku-5-5 low / 4-neon med (65536)` | en curso | 1/5 | - | - | - | - | - | - | - | - | - | - | `E4.3` `82.50%`, `SD 6.89` |
+| **B1.3b** | `haiku-5-5 low / 4-carbon med (65536)` | en curso | 1/4..5 | - | - | - | - | - | - | - | - | - | - | `E4.3` `82.50%`, `SD 6.89` |
 
-> **Trazabilidad `B1.2` (`2026-12-07`, `SD` poblacional `pstdev`, incluye seed 1 de `B0.2`):**
+> **Trazabilidad `B1.1` y `B1.2` (`2026-12-07`, `SD` poblacional `pstdev`, incluye seed 1 de `B0`):**
+> - `B1.1a` (`19:12:26` + `21:13:20..21:34:24`, `$2.8360`): `ad9d006c`, `89ca8be1`, `4178e529`, `ccfa135b`, `94037745`.
+> - `B1.1b` (`19:24:09` + `21:44:25..22:15:12`, `$4.7784`): `3f8166fe`, `2d05e198`, `6c94aa5f`, `95db0b9c`, `54eff220`.
 > - `B1.2a` (`19:32:32` + `20:03:53..20:25:05`, `$2.9927`): `f25f9636`, `7b7afbbc`, `f67638c8`, `2870d7d6`, `6d29b2a3`.
 > - `B1.2b` (`19:40:16` + `20:35:29..21:05:36`, `$4.6732`): `3235c08f`, `84e3f04e`, `2b25fa78`, `2c97c08d`, `20a11972`.
