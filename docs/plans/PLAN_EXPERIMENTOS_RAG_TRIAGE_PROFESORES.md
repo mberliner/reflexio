@@ -197,5 +197,19 @@ metricas exactas, `filtro_salida` / `presupuesto` y costos reales.)*
 > `sonnet-5-5` (`4.86` vs `9.72`), `Rob 92.50%` y el menor costo de produccion (`$0.699/1k`,
 > prompts `~3.2k` chars vs `~6.6k` chars de `4-carbon`).
 
-### 4.4 Fase B1 (expansion `N=3..5` en `rag_optimization.yaml`)
-- Estado: pendiente.
+### 4.4 Fase B1 (expansion `N=5` en `rag_optimization.yaml`, reutilizando `B0` como seed 1)
+- Estado: **`B1.2` (`3.5-flash-lite low`, `10/10` runs acumulados) completado (`2026-12-07 20:03..21:05`); `B1.1` (`gpt-4.1-mini`) en ejecucion; `B1.3` (`haiku-5-5 low`) pendiente.**
+
+| Brazo | Perfil (`T / R / J=sonnet-5-5 med`) | Estado | N | Base | Opt | Rob `[min..max]` | SD | Gap | chg | R calls / R out | $/run (sum) | Prod / 1k | Fallas / 429 | Ref mismo estudiante |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---|---|---:|---|---|
+| Ref `G4.1` | `3.5-flash-lite low / 4-hydrogen med` | medido | 5 | 47.50 | 74.25 | **77.50** `[75.00..87.50]` | **5.00** | -3.25 | `5Y/0N` | 7.2 / 1,991 | **$0.389** (`$1.943`) | `$0.365` | `0` / `0` | *(ancla Gemini)* |
+| **B1.2a** | `3.5-flash-lite low / 4-neon med (65536)` | **completado** | 5 | 45.50 | 69.25 | **72.50** `[62.50..87.50]` | 9.35 | -3.25 | `5Y/0N` | 8.0 / 2,403 | `$0.599` (`$2.993`) | `$0.381` | `0` / `0` | `-5.00 pp` Rob vs `G4.1`, `SD 1.87x` |
+| **B1.2b** | `3.5-flash-lite low / 4-carbon med (65536)` | **completado** | 5 | 42.50 | 60.00 | **65.00** `[37.50..87.50]` | 16.58 | -5.00 | `4Y/1N` | 8.2 / 3,621 | `$0.935` (`$4.673`) | `$0.494` | `0` / `0` | `-12.50 pp` Rob vs `G4.1`, `SD 3.32x` |
+| **B1.1a** | `gpt-4.1-mini / 4-neon med (65536)` | en curso | 1/5 | - | - | - | - | - | - | - | - | - | - | Ref `62.86%` / `E3a.4` `67.50%` |
+| **B1.1b** | `gpt-4.1-mini / 4-carbon med (65536)` | en curso | 1/5 | - | - | - | - | - | - | - | - | - | - | Ref `62.86%` / `E3a.4` `67.50%` |
+| **B1.3a** | `haiku-5-5 low / 4-neon med (65536)` | pendiente | 1/5 | - | - | - | - | - | - | - | - | - | - | `E4.3` `82.50%`, `SD 6.89` |
+| **B1.3b** | `haiku-5-5 low / 4-carbon med (65536)` | pendiente | 1/5 | - | - | - | - | - | - | - | - | - | - | `E4.3` `82.50%`, `SD 6.89` |
+
+> **Trazabilidad `B1.2` (`2026-12-07`, `SD` poblacional `pstdev`, incluye seed 1 de `B0.2`):**
+> - `B1.2a` (`19:32:32` + `20:03:53..20:25:05`, `$2.9927`): `f25f9636`, `7b7afbbc`, `f67638c8`, `2870d7d6`, `6d29b2a3`.
+> - `B1.2b` (`19:40:16` + `20:35:29..21:05:36`, `$4.6732`): `3235c08f`, `84e3f04e`, `2b25fa78`, `2c97c08d`, `20a11972`.
