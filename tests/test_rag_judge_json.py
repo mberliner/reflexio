@@ -19,7 +19,7 @@ from gepa_standalone.config_schema import ConfigValidator
 from shared.llm import LLMCallFailure, LLMConfig, get_failure_tracker
 from tests.conftest import make_completion_response
 
-CASE = {"case_id": "c0", "question": "q", "context": "ctx", "answer": "Paris"}
+CASE = {"case_id": "c0", "question": "q", "extracted": {"context": "ctx", "answer": "Paris"}}
 
 
 class JudgeScript:

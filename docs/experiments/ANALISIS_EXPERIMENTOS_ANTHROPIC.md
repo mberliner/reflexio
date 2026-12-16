@@ -1,5 +1,10 @@
 # Analisis de Experimentos Anthropic (`E1` a `E6.1`) — Hallazgos y Matriz de Decision
 
+> **AVISO (2026-12-16) — resultados de RAG invalidos (`D-045`, `historial/sdd.md`):** el estudiante
+> no recibia el contexto y el juez no recibia la respuesta ideal. MUST NOT usarse para decidir:
+> `E3a.4` y `E4.1`..`E4.4`, con sus filas en las matrices y las recomendaciones de RAG y de juez.
+> Los numeros se conservan como registro historico.
+
 SSOT de analisis consolidado, comparativa de calidad/estabilidad/costos
 (optimizacion vs produccion) y guia prescriptiva de configuracion para modelos
 `anthropic/` en `dspy_gepa_poc` y `gepa_standalone`.

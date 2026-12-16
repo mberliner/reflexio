@@ -1,5 +1,10 @@
 # Guía Demo 4: Optimización de Sistema RAG (Corporate Policies)
 
+> **AVISO (2026-12-16) — resultados de RAG invalidos (`D-045`, `../../historial/sdd.md`):** el estudiante
+> no recibia el contexto y el juez no recibia la respuesta ideal. MUST NOT usarse para decidir:
+> los resultados de ejemplo obtenidos antes de esa fecha.
+> Los numeros se conservan como registro historico.
+
 Este documento detalla el caso de uso `rag_optimization` (config declarativa
 `experiments/configs/rag_optimization.yaml`), diseñado para demostrar cómo GEPA puede optimizar sistemas de **Generación Aumentada por Recuperación (RAG)** utilizando evaluación basada en modelos (LLM-as-a-Judge).
 

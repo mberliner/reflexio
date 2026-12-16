@@ -1,5 +1,10 @@
 # Analisis de Experimentos Gemini (`G1` a `G6` + `G3d`) — Hallazgos y Matriz de Decision
 
+> **AVISO (2026-12-16) — resultados de RAG invalidos (`D-045`, `historial/sdd.md`):** el estudiante
+> no recibia el contexto y el juez no recibia la respuesta ideal. MUST NOT usarse para decidir:
+> `G4.1`..`G4.5`, con sus filas en las matrices y la refutacion de jueces Gemini.
+> Los numeros se conservan como registro historico.
+
 SSOT de analisis consolidado, comparativa multi-proveedor de calidad,
 estabilidad y costos (optimizacion vs produccion) y guia prescriptiva de
 configuracion para modelos `gemini/` (Google AI Studio, `SPEC-125`) en

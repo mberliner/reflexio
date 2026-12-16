@@ -1,5 +1,10 @@
 # Plan de Experimentos — Profesores Gemini 4 (`4-neon` y `4-carbon`) en `RAG Optimization` y `Triage de Factibilidad`
 
+> **AVISO (2026-12-16) — resultados de RAG invalidos (`D-045`, `historial/sdd.md`):** el estudiante
+> no recibia el contexto y el juez no recibia la respuesta ideal. MUST NOT usarse para decidir:
+> todo el Bloque B (`B0`, `B1`); el Bloque A no esta afectado.
+> Los numeros se conservan como registro historico.
+
 > Este documento es el plan y registro operativo (trazabilidad de corridas,
 > gates y costos) del programa `A0..A1` (`flujo_intents_triage_factibilidad`,
 > `dspy_gepa_poc`) y `B0..B1` (`rag_optimization`, `gepa_standalone`).

@@ -1,5 +1,10 @@
 # Análisis de ROI - Optimización GEPA
 
+> **AVISO (2026-12-16) — resultados de RAG invalidos (`D-045`, `../../historial/sdd.md`):** el estudiante
+> no recibia el contexto y el juez no recibia la respuesta ideal. MUST NOT usarse para decidir:
+> las filas `RAG Optimization` y los totales que las incluyen.
+> Los numeros se conservan como registro historico.
+
 ## Resumen Ejecutivo
 
 Este análisis demuestra el retorno de inversión económico de usar GEPA para optimizar prompts con la estrategia **Profesor-estudiante** (modelo caro para optimizar, modelo barato para producción).

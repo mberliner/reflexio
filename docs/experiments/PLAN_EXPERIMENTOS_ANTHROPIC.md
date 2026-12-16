@@ -1,5 +1,10 @@
 # Plan de experimentos — Mejoras con modelos exclusivos de Anthropic
 
+> **AVISO (2026-12-16) — resultados de RAG invalidos (`D-045`, `historial/sdd.md`):** el estudiante
+> no recibia el contexto y el juez no recibia la respuesta ideal. MUST NOT usarse para decidir:
+> `E3a.4` y `E4.1`..`E4.4`.
+> Los numeros se conservan como registro historico.
+
 Programa experimental para explorar mejoras de calidad, estabilidad y costo real
 usando exclusivamente modelos `anthropic/` (en tarea, reflexion y juez), en ambos
 subproyectos (`dspy_gepa_poc` y `gepa_standalone`).

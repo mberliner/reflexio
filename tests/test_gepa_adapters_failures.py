@@ -145,8 +145,7 @@ def _rag_batch(n=3, fail_ids=()):
         {
             "case_id": f"c{i}",
             "question": "FALLA" if f"c{i}" in fail_ids else "q",
-            "context": "c",
-            "answer": "Paris",
+            "extracted": {"context": "c", "answer": "Paris"},
         }
         for i in range(n)
     ]

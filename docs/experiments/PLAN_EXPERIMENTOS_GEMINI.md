@@ -1,5 +1,10 @@
 # Plan de experimentos — Mejoras con modelos Gemini (`gemini/`)
 
+> **AVISO (2026-12-16) — resultados de RAG invalidos (`D-045`, `historial/sdd.md`):** el estudiante
+> no recibia el contexto y el juez no recibia la respuesta ideal. MUST NOT usarse para decidir:
+> `G4.1`..`G4.5`.
+> Los numeros se conservan como registro historico.
+
 Programa experimental para explorar mejoras de calidad, estabilidad y costo real
 usando modelos `gemini/` (Google AI Studio, `SPEC-125`) como eje puro en ambos
 subproyectos (`dspy_gepa_poc` y `gepa_standalone`), complementado con controles

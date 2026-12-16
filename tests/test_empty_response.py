@@ -222,7 +222,7 @@ class TestAdapters:
         _scripted(monkeypatch, respond)
         adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
         adapter.set_baseline("base")
-        batch = [{"case_id": "a", "question": "q", "context": "c", "answer": "a"}]
+        batch = [{"case_id": "a", "question": "q", "extracted": {"context": "c", "answer": "a"}}]
         evaluated, key = TASK_TREATMENT[clase]
 
         result = adapter.evaluate(batch, {"system_prompt": "p"})
@@ -245,7 +245,9 @@ class TestAdapters:
 
         _scripted(monkeypatch, respond)
         adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
-        batch = [{"case_id": "a", "question": "q", "context": "c", "answer": "Paris"}]
+        batch = [
+            {"case_id": "a", "question": "q", "extracted": {"context": "c", "answer": "Paris"}}
+        ]
 
         with caplog.at_level(logging.WARNING):
             result = adapter.evaluate(batch, {"system_prompt": "p"})

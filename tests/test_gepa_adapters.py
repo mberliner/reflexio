@@ -97,14 +97,18 @@ def rag_batch():
         {
             "case_id": "c0",
             "question": "What is the capital of France?",
-            "context": "France is a country in Europe. Its capital is Paris.",
-            "answer": "Paris",
+            "extracted": {
+                "context": "France is a country in Europe. Its capital is Paris.",
+                "answer": "Paris",
+            },
         },
         {
             "case_id": "c1",
             "question": "What is the population of Tokyo?",
-            "context": "Tokyo is the capital of Japan with a population of 14 million.",
-            "answer": "14 million",
+            "extracted": {
+                "context": "Tokyo is the capital of Japan with a population of 14 million.",
+                "answer": "14 million",
+            },
         },
     ]
 
@@ -766,7 +770,7 @@ class TestSimpleRAGAdapter:
 
         adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
         result = adapter.evaluate(
-            [{"case_id": "c0", "question": "q", "context": "c", "answer": "Paris"}],
+            [{"case_id": "c0", "question": "q", "extracted": {"context": "c", "answer": "Paris"}}],
             {"system_prompt": "..."},
         )
 
@@ -783,7 +787,7 @@ class TestSimpleRAGAdapter:
         adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
         with pytest.raises(RunAborted):
             adapter.evaluate(
-                [{"case_id": "c0", "question": "q", "context": "c", "answer": "a"}],
+                [{"case_id": "c0", "question": "q", "extracted": {"context": "c", "answer": "a"}}],
                 {"system_prompt": "..."},
             )
 
@@ -813,7 +817,9 @@ class TestSimpleRAGAdapter:
         monkeypatch.setenv("LLM_MODEL_REFLECTION", "azure/gpt-4.1-mini")
         adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
         monkeypatch.setattr(adapter, "_task_call", lambda system_prompt, example: "Paris")
-        batch = [{"case_id": "c0", "question": "q", "context": "c", "answer": "Paris"}]
+        batch = [
+            {"case_id": "c0", "question": "q", "extracted": {"context": "c", "answer": "Paris"}}
+        ]
 
         with intercept_httpx(_payload("azure_400_content_filter_canonico")) as calls:
             result = adapter.evaluate(batch, {"system_prompt": "p"})
@@ -971,8 +977,7 @@ class TestSimpleRAGAdapter:
             {
                 "case_id": "c0",
                 "question": "Capital?",
-                "context": "France... Paris.",
-                "answer": "Paris",
+                "extracted": {"context": "France... Paris.", "answer": "Paris"},
             }
         ]
         candidate = {"system_prompt": "..."}
@@ -989,7 +994,7 @@ class TestSimpleRAGAdapter:
         candidato y la unica del baseline; sin el reintento viejo por content_filter)."""
         adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
         adapter.set_baseline("baseline")
-        batch = [{"case_id": "c0", "question": "q", "context": "c", "answer": "a"}]
+        batch = [{"case_id": "c0", "question": "q", "extracted": {"context": "c", "answer": "a"}}]
 
         with intercept_httpx(_payload("azure_400_content_filter_canonico")) as calls:
             result = adapter.evaluate(batch, {"system_prompt": "candidato"})
@@ -1005,7 +1010,7 @@ class TestSimpleRAGAdapter:
     def test_rag_task_failure_without_baseline_is_a_clear_error(self, mock_env):
         """Sin baseline fijado no se adivina la atribucion de `entrada`/`presupuesto`."""
         adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
-        batch = [{"case_id": "c0", "question": "q", "context": "c", "answer": "a"}]
+        batch = [{"case_id": "c0", "question": "q", "extracted": {"context": "c", "answer": "a"}}]
 
         with intercept_httpx(_payload("azure_400_content_filter_canonico")):
             with pytest.raises(RuntimeError, match="set_baseline"):

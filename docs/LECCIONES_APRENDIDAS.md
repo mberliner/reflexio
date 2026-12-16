@@ -1006,3 +1006,15 @@ Auditoria completa sobre `dspy_gepa_poc/results/`, `gepa_standalone/results/` y 
    - **Estado (2026-11-28, cierre de D-034):** corregido. `MetadataManager.ensure_experiment()` actualiza `dataset_path` en cada re-ejecucion preservando `created_at` y `total_runs`.
 4. **Bloqueo por tasa en `flujo_intents_fast_gate_rule_v1` (`2026-11-27`):**
    - Dos ejecuciones consecutivas en `dspy_gepa_poc` (`18:25` y `18:55`, `azure/gpt-4.1-mini`, `few_shot_count=8`) abortaron por `RateLimitError` al superar el umbral `0.1` (`9/81` y `17/166` intentos). Se atiende mediante `specs/SPEC-115-limite-de-tasa-proveedor.md`.
+
+## 15. Un dato vacio no da error: da un score creible (RAG, 2026-12-16)
+
+El caso RAG midio durante meses a modelos sin contexto y a un juez sin respuesta
+ideal (`D-045`, `historial/sdd.md`), con scores de 40 a 98% que parecian razonables.
+
+- `example.get("campo", "")` oculta un desajuste de formato entre modulos. En un
+  adapter, un campo requerido ausente MUST fallar antes de llamar al modelo.
+- Los tests del adapter armaban ejemplos a mano con una forma que el loader no
+  produce. Cada adapter SHOULD tener un test que parta del loader y del dataset reales.
+- Conviene leer los prompts que escribe el profesor: describen los datos que
+  realmente recibio. Ahi aparecio este error.

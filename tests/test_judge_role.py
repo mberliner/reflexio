@@ -34,7 +34,7 @@ TASK_KEY = "azure-task-key-VALUE"
 REFLECTION_KEY = "anthropic-reflection-key-VALUE"
 JUDGE_KEY = "openai-judge-key-VALUE"
 BAD = "bad-key-VALUE"
-CASE = {"case_id": "c0", "question": "q", "context": "ctx", "answer": "Paris"}
+CASE = {"case_id": "c0", "question": "q", "extracted": {"context": "ctx", "answer": "Paris"}}
 
 _ENV_VARS = (
     "LLM_MODEL_TASK",

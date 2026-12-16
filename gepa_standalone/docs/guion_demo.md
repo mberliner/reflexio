@@ -1,5 +1,10 @@
 # Guion de Demo — GEPA Standalone
 
+> **AVISO (2026-12-16) — resultados de RAG invalidos (`D-045`, `../../historial/sdd.md`):** el estudiante
+> no recibia el contexto y el juez no recibia la respuesta ideal. MUST NOT usarse para decidir:
+> la fila `RAG Optimization` y los promedios que la incluyen.
+> Los numeros se conservan como registro historico.
+
 **Duracion:** 10-12 minutos
 **Audiencia:** Tecnica (ingenieros, MLEs, arquitectos de IA)
 **Enfoque:** Entradas, operacion y salidas. Sin internos.

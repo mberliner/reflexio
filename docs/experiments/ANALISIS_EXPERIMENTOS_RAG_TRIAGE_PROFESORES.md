@@ -1,5 +1,10 @@
 # Analisis Consolidado — Profesores Gemini 4 (`4-neon` y `4-carbon`) en `Triage de Factibilidad` y `RAG Optimization`
 
+> **AVISO (2026-12-16) — resultados de RAG invalidos (`D-045`, `historial/sdd.md`):** el estudiante
+> no recibia el contexto y el juez no recibia la respuesta ideal. MUST NOT usarse para decidir:
+> todo el Bloque B (`B0`, `B1`) y la regla de interaccion estudiante x profesor en lo que se apoya en RAG; el Bloque A (triage de factibilidad) no esta afectado.
+> Los numeros se conservan como registro historico.
+
 > SSOT de resultados, hallazgos y matriz de decision del programa `A0..A1`
 > (`dspy_gepa_poc`, `flujo_intents_triage_factibilidad.yaml`) y `B0..B1`
 > (`gepa_standalone`, `rag_optimization.yaml`).

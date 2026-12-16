@@ -1,5 +1,10 @@
 # Prompt para Gamma - Presentación GEPA (BORRADOR)
 
+> **AVISO (2026-12-16) — resultados de RAG invalidos (`D-045`, `../../historial/sdd.md`):** el estudiante
+> no recibia el contexto y el juez no recibia la respuesta ideal. MUST NOT usarse para decidir:
+> la fila `RAG Optimization`.
+> Los numeros se conservan como registro historico.
+
 **NOTA:** Este es un borrador temporal para generar slides en Gamma.app antes de la demo.
 
 ---

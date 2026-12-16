@@ -141,10 +141,35 @@ class SimpleRAGAdapter(BaseAdapter):
         return complete_text(call_kwargs, messages, "judge" if is_judge else "task")
 
     @staticmethod
-    def _user_content(example: dict[str, Any]) -> str:
-        return (
-            f"Contexto:\n{example.get('context', '')}\n\nPregunta:\n{example.get('question', '')}"
-        )
+    def _rag_fields(example: dict[str, Any]) -> tuple[str, str, str]:
+        """
+        `(question, context, answer)` de un ejemplo de `load_gepa_data`.
+
+        El loader deja `context` y `answer` dentro de `extracted`. Un campo ausente o
+        vacio es un error de datos: seguir mediria al modelo sin contexto o al juez sin
+        respuesta ideal, sin ningun sintoma visible (D-045).
+
+        Raises:
+            ValueError: si falta `question`, `context` o `answer`, o esta vacio.
+        """
+        extracted = example.get("extracted") or {}
+        fields = {
+            "question": example.get("question"),
+            "context": extracted.get("context"),
+            "answer": extracted.get("answer"),
+        }
+        missing = [name for name, value in fields.items() if not str(value or "").strip()]
+        if missing:
+            raise ValueError(
+                f"Caso RAG {example.get('case_id')!r} sin valor en: {', '.join(missing)}. "
+                "Revisar el dataset y data.output_columns (context, answer)."
+            )
+        return fields["question"], fields["context"], fields["answer"]
+
+    @classmethod
+    def _user_content(cls, example: dict[str, Any]) -> str:
+        question, context, _ = cls._rag_fields(example)
+        return f"Contexto:\n{context}\n\nPregunta:\n{question}"
 
     def _task_call(self, system_prompt: str, example: dict[str, Any]) -> str:
         messages = [
@@ -162,12 +187,11 @@ class SimpleRAGAdapter(BaseAdapter):
 
         system_prompt = candidate.get("system_prompt", "")
         tracker = get_failure_tracker()
+        # Todo el lote se valida antes de la primera llamada: un dato faltante no gasta.
+        fields = [self._rag_fields(example) for example in batch]
 
-        for example in batch:
+        for example, (question, context, ground_truth) in zip(batch, fields, strict=True):
             case_id = self._case_id(example)
-            question = example.get("question", "")
-            context = example.get("context", "")
-            ground_truth = example.get("answer", "")
 
             # 1. Generacion (Task Model)
             response_content, failure = self._run_task_case(system_prompt, example, case_id)
@@ -186,6 +210,7 @@ class SimpleRAGAdapter(BaseAdapter):
                         question=question,
                         ground_truth=ground_truth,
                         generated_answer=generated_answer,
+                        context=context,
                     )
                 except LLMCallFailure as exc:
                     failure = replace(exc.failure, case_id=case_id)
@@ -221,10 +246,10 @@ class SimpleRAGAdapter(BaseAdapter):
         return EvaluationBatch(outputs=outputs, scores=scores, trajectories=trajectories)
 
     def _evaluate_with_judge(
-        self, question: str, ground_truth: str, generated_answer: str
+        self, question: str, ground_truth: str, generated_answer: str, context: str = ""
     ) -> tuple[float, str]:
         """
-        Usa un LLM para comparar la respuesta generada con la verdad base.
+        Usa un LLM para comparar la respuesta generada con la verdad base y el contexto.
         Retorna (score 0.0-1.0, feedback_textual).
         """
         judge_prompt = (
@@ -251,6 +276,7 @@ class SimpleRAGAdapter(BaseAdapter):
         )
 
         user_content = (
+            f"Contexto: {context}\n"
             f"Pregunta: {question}\n"
             f"Respuesta Ideal: {ground_truth}\n"
             f"Respuesta Generada: {generated_answer}"

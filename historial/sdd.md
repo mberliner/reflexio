@@ -52,10 +52,17 @@ Reglas:
 | D-041 | Un 400 de seguridad de Gemini (`INVALID_ARGUMENT`, "blocked due to safety reasons") sale de LiteLLM 1.108.5 como `BadRequestError` y SPEC-104 lo clasifica `configuracion`, que aborta la corrida; la causa real es de entrada. Payload armado con el formato de error de Google, no capturado de la API real | SPEC-125 fase 1 (verificacion sin red, 2026-12-05) | Abierta. Confirmar con un payload real si aparece en SC-003 |
 | D-042 | Un 200 de Gemini con `promptFeedback.blockReason` y sin `usageMetadata` hace fallar el parser de LiteLLM 1.108.5 (`KeyError`) y sale como `APIConnectionError`: SPEC-104 lo clasifica `infraestructura`, reintenta 3 veces y registra la causa equivocada. Con `usageMetadata` el mismo bloqueo sale bien (`filtro_salida`) | SPEC-125 fase 1 (verificacion sin red, 2026-12-05) | Abierta. No se parchea LiteLLM (Alcance de SPEC-125) |
 | D-044 | Vulnerabilidades de `orjson` sin version corregida (PYSEC-2026-4403 a PYSEC-2026-4406), exceptuadas por ID en `pip-audit` (`shared/utils/ci_local.sh` y `.github/workflows/ci.yml`). Es dependencia transitiva (`dspy` 3.5.0 pide `orjson>=3.9.0`); la ultima publicada, 3.13.0, esta afectada por las cuatro, y la 3.11.7 del `.venv` por todas menos 4404. El repo no importa `orjson`; `dspy` lo usa al guardar y cargar programas, en cache (desactivada en `shared/llm/dspy_lm.py`), streaming y algunos optimizadores | Reordenamiento de docs (2026-12-16) | Abierta. Riesgo aceptado por el usuario el 2026-12-16. Mientras tanto, SHOULD NOT cargar programas DSPy de origen no confiable. Al publicarse una version corregida: exigirla en `requirements.txt`, quitar las cuatro excepciones de ambos archivos y cerrar |
+| D-045 | Resultados historicos de `rag_optimization` invalidos: hasta el 2026-12-16 `SimpleRAGAdapter` leia `context` y `answer` del nivel superior del ejemplo, pero `load_gepa_data` los deja en `extracted`. El estudiante respondia con contexto vacio y el juez puntuaba con la respuesta ideal vacia y sin ver el contexto. Afecta las 136 filas de RAG de `gepa_standalone/results/experiments/metricas_optimizacion.csv` (el origen es la version inicial del repo, `883e0b6`), y con ellas `E3a.4`, `E4`, `G4`, `B0`/`B1` y el piloto con profesor `claude-fable-5-2` (`5b4998f4`). El codigo ya esta corregido (test `tests/test_rag_loader_to_adapter.py`); falta volver a medir | Piloto con profesor Fable 5.2 (2026-12-16) | Abierta. Al re-medir: (a) MUST usarse un `case.name`/`case.title` nuevo, porque la comparabilidad de SPEC-100 filtra por modelos y versiones y tomaria las filas invalidas como referencia; (b) SHOULD ampliarse antes el test (hoy 2 casos); (c) empezar por un baseline sin GEPA, que con contexto puede quedar en techo |
 
 ## Log en curso
 
-Sin entregas en curso.
+### 2026-12-16 — Fix del caso RAG: contexto y respuesta ideal llegaban vacios
+
+- Sintoma: el prompt que escribio `claude-fable-5-2` como profesor afirmaba que el contexto vacio "es frecuente"; las 15 filas de `rag_qa.csv` tienen contexto.
+- Causa y alcance: ver `D-045`.
+- Codigo: `gepa_standalone/adapters/simple_rag_adapter.py` lee `extracted`, valida el lote completo antes de la primera llamada (`ValueError` si falta pregunta, contexto o respuesta) y pasa el contexto al juez, cuyo prompt ya pedia evaluar contra el.
+- Tests: `tests/test_rag_loader_to_adapter.py` recorre loader y adapter reales. Los ejemplos de los tests previos usaban una forma que el loader no produce y por eso no lo detectaron; se pasaron a la forma real.
+- Docs: aviso en los analisis, planes y guias que citan resultados de RAG; los numeros historicos no se modificaron.
 
 ## Archivo del log
 
