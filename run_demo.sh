@@ -181,7 +181,7 @@ main() {
             echo "Requisitos:"
             echo "  - Python >= 3.10 con dependencias instaladas"
             echo "  - LLM_API_KEY configurada (variable de entorno o .env)"
-            echo "  - Ver docs/LLM_CONFIG.md para configuracion de modelos"
+            echo "  - Ver docs/configuracion/LLM_CONFIG.md para configuracion de modelos"
             exit 0
             ;;
         --check)

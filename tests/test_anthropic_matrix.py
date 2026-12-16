@@ -6,7 +6,7 @@ Los pedidos HTTP se interceptan con las fixtures `capture_anthropic_post` y
 `capture_azure_post` (tests/conftest.py); nunca se llama a la API.
 
 Los tests de la fase RED estan marcados `xfail(strict=True)` con la subfase que
-los cierra (plan: docs/plans/PLAN_SPEC-103_proveedor_anthropic.md). Los de
+los cierra (plan: specs/plans/PLAN_SPEC-103_proveedor_anthropic.md). Los de
 SC-006 y los que ya se cumplen hoy no llevan marca: son la guardia.
 
 Cobertura SC-001: un caso por conducta distinta, no el producto cartesiano. Los

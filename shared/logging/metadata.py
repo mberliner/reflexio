@@ -26,7 +26,7 @@ def resolve_run_dir(results_dir: Path, run_dir_value: str | None) -> Path | None
     """Directorio de un run a partir de la columna `Run Directory` (SPEC-111 FR-001).
 
     None si el valor es vacio, solo espacios o `N/A`. Normaliza `\\` a `/`
-    (ver docs/METADATA_REPRODUCIBILIDAD.md, nota de portabilidad).
+    (ver docs/analisis/METADATA_REPRODUCIBILIDAD.md, nota de portabilidad).
     """
     if not run_dir_value or run_dir_value.strip() in ("", "N/A"):
         return None

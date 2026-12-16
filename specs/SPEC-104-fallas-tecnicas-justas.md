@@ -9,10 +9,10 @@ fallas"). El rol reflexion de SPEC-103 FR-009 se conserva y se generaliza en
 FR-005. Motivo registrado en `historial/sdd.md` (2026-11-23, SPEC-104 iteracion 2).
 Relacionada con: [[SPEC-103-proveedor-anthropic]] (completa la parte de "cortadas
 por `max_tokens`" de su SC-004), [[SPEC-100-veredicto-senal-ruido]],
-[[SPEC-106-roles-intercambiables]], `docs/GEPA_MANEJO_ERRORES.md`,
-`docs/METADATA_REPRODUCIBILIDAD.md`, `docs/YAML_CONFIG_REFERENCE.md`,
+[[SPEC-106-roles-intercambiables]], `docs/frameworks/GEPA_MANEJO_ERRORES.md`,
+`docs/analisis/METADATA_REPRODUCIBILIDAD.md`, `docs/configuracion/YAML_CONFIG_REFERENCE.md`,
 `docs/ARCHITECTURE.md`
-Plan de implementacion: docs/plans/PLAN_SPEC-104_fallas_tecnicas_justas.md
+Plan de implementacion: specs/plans/PLAN_SPEC-104_fallas_tecnicas_justas.md
 
 ## User Story (prioridad)
 
@@ -255,7 +255,7 @@ excluyen siempre.
   conteo y la causa probable. El mensaje de `presupuesto` MUST indicar que el
   baseline tambien se corta en esos casos (en tarea), MUST sugerir subir
   `max_tokens` y MUST sugerir bajar el effort solo si el modelo del rol lo soporta
-  (`docs/LLM_CONFIG.md`). Los umbrales MUST ser configurables en el YAML en una
+  (`docs/configuracion/LLM_CONFIG.md`). Los umbrales MUST ser configurables en el YAML en una
   seccion opcional comun a ambos subproyectos, validada en `BaseConfigValidator`
   antes de gastar tokens; un YAML sin la seccion MUST usar los defaults.
   Enmienda de SPEC-115 FR-003 (ii): un 429 con `insufficient_quota` en el campo
@@ -336,8 +336,8 @@ excluyen siempre.
   por tests con payloads HTTP de los tres proveedores interceptando el
   transporte (SC-009), para que una actualizacion de LiteLLM o del SDK de
   openai que cambie el mapeo falle en CI.
-- FR-016 `docs/GEPA_MANEJO_ERRORES.md`, `docs/METADATA_REPRODUCIBILIDAD.md` y
-  `docs/YAML_CONFIG_REFERENCE.md` MUST actualizarse con la clasificacion, los
+- FR-016 `docs/frameworks/GEPA_MANEJO_ERRORES.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md` y
+  `docs/configuracion/YAML_CONFIG_REFERENCE.md` MUST actualizarse con la clasificacion, los
   campos nuevos de `run.json` y la seccion de umbrales.
 
 ### Umbrales por defecto (FR-006)
@@ -525,7 +525,7 @@ se diga otra cosa.
 | FR-013 | `gepa_standalone/data/data_loader.py`, `dspy_gepa_poc/data_loader.py` (`case_id` del CSV o `<split>:<fila>`, vigente); `tests/test_case_id_loaders.py`; `case_id` de las fallas en los adapters de `gepa_standalone` vigente (3c) y en la metrica de `dspy_gepa_poc` vigente (3e) |
 | FR-014 | `gepa_standalone/universal_optimizer.py` (`_eval_repeated` devuelve la ultima evaluacion y el detalle de test la reutiliza); `tests/test_universal_optimizer_failures.py` (`TestNoSecondTestEvaluation`, vigente, 4b) |
 | FR-015 | `tests/litellm_failure_payloads.py`, `tests/test_litellm_failure_mapping.py` (evidencia del comportamiento de LiteLLM, vigente); `shared/llm/failures.py`, `tests/test_failures.py` (clasificador, vigente) |
-| FR-016 | `docs/GEPA_MANEJO_ERRORES.md` (clasificacion, tratamiento por rol, aborto, lectura de `abort.conteo`), `docs/METADATA_REPRODUCIBILIDAD.md` (`status`, `abort`, `failures`, `metrics` de `run.json`), `docs/YAML_CONFIG_REFERENCE.md` (seccion `failures` con `infra_retries`, `judge_retries`, `min_attempts` y `thresholds`); vigente, 5b |
+| FR-016 | `docs/frameworks/GEPA_MANEJO_ERRORES.md` (clasificacion, tratamiento por rol, aborto, lectura de `abort.conteo`), `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (`status`, `abort`, `failures`, `metrics` de `run.json`), `docs/configuracion/YAML_CONFIG_REFERENCE.md` (seccion `failures` con `infra_retries`, `judge_retries`, `min_attempts` y `thresholds`); vigente, 5b |
 | SC-001 | `tests/test_gepa_adapters_failures.py` (fallas inyectadas en los cuatro adapters de `gepa_standalone`: ningun caso desaparece, vigente); `tests/test_dspy_call_failures.py` (`TestEveryClassIsCountedOnce`: los 99 payloads con falla via `Evaluate` en `dspy_gepa_poc`, vigente, 3e) |
 | SC-002 | `tests/test_scoring_aggregation.py` (`test_sc002_ne_cases_do_not_change_metric`, la agregacion coincide con la de los mismos casos evaluados y da `27/30`, vigente, 4a); reporte de ambos orquestadores con fallas inyectadas y `n_evaluados / n_total` (`tests/test_universal_optimizer_failures.py`, `tests/test_dspy_orchestrator_failures.py`, vigente, 4b) |
 | SC-003 | `tests/test_reflection_guard.py` (`gepa.optimize` y `dspy.GEPA` reales: propuesta con respuesta 200 `presupuesto`, `filtro_salida`, `sin_texto` o `formato` (y `configuracion` en `gepa.optimize`) no crea ni evalua candidato; las 99 fallas de capa 1 se lanzan desde el envoltorio en ambos subproyectos, vigente) |

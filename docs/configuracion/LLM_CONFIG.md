@@ -39,7 +39,7 @@ LLM_MODEL_REFLECTION=azure/gpt-4o
 
 Los limites de longitud y los ejemplos positivos de los adapters NO van en el
 `.env`: se fijan en la seccion `adapter` del YAML (ver
-`docs/YAML_CONFIG_REFERENCE.md`, seccion 2).
+`docs/configuracion/YAML_CONFIG_REFERENCE.md`, seccion 2).
 
 ### dspy_gepa_poc/.env
 
@@ -133,9 +133,9 @@ Sin `LLM_API_KEY_REFLECTION`, el arranque falla nombrando `reflection`,
   `LLM_THINKING_JUDGE`. Los overrides `models:` del YAML se aplican al juez igual
   que al profesor; su tope de salida efectivo por llamada en RAG se fija en
   `adapter.judge_max_tokens` (YAML) o `RAG_JUDGE_MAX_TOKENS` (default `600`, ver
-  `docs/YAML_CONFIG_REFERENCE.md`), no mediante `LLM_MAX_TOKENS_JUDGE`.
+  `docs/configuracion/YAML_CONFIG_REFERENCE.md`), no mediante `LLM_MAX_TOKENS_JUDGE`.
 - Se valida en el mismo paso que tarea y profesor, y su uso va a un bucket
-  propio (`docs/METADATA_REPRODUCIBILIDAD.md`).
+  propio (`docs/analisis/METADATA_REPRODUCIBILIDAD.md`).
 - Fuera de RAG no se construye, no se valida ni se registra.
 
 ### Validacion al arrancar
@@ -155,7 +155,7 @@ el `insufficient_quota` no llega como campo estructurado: la sonda lo trata como
 la corrida lo acota el corte por limite persistente (SPEC-115 FR-003 (ii) y
 FR-013). Un error de credencial, modelo o endpoint nombra
 el rol y la variable concreta (`LLM_API_KEY_REFLECTION`, no `LLM_API_KEY`), se
-clasifica segun `docs/GEPA_MANEJO_ERRORES.md` (credencial o modelo invalido:
+clasifica segun `docs/frameworks/GEPA_MANEJO_ERRORES.md` (credencial o modelo invalido:
 `configuracion`; 429 o timeout: `infraestructura`) y aborta antes de la primera
 llamada de optimizacion, sin escribir `run.json`. El arranque imprime una linea
 por rol: rol, proveedor, modelo y host del endpoint (nunca la credencial).
@@ -194,7 +194,7 @@ LLM_MODEL_REFLECTION=openai/gpt-4o
 
 Formato `anthropic/<id>`. La matriz de modelos soportados y sus restricciones
 (que parametros se envian, effort aceptado, razonamiento) es el contrato de
-[SPEC-103](../specs/SPEC-103-proveedor-anthropic.md#matriz-de-soporte); no se
+[SPEC-103](../../specs/SPEC-103-proveedor-anthropic.md#matriz-de-soporte); no se
 copia aca. Un `<id>` puede llevar sufijo de snapshot (`-YYYYMMDD`) y recibe las
 restricciones de su alias.
 
@@ -215,7 +215,7 @@ fuera de la matriz funciona sin restricciones y emite un aviso al arrancar.
 Formato `gemini/<id>` (Google AI Studio, autentica con API key). Vertex AI queda
 fuera, como Bedrock. Las reglas por generacion y por modelo (que parametros se
 envian, effort aceptado, razonamiento, excepciones) son el contrato de
-[SPEC-125](../specs/SPEC-125-proveedor-gemini.md); no se copian aca.
+[SPEC-125](../../specs/SPEC-125-proveedor-gemini.md); no se copian aca.
 
 ```bash
 LLM_API_KEY=AIza...
@@ -261,7 +261,7 @@ Se configuran por rol (`TASK`, `REFLECTION`, ...) en el `.env`, no en el YAML.
   venga (YAML incluido).
 - Con razonamiento activo, `max_tokens` se eleva a un minimo de 16000.
 - `describe()` y `run.json` muestran los valores efectivos enviados
-  (ver `docs/METADATA_REPRODUCIBILIDAD.md`).
+  (ver `docs/analisis/METADATA_REPRODUCIBILIDAD.md`).
 - Para comparar corridas Claude o Gemini con distinto effort o thinking en el protocolo de
   N seeds, ver la comparabilidad de effort y thinking en `docs/PROTOCOLO_N_SEEDS.md`.
 - Con modelos `azure/` u `openai/`, `LLM_EFFORT_<ROL>` y `LLM_THINKING_<ROL>`
@@ -276,7 +276,7 @@ Permite fijar `max_tokens` por rol (`TASK`, `REFLECTION`) desde el
 entorno/`.env` sin editar los YAML ni acoplar el tope del profesor al del
 estudiante (por ejemplo, `LLM_MAX_TOKENS_REFLECTION=65536` con un estudiante
 `azure/gpt-4.1-mini` acotado a `4000` en el YAML). Contrato completo en
-[SPEC-130](../specs/SPEC-130-max-tokens-por-rol.md):
+[SPEC-130](../../specs/SPEC-130-max-tokens-por-rol.md):
 
 - Entero positivo (`>= 1`); vacia equivale a no definida; cualquier otro valor
   falla con `LLMConfigError` antes de llamar al proveedor.
@@ -292,7 +292,7 @@ estudiante (por ejemplo, `LLM_MAX_TOKENS_REFLECTION=65536` con un estudiante
     `LLM_MAX_TOKENS_TASK`.
   - El tope de salida del juez RAG se configura con `adapter.judge_max_tokens`
     (YAML) o `RAG_JUDGE_MAX_TOKENS` (default `600`, ver
-    `docs/YAML_CONFIG_REFERENCE.md`): `SimpleRAGAdapter` no consume
+    `docs/configuracion/YAML_CONFIG_REFERENCE.md`): `SimpleRAGAdapter` no consume
     `LLM_MAX_TOKENS_JUDGE` en sus llamadas (solo dispara `[WARN]` si se define
     sin `LLM_MODEL_JUDGE`).
 - Las restricciones del perfil (`apply_constraints`, p. ej. piso `>= 16000` con

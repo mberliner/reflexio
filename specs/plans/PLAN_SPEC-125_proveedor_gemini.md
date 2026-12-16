@@ -415,11 +415,11 @@ estimacion queda bajo el tope.
   `shared/utils/seed_triage.py` sin nombrar un proveedor; tests de
   comparabilidad y de objetivo del triaje con roles Gemini y mixtos en
   `tests/test_seed_protocol.py` y `tests/test_seed_triage.py`.
-- FR-017: `docs/LLM_CONFIG.md` (formato `gemini/<id>`, variables, conexion,
+- FR-017: `docs/configuracion/LLM_CONFIG.md` (formato `gemini/<id>`, variables, conexion,
   exclusion de Vertex, enlace a las reglas de la spec sin copiarlas),
   `docs/ARCHITECTURE.md` (patron de perfil de proveedor y operaciones de
   `ProviderProfile`), `docs/PROTOCOLO_N_SEEDS.md` y
-  `docs/METADATA_REPRODUCIBILIDAD.md` (comparabilidad y campos por proveedor),
+  `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (comparabilidad y campos por proveedor),
   `dspy_gepa_poc/.env.example` y `gepa_standalone/.env.example` (formato,
   credencial y un ejemplo de roles mixtos).
 - Archivos: los de las dos vinetas anteriores.
@@ -435,7 +435,7 @@ FASE=3
 CLI=claude-e; MODEL=claude-sonnet-5-5
 PY=.venv/bin/python
 mkdir -p "$HOME/spec125_logs"            # logs fuera del repo
-"$CLI" -p "Implementar SPEC-125 fase $FASE segun docs/plans/PLAN_SPEC-125_proveedor_gemini.md. \
+"$CLI" -p "Implementar SPEC-125 fase $FASE segun specs/plans/PLAN_SPEC-125_proveedor_gemini.md. \
 Leer solo lo indicado en 'Consumo de tokens' del plan. \
 Los tests MUST verificar el comportamiento de la spec, sin red. \
 Al cerrar: ci_local.sh verde, commit de la fase y, en commit aparte de docs, estado en la tabla del plan y Coverage mapping de la spec. \
@@ -460,7 +460,7 @@ Una sesion interactiva de Opus 5.5 supervisa las fases 3 a 5. No implementa ni
 guarda estado propio: el estado es la columna Estado de este plan.
 
 Arranque: "Supervisar SPEC-125 segun la seccion Seguimiento de
-docs/plans/PLAN_SPEC-125_proveedor_gemini.md".
+specs/plans/PLAN_SPEC-125_proveedor_gemini.md".
 
 Ciclo por fase:
 

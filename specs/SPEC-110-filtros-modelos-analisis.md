@@ -2,7 +2,7 @@
 
 Estado: active
 Iteracion: 1 (rev. 2026-11-28)
-Relacionada con: [[SPEC-106-roles-intercambiables]] (roles estudiante/profesor/juez en el CSV), [[SPEC-120-costo-real-por-resolucion]] (evaluacion economica por combinacion), docs/ANALISIS_UTILIDADES.md
+Relacionada con: [[SPEC-106-roles-intercambiables]] (roles estudiante/profesor/juez en el CSV), [[SPEC-120-costo-real-por-resolucion]] (evaluacion economica por combinacion), docs/analisis/ANALISIS_UTILIDADES.md
 
 ## User Story (prioridad)
 
@@ -41,7 +41,7 @@ profesor (`Modelo Profesor`), combinables mediante `AND` logico entre si y con
 `stats`, `budget`) y en las funciones `run(...)` de sus modulos; funcion pura
 centralizada de filtrado en `shared/analysis/base.py`; correccion de
 `--no-merge`, hoy ignorado por los 4 subcomandos (FR-009); tests unitarios y de
-CLI; actualizacion de `docs/ANALISIS_UTILIDADES.md`.
+CLI; actualizacion de `docs/analisis/ANALISIS_UTILIDADES.md`.
 
 Excluye: filtro por `Modelo Juez` (RAG, reservado para una iteracion posterior
 si hace falta); operadores `OR`/`NOT`, listas multiples por flag o expresiones
@@ -62,7 +62,7 @@ regulares; coincidencia exacta normalizada sin prefijo; cambios en
   estandar de `argparse` para opciones con el mismo `dest` (el ultimo valor).
   El parser MUST conservar `allow_abbrev` por defecto de `argparse`: toda
   abreviatura ambigua se rechaza con error, lo que MUST documentarse en
-  `docs/ANALISIS_UTILIDADES.md` con los casos que introduce esta spec: `--t`
+  `docs/analisis/ANALISIS_UTILIDADES.md` con los casos que introduce esta spec: `--t`
   (`--task`/`--teacher`) en los 4 subcomandos y `--s` (`--student`/`--sort`) en
   `budget`; `--c` ya era ambigua (`--case`/`--csv`, y `--cuts` en `stats`).
   Cada `cmd_*` MUST propagar `args.student` y `args.teacher` a `run(...)` como
@@ -80,7 +80,7 @@ regulares; coincidencia exacta normalizada sin prefijo; cambios en
     `stats`, los limites de lote automaticos (`calculate_batch_boundaries`) se
     calculan sobre las filas filtradas, por lo que el significado de cada lote
     depende de los filtros activos; MUST documentarse en
-    `docs/ANALISIS_UTILIDADES.md`. Con `--cuts` los limites son fijos.
+    `docs/analisis/ANALISIS_UTILIDADES.md`. Con `--cuts` los limites son fijos.
 - FR-003 El criterio de coincidencia para las 3 dimensiones MUST ser busqueda
   progresiva: subcadena case-insensitive, consistente con `--case` vigente. El
   usuario acota el resultado extendiendo la cadena hasta donde corresponda
@@ -103,7 +103,7 @@ regulares; coincidencia exacta normalizada sin prefijo; cambios en
   - Limite conocido de la busqueda progresiva: cuando el nombre completo de un
     modelo es subcadena del de otro (p. ej. `azure/gpt-5` dentro de
     `azure/gpt-5.4`), ninguna cadena aisla al mas corto; el filtro devuelve
-    ambos. MUST documentarse en `docs/ANALISIS_UTILIDADES.md`.
+    ambos. MUST documentarse en `docs/analisis/ANALISIS_UTILIDADES.md`.
 - FR-004 La logica de filtrado MUST centralizarse en una unica funcion pura sin
   I/O en `shared/analysis/base.py`:
   `filter_metrics(data: list[dict[str, Any]], case_filter: str | None = None, student_filter: str | None = None, teacher_filter: str | None = None) -> list[dict[str, Any]]`,
@@ -145,7 +145,7 @@ regulares; coincidencia exacta normalizada sin prefijo; cambios en
   modo que la salida sin filtros no cambia (SC-005). `leaderboard.csv` no
   cambia de formato.
 - FR-008 La ayuda del CLI (`shared/analysis/cli.py`) y el SSOT
-  `docs/ANALISIS_UTILIDADES.md` MUST documentar `--student`/`--task` y
+  `docs/analisis/ANALISIS_UTILIDADES.md` MUST documentar `--student`/`--task` y
   `--teacher`/`--reflection`, su combinacion con `--case` en `AND` logico, el
   matching por busqueda progresiva (subcadena case-insensitive, incluyendo el
   aviso sobre subcadenas como `gpt-4o` vs `gpt-4o-mini` y el limite
@@ -231,7 +231,7 @@ regulares; coincidencia exacta normalizada sin prefijo; cambios en
 | FR-005 | `run(...)` en `shared/analysis/{leaderboard,roi_calculator,stats_evolution,budget_breakdown}.py` (preservando `output_dir` en `leaderboard.run`) |
 | FR-006 | `tests/test_shared_analysis.py::test_leaderboard_no_matches_does_not_create_or_overwrite_files`, `test_roi_empty_after_filter_prints_no_data`, `test_roi_filtered_same_model_preserves_omitted_message`, `test_stats_empty_after_filter_prints_no_data`, `test_budget_empty_after_filter_prints_no_data` |
 | FR-007 | `shared/analysis/leaderboard.py::run`; `tests/test_shared_analysis.py::test_leaderboard_all_eight_filter_combinations`, `test_leaderboard_whitespace_filters_omits_filtros_line`, `test_leaderboard_custom_output_redirects_md_with_filters` |
-| FR-008 | `shared/analysis/cli.py::build_parser`, `docs/ANALISIS_UTILIDADES.md`; `tests/test_shared_analysis.py::test_cli_help_documents_model_filters_and_progressive_search` |
+| FR-008 | `shared/analysis/cli.py::build_parser`, `docs/analisis/ANALISIS_UTILIDADES.md`; `tests/test_shared_analysis.py::test_cli_help_documents_model_filters_and_progressive_search` |
 | FR-009 | `run(..., merge=True)` en los 4 modulos, `cmd_*` en `shared/analysis/cli.py`; `tests/test_shared_analysis.py::test_cli_cmd_propagates_filters_and_merge`, `test_cli_no_merge_with_multiple_csvs` |
 | SC-001..SC-004, SC-006, SC-007 | `tests/test_shared_analysis.py` (58 tests nuevos de SPEC-110; 150 tests en el archivo, todos en verde) |
 | SC-005 | `./shared/utils/ci_local.sh` en verde (0 errores, 2704 tests, 98,41% cobertura) |

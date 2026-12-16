@@ -7,7 +7,7 @@ real de LiteLLM se pasa al clasificador de `shared/llm/failures.py` (FR-001,
 FR-015, SC-009).
 
 Los nombres siguen las decisiones D1 y D2 del plan
-(`docs/plans/PLAN_SPEC-104_fallas_tecnicas_justas.md`), confirmadas o
+(`specs/plans/PLAN_SPEC-104_fallas_tecnicas_justas.md`), confirmadas o
 corregidas en la subfase 1b. Roles del contador: los del codigo (`task`,
 `reflection`, `judge`), como en `shared/llm/usage.py`.
 

@@ -5,7 +5,7 @@
 > `flujo_intents` (`SPEC-102`).
 > Trazabilidad operativa completa (`P1.1..P1.6`, `P2.1..P2.5`, `S1_intake`,
 > `S2_solidez`, `C1..C8` + seeds `N=3`, auditoria ficha por ficha y costos):
-> `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`.
+> `docs/experiments/PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`.
 
 Fecha de cierre: `2026-12-08 15:21`
 Estado: **100% cerrado (`32` corridas de calibracion/estabilidad/ablacion YAML + auditoria de fichas; `$30.9216 USD` en `DEFAULT_PRICING` 2027 / `$30.0848 USD` dic-2026; `0` `429`, `0` truncamientos `presupuesto.task`, `0` `filtro_salida`, `0` carpetas huerfanas).**

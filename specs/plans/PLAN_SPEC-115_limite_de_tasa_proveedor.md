@@ -120,7 +120,7 @@ sesion lo anota como bloqueo (ver Reglas) y no improvisa.
 ## Dependencias
 
 - 0 -> 1a -> 1b -> 1c -> 1c-fix -> 1d. Todo lo demas requiere 1b.
-- Con `docs/plans/PLAN_SPEC-105_revision_conformidad.md` (C11): su D4 cambia
+- Con `specs/plans/PLAN_SPEC-105_revision_conformidad.md` (C11): su D4 cambia
   `_raw_completion` (`drop_params` por llamada, subfase 2c) y su D7 solo agrega
   "Relacionada con SPEC-115" (el texto de FR-002/FR-011 es de 4b, C10). Ninguna subfase de 1c a 2a corre mientras una
   subfase de ese plan tenga cambios sin commitear en `shared/llm/call.py`.
@@ -351,7 +351,7 @@ Seguimiento contra el codigo. Correcciones en 4a-fix salvo donde se indica.
 |---|---|---|---|
 | F1 | MEDIA | `baseline_only.py` sale con `exit_code_for` ante `RunAborted` (contra la decision de D6/D8 que decia 1) y no captura `LLMConnectionError`: un 429 persistente en su sonda sale con traceback y 1 | Usuario, opcion a: 4a-fix captura `LLMConnectionError` con `exit_code_for(e)` (test con `rate_limited` -> 75 y sin -> 1); decision reescrita en este plan (bloque de `baseline_only.py`) |
 | F2 | MEDIA | Ningun test verifica que los tres `main()` llamen a `enable_rate_limit_console()`; `_gepa_main`/`_dspy_main` de `tests/test_rate_limit_exit.py` dejan el handler instalado en `shared.llm.rate_limit` (fuga entre modulos de test) | 4a-fix: fixture que restaura handlers y nivel del logger; un test por `main()` (GEPA, DSPy, `baseline_only`) que verifica el handler instalado |
-| F3 | MEDIA | `docs/GEPA_MANEJO_ERRORES.md` ("Aborto de la corrida") omite el aborto inmediato por `insufficient_quota` (C16); `docs/LLM_CONFIG.md` dice que todo 429 no transitorio de la sonda sale con 75 (el de tamano sale con 1) y omite H1 (Azure `insufficient_quota` con `body=None`, transitorio sin cabecera acotado por el tope y FR-013) | 4a-fix: ajustar esos dos parrafos, enlazando a la spec sin copiar la matriz |
+| F3 | MEDIA | `docs/frameworks/GEPA_MANEJO_ERRORES.md` ("Aborto de la corrida") omite el aborto inmediato por `insufficient_quota` (C16); `docs/configuracion/LLM_CONFIG.md` dice que todo 429 no transitorio de la sonda sale con 75 (el de tamano sale con 1) y omite H1 (Azure `insufficient_quota` con `body=None`, transitorio sin cabecera acotado por el tope y FR-013) | 4a-fix: ajustar esos dos parrafos, enlazando a la spec sin copiar la matriz |
 | F4 | BAJA | `0ae679a` y `5077a54` (3b) llevan `Co-Authored-By`; la fila de 4b omitia SPEC-104 FR-006 | Historia sin reescribir; la fila de 4b ya nombra FR-006 y 4b agrega `specs/SPECS_REGISTRY.md` a sus Archivos |
 | F5 | BAJA/MEDIA | (a) `test_falla_comun_no_activa_la_pausa_posterior` contradice su asercion; (b) sin test e2e de `cortes` en consola (SC-006); (c) un hilo con `budget.attempt > 0` que espera un cooldown extendido por otro hilo y ve activarse el corte hace una llamada mas (FR-013 iteracion 5: "fallar sin reintentar") | 4a-fix: (a) renombrar; (b) test e2e con lineas de corte activado = `cortes` de `run.json`; (c) ese hilo falla sin la llamada siguiente (0 llamadas HTTP extra, `es_limite_tasa=True`, mensaje que nombra el corte); con `budget.attempt == 0` la llamada se sigue haciendo (decision de 1d, FR-013) |
 
@@ -429,7 +429,7 @@ Resolucion (usuario, 2026-11-29, tras una revision externa que confirmo R1 a R3)
   ("Limites conocidos de la deteccion" de SPEC-104 decia que el 413 generico de
   OpenAI se reintenta; contradecia FR-015 enmendado en 4b), P2.1 (FR-010 de
   SPEC-115 nombra `baseline_only.py`, decision F1) y P2.2
-  (`docs/GEPA_MANEJO_ERRORES.md`: el aborto pendiente aplica tambien a
+  (`docs/frameworks/GEPA_MANEJO_ERRORES.md`: el aborto pendiente aplica tambien a
   `insufficient_quota`). R4 de la sesion de Seguimiento: la cabecera
   "Enmendada por" de 4b no esta en la plantilla SDD; se quita de SPEC-104,
   SPEC-105 y SPEC-106 y SPEC-115 lleva la linea `Enmienda:` (convencion
@@ -1220,12 +1220,12 @@ existentes ajustados: ninguno. Sin bloqueos.
 
 ### 4a Documentacion — Sonnet 5.5
 
-- `docs/GEPA_MANEJO_ERRORES.md` (presupuesto propio del 429, matriz de
+- `docs/frameworks/GEPA_MANEJO_ERRORES.md` (presupuesto propio del 429, matriz de
   proporcionalidad enlazada a la spec, aviso `INFO` como excepcion al "todo
-  intermedio a DEBUG", cooldown, codigo 75); `docs/LLM_CONFIG.md` (la sonda espera
-  ante 429, H1 si se aprueba); `docs/YAML_CONFIG_REFERENCE.md`
+  intermedio a DEBUG", cooldown, codigo 75); `docs/configuracion/LLM_CONFIG.md` (la sonda espera
+  ante 429, H1 si se aprueba); `docs/configuracion/YAML_CONFIG_REFERENCE.md`
   (`failures.rate_limit_retries`, `failures.rate_limit_max_wait`);
-  `docs/METADATA_REPRODUCIBILIDAD.md` (`failures.rate_limit_waits`);
+  `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (`failures.rate_limit_waits`);
   `docs/DEVELOPMENT.md` (codigo 75, `BATCH_COOLDOWN`, corte de los runners);
   `docs/PROTOCOLO_N_SEEDS.md` (corte de `run_seeds`, `BATCH_COOLDOWN` con
   `--jobs 1` y entre `--config`; `seed_triage.py` y `run_nseeds_triage.sh`
@@ -1242,7 +1242,7 @@ existentes ajustados: ninguno. Sin bloqueos.
   (corte activado durante la espera de cooldown de un hilo que ya espero -> sin
   llamada siguiente) fallan antes del cambio. Sin marcas `xfail` nuevas.
 - Archivos: `shared/llm/call.py`, `dspy_gepa_poc/scripts/baseline_only.py`,
-  `docs/GEPA_MANEJO_ERRORES.md`, `docs/LLM_CONFIG.md`,
+  `docs/frameworks/GEPA_MANEJO_ERRORES.md`, `docs/configuracion/LLM_CONFIG.md`,
   `tests/test_rate_limit_exit.py`, `tests/test_rate_limit_wait.py`,
   `tests/test_batch_runners.py`, `tests/test_sc005_logs_vs_run_json.py`.
 - Commit `fix(spec-115): 4a-fix correcciones de la revision de 2b a 4a`.
@@ -1360,7 +1360,7 @@ SUB=1a                                   # subfase a ejecutar
 CLI=claude-e; MODEL=claude-sonnet-5-5    # Opus: CLI=claude; MODEL=claude-opus-5-5
 PY=.venv/bin/python                      # Windows: PY=.venv/Scripts/python.exe y export PYTHONUTF8=1
 mkdir -p "$HOME/spec107_logs"            # logs fuera del repo
-"$CLI" -p "Implementar SPEC-115 subfase $SUB segun docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md. \
+"$CLI" -p "Implementar SPEC-115 subfase $SUB segun specs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md. \
 Leer solo lo indicado en 'Consumo de tokens' del plan. \
 Los tests MUST verificar el comportamiento de la spec, sin red y sin dormir (reloj simulado, D15). \
 Al cerrar: ci_local.sh verde, commit de la subfase y, en commit aparte de docs, estado en la tabla del plan y Coverage mapping de la spec. \
@@ -1390,7 +1390,7 @@ Una sesion interactiva de Opus 5.5 supervisa las fases 1 a 5. No implementa ni
 guarda estado propio: el estado es la columna Estado de este plan.
 
 Arranque: "Supervisar SPEC-115 segun la seccion Seguimiento de
-docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md".
+specs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md".
 
 Ciclo por subfase:
 

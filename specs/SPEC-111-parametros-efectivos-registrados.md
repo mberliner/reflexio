@@ -4,9 +4,9 @@ Estado: active
 Iteracion: 3 (rev. 2026-12-05: enmienda de SPEC-125 FR-016 en FR-002 a FR-006 y FR-008)
 Enmendada por: [[SPEC-125-proveedor-gemini]] FR-016 (FR-002 a FR-006, FR-008)
 Depende de: [[SPEC-103-proveedor-anthropic]] (FR-012: parametros efectivos por rol en `run.json`), [[SPEC-106-roles-intercambiables]] (FR-006: proveedor y host por rol; D13: juez heredado)
-Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (FR-008, FR-009), [[SPEC-101-triaje-casos-nseeds]] (FR-002, FR-005), docs/PROTOCOLO_N_SEEDS.md, docs/METADATA_REPRODUCIBILIDAD.md, docs/GEPA_STANDALONE_EN_DSPY_ANALISIS.md
+Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (FR-008, FR-009), [[SPEC-101-triaje-casos-nseeds]] (FR-002, FR-005), docs/PROTOCOLO_N_SEEDS.md, docs/analisis/METADATA_REPRODUCIBILIDAD.md, docs/frameworks/GEPA_STANDALONE_EN_DSPY_ANALISIS.md
 Cierra: D-028, D-029 y D-030 de `historial/sdd.md`
-Plan de implementacion: docs/plans/PLAN_SPEC-111_parametros_efectivos.md
+Plan de implementacion: specs/plans/PLAN_SPEC-111_parametros_efectivos.md
 
 ## User Story (prioridad)
 
@@ -70,7 +70,7 @@ nuevas en el CSV (SPEC-100 FR-007).
 - FR-001 `shared/logging/metadata.py` MUST exponer dos helpers publicos:
   `resolve_run_dir(results_dir: Path, run_dir_value: str | None) -> Path | None`
   (None si el valor es vacio, solo espacios o `N/A`; normaliza `\` a `/`, ver
-  `docs/METADATA_REPRODUCIBILIDAD.md`) y `load_run_json(run_dir: Path | None) ->
+  `docs/analisis/METADATA_REPRODUCIBILIDAD.md`) y `load_run_json(run_dir: Path | None) ->
   dict | None` (None si el directorio es None, si falta `run.json`, si no se
   puede leer o parsear, o si no es un objeto JSON). Ninguno lanza excepcion por
   un archivo ausente o corrupto. `migrate_metrics_csv` MUST usarlos y MUST NOT
@@ -214,10 +214,10 @@ nuevas en el CSV (SPEC-100 FR-007).
 ### Documentacion y specs relacionadas
 
 - FR-013 MUST actualizarse: `docs/PROTOCOLO_N_SEEDS.md` (quitar la limitacion de
-  D-028 y describir el filtro y sus `[WARN]`), `docs/GEPA_STANDALONE_EN_DSPY_ANALISIS.md`
+  D-028 y describir el filtro y sus `[WARN]`), `docs/frameworks/GEPA_STANDALONE_EN_DSPY_ANALISIS.md`
   seccion 8 (`models:`, validacion, `[WARN]`, `--strict`),
-  `docs/METADATA_REPRODUCIBILIDAD.md` (consumidores de `run.json` y helpers de
-  FR-001) y `docs/LLM_CONFIG.md` (enlace a la comparabilidad de effort y
+  `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (consumidores de `run.json` y helpers de
+  FR-001) y `docs/configuracion/LLM_CONFIG.md` (enlace a la comparabilidad de effort y
   thinking, sin copiarla). Al cierre MUST enmendarse SPEC-100 FR-008, SPEC-101
   FR-002 y SPEC-103 FR-012 y Decisiones con una referencia a esta spec, sin
   copiar sus requisitos.
@@ -305,5 +305,5 @@ nuevas en el CSV (SPEC-100 FR-007).
 | FR-010 | `shared/logging/metadata.py` (`compare_role_params`, `ParamDiff`, `COMPARED_PARAM_FIELDS`); tests en `tests/test_shared_metadata.py` (`TestCompareRoleParams`, `TestCompareRoleParamsLegacyRequested`) |
 | FR-011 | `dspy_gepa_poc/config.py` (`verify_task_config`), `format_param_diff` en `shared/logging/metadata.py`; `run_inference.py`, `scripts/per_field_accuracy.py`, `scripts/diagnose_fast_gate_rule.py`; tests en `tests/test_inference_run_check.py` (`TestVerifyTaskConfig`, `TestRunInferenceStrict`, `TestScripts`) y `tests/test_shared_metadata.py` (`TestFormatParamDiff`) |
 | FR-012 | `--strict` en los tres entry points y `verify_task_config(strict=...)`; tests en `tests/test_inference_run_check.py` (`TestVerifyTaskConfig`, `TestRunInferenceStrict`, `TestScripts`) |
-| FR-013 | `docs/PROTOCOLO_N_SEEDS.md`, `docs/GEPA_STANDALONE_EN_DSPY_ANALISIS.md` (seccion 8), `docs/METADATA_REPRODUCIBILIDAD.md`, `docs/LLM_CONFIG.md` (fase 3); enmiendas en SPEC-100 FR-008, SPEC-101 FR-002 y SPEC-103 FR-012 y Decisiones (fase 4) |
+| FR-013 | `docs/PROTOCOLO_N_SEEDS.md`, `docs/frameworks/GEPA_STANDALONE_EN_DSPY_ANALISIS.md` (seccion 8), `docs/analisis/METADATA_REPRODUCIBILIDAD.md`, `docs/configuracion/LLM_CONFIG.md` (fase 3); enmiendas en SPEC-100 FR-008, SPEC-101 FR-002 y SPEC-103 FR-012 y Decisiones (fase 4) |
 | SC-001..SC-006 | SC-001 y SC-002 en `tests/test_seed_protocol.py` (`test_sc001_*`, `test_sc002_*`) y paridad de SC-002 en `tests/test_seed_triage.py`; SC-003 en `tests/test_shared_llm.py` (`TestEffectiveReasoning`, `test_sc003_todos_los_alias_y_snapshots`); SC-004 en `tests/test_shared_metadata.py` (`test_sc004_*`); SC-005 en `tests/test_inference_run_check.py` (`test_strict_*`); SC-006: `./shared/utils/ci_local.sh` en verde al cierre (2918 tests, cobertura 98,5%) |

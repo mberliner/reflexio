@@ -42,7 +42,7 @@ graph TD
 ## 2. Modos de Operación
 
 El entry point soporta dos tipos de módulo (`module.type`; campos completos en
-`docs/YAML_CONFIG_REFERENCE.md`):
+`docs/configuracion/YAML_CONFIG_REFERENCE.md`):
 
 ### Modo `dynamic` (Zero-Code / YAML-Defined)
 Ideal para tareas de una sola etapa (clasificación, extracción, QA).
@@ -105,7 +105,7 @@ test,"Ejemplo 3","neutral",...
 
 El sistema utiliza configuracion declarativa validada por esquema. Los archivos YAML se ubican en `dspy_gepa_poc/configs/`.
 
-Para la referencia completa de todos los campos disponibles, ver **`docs/YAML_CONFIG_REFERENCE.md`** (seccion 1: DSPy + GEPA).
+Para la referencia completa de todos los campos disponibles, ver **`docs/configuracion/YAML_CONFIG_REFERENCE.md`** (seccion 1: DSPy + GEPA).
 
 Los ejemplos funcionales se encuentran en `dspy_gepa_poc/configs/`.
 

@@ -16,7 +16,7 @@ entry points. Si un comando no esta aqui, no es canonico.
   abortan una sola vez con la causa (p.ej. `dspy==3.2.1 no cumple dspy==3.5.0`).
   `SKIP_ENV_CHECK=1` omite solo el chequeo de dependencias.
 - Cada subproyecto (`dspy_gepa_poc/`, `gepa_standalone/`) tiene su propio `.env`
-  para configuracion LLM independiente. Ver `docs/LLM_CONFIG.md`.
+  para configuracion LLM independiente. Ver `docs/configuracion/LLM_CONFIG.md`.
 
 ## Setup inicial
 
@@ -106,7 +106,7 @@ cuantas pruebas quedaron sin ejecutar, y salen con 75. `BATCH_COOLDOWN=N`
 (no antes de la primera, ni tras la ultima o una detencion); un valor invalido
 detiene el runner antes de la primera prueba. La logica comun esta en
 `shared/utils/batch_control.sh`. Causas y presupuesto de espera:
-`docs/GEPA_MANEJO_ERRORES.md`.
+`docs/frameworks/GEPA_MANEJO_ERRORES.md`.
 
 - Punto de entrada GEPA: `python -m gepa_standalone.universal_optimizer --config <yaml>`.
 - Punto de entrada DSPy: `python -m dspy_gepa_poc.reflexio_declarativa --config <yaml>`
@@ -150,13 +150,13 @@ dataset + config YAML.
 2. Crear el config YAML del caso: en `dspy_gepa_poc/configs/` (modulo `dynamic` o
    `pipeline`, con la `signature` definida en el YAML) o en
    `gepa_standalone/experiments/configs/` (mas el prompt JSON inicial en
-   `experiments/prompts/`). Referencia de campos: `docs/YAML_CONFIG_REFERENCE.md`.
+   `experiments/prompts/`). Referencia de campos: `docs/configuracion/YAML_CONFIG_REFERENCE.md`.
 3. Validar sin gastar tokens (lado DSPy):
    `python -m dspy_gepa_poc.scripts.dryrun_config --config <yaml>`.
 4. Medir el baseline antes de optimizar:
    `python -m dspy_gepa_poc.scripts.baseline_only --config <yaml>`.
 5. Correr la optimizacion con el entry point del subproyecto (ver arriba) y
-   analizar resultados con `./analyze leaderboard` (`docs/ANALISIS_UTILIDADES.md`).
+   analizar resultados con `./analyze leaderboard` (`docs/analisis/ANALISIS_UTILIDADES.md`).
    Para validar mejoras con N seeds, ver `docs/PROTOCOLO_N_SEEDS.md`.
 
 ## CI

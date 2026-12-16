@@ -4,7 +4,7 @@ Garantiza que todos los YAML de configuracion cumplan el criterio unico:
 - `case.name`  -> slug corto (sin espacios), alimenta run dir / experiment_name
 - `case.title` -> titulo semantico no vacio, alimenta la columna `Caso` del CSV
 
-SSOT del criterio: docs/YAML_CONFIG_REFERENCE.md (seccion "Criterio unificado case").
+SSOT del criterio: docs/configuracion/YAML_CONFIG_REFERENCE.md (seccion "Criterio unificado case").
 """
 
 from pathlib import Path

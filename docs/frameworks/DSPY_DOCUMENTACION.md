@@ -148,7 +148,7 @@ DSPy/
 
 En este proyecto DSPy se instala con `requirements.txt` (version fijada) y el
 modelo se configura por `.env`, no a mano en codigo. Ver `docs/DEVELOPMENT.md`
-(setup) y `docs/LLM_CONFIG.md` (configuracion LLM).
+(setup) y `docs/configuracion/LLM_CONFIG.md` (configuracion LLM).
 
 ---
 
@@ -621,7 +621,7 @@ summarizer = dspy.ChainOfThought(Summarizer)
 En este proyecto el cache esta **desactivado** (`LLM_CACHE=false`, `models.cache`
 en el YAML): cada corrida llama al modelo de nuevo para que la varianza medida
 sea real, y el LM propio del proyecto (SPEC-105) no admite la cache de DSPy. Ver
-`docs/LLM_CONFIG.md`. Lo que sigue es
+`docs/configuracion/LLM_CONFIG.md`. Lo que sigue es
 el comportamiento de DSPy fuera del proyecto.
 
 ```python
@@ -759,9 +759,9 @@ lm = dspy.LM("azure/gpt-4", api_key="...", api_base="https://xxx.openai.azure.co
 
 Para profundizar en temas específicos, consultar:
 
-- **Diseño de Sistemas**: `docs/DSPY_GUIA_DISENO.md` (Patrones, elección de módulos y optimizadores)
-- **Predictores**: `docs/DSPY_PREDICTORES_AVANZADOS.md` (Detalle de CoT, ReAct, BestOfN, etc.)
-- **Artefactos y Persistencia**: `docs/DSPY_ARTEFACTOS_SALIDA.md` (Manejo de JSON, Pickles, Predictions)
+- **Diseño de Sistemas**: `docs/frameworks/DSPY_GUIA_DISENO.md` (Patrones, elección de módulos y optimizadores)
+- **Predictores**: `docs/frameworks/DSPY_PREDICTORES_AVANZADOS.md` (Detalle de CoT, ReAct, BestOfN, etc.)
+- **Artefactos y Persistencia**: `docs/frameworks/DSPY_ARTEFACTOS_SALIDA.md` (Manejo de JSON, Pickles, Predictions)
 
 ### Documentación Oficial
 

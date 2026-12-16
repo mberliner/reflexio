@@ -12,9 +12,9 @@ SSOT de analisis consolidado, comparativa de calidad/estabilidad/costos
   `openai==3.57.0`).
 - **Separacion de SSOTs (sin duplicacion):**
   - Diseno de brazos, hipotesis, comandos, tablas crudas por brazo y
-    trazabilidad de `Run IDs`: `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`.
+    trazabilidad de `Run IDs`: `docs/experiments/PLAN_EXPERIMENTOS_ANTHROPIC.md`.
   - Matriz tecnica de `effort`, `thinking` y `max_tokens`:
-    `specs/SPEC-103-proveedor-anthropic.md` y `docs/LLM_CONFIG.md`.
+    `specs/SPEC-103-proveedor-anthropic.md` y `docs/configuracion/LLM_CONFIG.md`.
   - Comparabilidad `SPEC-100`/`SPEC-111` y protocolo de `N` seeds:
     `docs/PROTOCOLO_N_SEEDS.md`.
   - Tarifas oficiales usadas para costo de produccion:
@@ -257,7 +257,7 @@ nuevas con modelos Anthropic:
   `SPEC-103` FR-006) pero truncaba el 100% de las llamadas JSON en espanol
   (`~210-218` tok Claude) con `LLM_THINKING_JUDGE=off`. Reparado en commit
   `9388c30` elevando el default a `600` y exponiendo `adapter.judge_max_tokens`
-  en YAML/Config (`docs/YAML_CONFIG_REFERENCE.md`). El piloto `E4.2` post-fix
+  en YAML/Config (`docs/configuracion/YAML_CONFIG_REFERENCE.md`). El piloto `E4.2` post-fix
   (`N=1`, `$0.479`) verifico en API real `70/70` llamadas de `sonnet-5-5` con
   `thinking={"type": "between_tools"}` y `max_tokens=600` con `0` cortes
   `presupuesto` (cerrando `D-039b`), y confirmo que apagar thinking no recorta
@@ -284,7 +284,7 @@ nuevas con modelos Anthropic:
 
 Al evaluar `claude-sonnet-5-5` (`high` y `xhigh`) y `claude-haiku-5-5 (high)`
 sobre la nueva config promovida `flujo_intents_fast_gate_rule_zs_predict_v1.yaml`
-vs `rule_v1` (trazabilidad completa en `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md`,
+vs `rule_v1` (trazabilidad completa en `docs/experiments/PLAN_EXPERIMENTOS_ANTHROPIC.md`,
 `$3.18 USD`, `0` fallbacks, `0` `filtro_salida`), emergieron tres hallazgos clave:
 
 - **Umbral de activacion de thinking en `sonnet-5-5` (`high` vs `xhigh`):**
@@ -332,7 +332,7 @@ vs `rule_v1` (trazabilidad completa en `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.m
   de desfase). Toda comparativa entre variantes RAG que cambien el juez MUST
   normalizarse evaluando los candidatos finales bajo el mismo juez de
   referencia (`sonnet-5-5`).
-- **Estado de brazos en `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` (programa
+- **Estado de brazos en `docs/experiments/PLAN_EXPERIMENTOS_ANTHROPIC.md` (programa
   100% cerrado):**
   1. **Verificacion `E4.2` post-fix completada (`N=1`, `$0.479`):** `D-039b`
      cerrada empiricamente en API real (`0` cortes `presupuesto`, `70/70` juez).

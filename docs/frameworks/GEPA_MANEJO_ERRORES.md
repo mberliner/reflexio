@@ -160,7 +160,7 @@ Si tu caso de uso requiere que **todos los ejemplos** sean evaluados (por ejempl
 ### Estado vigente: fallas clasificadas (SPEC-104)
 
 El "descarte directo" de arriba es el diseno original. Lo reemplaza
-[SPEC-104](../specs/SPEC-104-fallas-tecnicas-justas.md): ya no se atrapa
+[SPEC-104](../../specs/SPEC-104-fallas-tecnicas-justas.md): ya no se atrapa
 cualquier `Exception` para descartar el ejemplo. Cada falla se clasifica, se
 cuenta una vez por caso y recibe el tratamiento de su clase y su rol. Las
 definiciones normativas (reglas de deteccion, umbrales, FR/SC) viven en la spec;
@@ -220,7 +220,7 @@ Consecuencias practicas:
   el aviso `INFO` de cada espera por limite de tasa.
 - Cada falla deja un unico WARNING por caso con rol, clave, atribucion, causa,
   `finish_reason` y `case_id`. El conteo de esas lineas coincide con
-  `run.json["failures"]["counts"]` (ver `docs/METADATA_REPRODUCIBILIDAD.md`).
+  `run.json["failures"]["counts"]` (ver `docs/analisis/METADATA_REPRODUCIBILIDAD.md`).
 - Reflexion: una propuesta con falla de cualquier clase (incluida una salida sin
   bloque de instruccion) se descarta en el envoltorio del `reflection_lm`; GEPA
   saltea la iteracion y el candidato vigente no cambia. El `case_id` es la
@@ -241,7 +241,7 @@ conteo y causa probable; para `presupuesto` agrega que el baseline tambien se
 corta, sugiere subir `max_tokens` y, si el modelo lo soporta, bajar el effort.
 Una corrida abortada escribe `run.json` con `status: aborted` y ninguna fila de
 CSV. Umbrales por defecto y como cambiarlos: seccion `failures` en
-`docs/YAML_CONFIG_REFERENCE.md`.
+`docs/configuracion/YAML_CONFIG_REFERENCE.md`.
 
 Como leer el conteo del aborto:
 
@@ -267,7 +267,7 @@ fallan sin esperar) es normativa y vive en
 
 - Presupuesto propio: `failures.rate_limit_retries` (default 6) y
   `failures.rate_limit_max_wait` (default 120 s por llamada, acumulado), en
-  `docs/YAML_CONFIG_REFERENCE.md`. La espera sigue la cabecera del proveedor
+  `docs/configuracion/YAML_CONFIG_REFERENCE.md`. La espera sigue la cabecera del proveedor
   (`Retry-After`) o, sin cabecera, un backoff con jitter. Un 429 no transitorio
   (`insufficient_quota`, "request too large", `Retry-After` mayor que el tope)
   falla sin esperar.
@@ -275,7 +275,7 @@ fallan sin esperar) es normativa y vive en
   fuente, por el logger `shared.llm.rate_limit`. Es la excepcion al "todo
   intermedio a DEBUG": no es una falla y no suma a `failures.counts` ni a
   `usage`. Se cuenta en `run.json["failures"]["rate_limit_waits"]`
-  (`docs/METADATA_REPRODUCIBILIDAD.md`).
+  (`docs/analisis/METADATA_REPRODUCIBILIDAD.md`).
 - Interrupcion: la espera se duerme en tramos de a lo sumo 5 s y consulta el
   aborto y el corte entre tramos; Ctrl+C no queda bloqueado.
 - Cooldown: con `optimization.num_threads > 1`, la espera recibida por un hilo se

@@ -15,9 +15,9 @@ consolidadas de Anthropic y Azure.
 Estado: Programa 100% cerrado (`2026-12-06`) — **`G1`..`G6` + `G3d` + `G4.4`/`G4.5` completados** (`116` corridas en CSV + `4` pilotos `baseline_only` + `4` auditorias cruzadas `G4`; **`0` rate limits `429`**; **`$40.73 USD`** logueados / **`$44.87 USD`** incl. abortos `G3c.2` y pilotos B `G3d` en `DEFAULT_PRICING` 2027; **`$37.53 USD`** logueados / **`$41.67 USD`** factura real estimada dic-2026 — costos recalculados con `gpt-4.1-mini` a `$0.40/$1.60`). Sintesis ejecutiva y matriz de decision tri-proveedor cerradas en `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md`, indexado en `00-INDEX.md` y deuda `D-043` registrada en `historial/sdd.md`.
 Fecha base de datos: 2026-12-05 (referencias Anthropic `E1`..`E6.1`, Azure `2026-11-27`..`12-03` y verificacion real Gemini `SPEC-125` SC-003 del `2026-12-05`)
 Referencias SSOT:
-- Reglas por generacion, excepciones `effort`/`thinking` y hechos de librerias: `specs/SPEC-125-proveedor-gemini.md` y `docs/LLM_CONFIG.md`
-- Lista aprobada de modelos estables y cierre de verificacion real (`SC-003`): `docs/plans/PLAN_SPEC-125_proveedor_gemini.md` y `historial/sdd.md` (`2026-12-05`)
-- Programa hermano de referencia (Anthropic `E1`..`E6.1`): `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` y `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`
+- Reglas por generacion, excepciones `effort`/`thinking` y hechos de librerias: `specs/SPEC-125-proveedor-gemini.md` y `docs/configuracion/LLM_CONFIG.md`
+- Lista aprobada de modelos estables y cierre de verificacion real (`SC-003`): `specs/plans/PLAN_SPEC-125_proveedor_gemini.md` y `historial/sdd.md` (`2026-12-05`)
+- Programa hermano de referencia (Anthropic `E1`..`E6.1`): `docs/experiments/PLAN_EXPERIMENTOS_ANTHROPIC.md` y `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`
 - Roles intercambiables y regla de proveedor ancla: `specs/SPEC-106-roles-intercambiables.md`
 - Comparabilidad por modelo, `effort`, `thinking` y librerias: `docs/PROTOCOLO_N_SEEDS.md` (`SPEC-100`, `SPEC-111`, `SPEC-125` FR-013)
 - Precios vigentes por modelo (`DEFAULT_PRICING`): `shared/analysis/roi_calculator.py`

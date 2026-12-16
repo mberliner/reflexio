@@ -2,7 +2,7 @@
 
 SSOT para decidir **si conviene** aplicar este enfoque a un problema y **en qué
 casos del mundo real** rinde. No describe el cómo técnico (ver
-`docs/GUIA_CASO_USO_BASE_CONOCIMIENTO.md` y las guías de cada framework), sino el
+`docs/guias/GUIA_CASO_USO_BASE_CONOCIMIENTO.md` y las guías de cada framework), sino el
 criterio de aplicabilidad y el catálogo de dominios.
 
 ## Las 4 condiciones para que pague
@@ -150,7 +150,7 @@ mano; en DSPy el optimizador reescribe los prompts de todas las etapas solo,
 maximizando el resultado final de la cadena.
 
 Ejemplo concreto en el repo: la cascada `triage_v1` → (condicional)
-`fast_gate_v1` de `docs/FAST_GATE_SEGMENTACION.md` (sección "Orquestacion en
+`fast_gate_v1` de `docs/guias/FAST_GATE_SEGMENTACION.md` (sección "Orquestacion en
 produccion") es exactamente esa capa de orquestación, con cada nodo optimizado
 por separado.
 
@@ -190,7 +190,7 @@ reescribir el prompt de la etapa 1 — imposible optimizando cada prompt aislado
 Cada etapa se optimiza por separado, con **su propio dataset y su propia
 métrica**, y se encadenan a mano en runtime. Es lo que hace el repo con el
 intake: `triage_v1` y `fast_gate_v1` son dos corridas independientes,
-compuestas en cascada (ver `docs/FAST_GATE_SEGMENTACION.md`).
+compuestas en cascada (ver `docs/guias/FAST_GATE_SEGMENTACION.md`).
 
 ```bash
 # Dos corridas independientes, cada una con su config/dataset/métrica:
@@ -265,7 +265,7 @@ y aprovechá el credit assignment.**
 ## Elección de framework
 
 Para la decisión GEPA standalone vs DSPy+GEPA en un caso concreto, ver
-`docs/GUIA_CASO_USO_BASE_CONOCIMIENTO.md` (sección "Cuándo escalar a DSPy + GEPA")
+`docs/guias/GUIA_CASO_USO_BASE_CONOCIMIENTO.md` (sección "Cuándo escalar a DSPy + GEPA")
 y `docs/LECCIONES_APRENDIDAS.md` (sección 10, comparación justa). Resumen
 operativo de las corridas del 2026-05-31: ambos optimizadores llegan a un techo
 equivalente (~95-99% en extraction); GEPA mostró menor varianza run-a-run.
@@ -274,5 +274,5 @@ equivalente (~95-99% en extraction); GEPA mostró menor varianza run-a-run.
 
 - `docs/LECCIONES_APRENDIDAS.md` — hallazgos experimentales que fundamentan la
   regla del baseline 50-80% y el efecto techo.
-- `docs/GUIA_CASO_USO_BASE_CONOCIMIENTO.md` — how-to concreto de un caso.
+- `docs/guias/GUIA_CASO_USO_BASE_CONOCIMIENTO.md` — how-to concreto de un caso.
 - `docs/PROTOCOLO_N_SEEDS.md` — cómo medir señal vs ruido al validar un caso.

@@ -15,7 +15,7 @@ Gasto real acumulado: **`$30.9216 USD`** en `DEFAULT_PRICING` 2027 (`$19.2226` F
 Referencias SSOT:
 - Analisis consolidado y blueprint 100% Gemini de las 4 etapas: `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md`
 - Especificacion de `flujo_intents` (4 etapas LLM + aprobacion determinista) y deuda `D-015c`: `specs/SPEC-102-flujo-intents.md` y `historial/sdd.md`
-- Programa Gemini base (`G1`..`G6`, ref `G1.1a`/`G1.1b`, piloto `G5.1a`): `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md` y `docs/plans/PLAN_EXPERIMENTOS_GEMINI.md`
+- Programa Gemini base (`G1`..`G6`, ref `G1.1a`/`G1.1b`, piloto `G5.1a`): `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md` y `docs/experiments/PLAN_EXPERIMENTOS_GEMINI.md`
 - Programa profesores en Fast Gate (`F0`..`F3`, ref `F2.3`): `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md`
 - Programa Triage de Factibilidad (`A0.3`: `3.5-flash-lite low` `100%` test sin GEPA): `docs/experiments/ANALISIS_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`
 - Techo multi-proveedor de referencia (`E1.1c` `haiku-5-5 high`, `E5.2` `sonnet-5-5 med`): `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`

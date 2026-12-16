@@ -4,7 +4,7 @@ excepciones) sobre los cuatro caminos de llamada.
 
 Los pedidos HTTP se interceptan con `capture_gemini_send` (tests/conftest.py);
 nunca se llama a la API. Reglas: specs/SPEC-125-proveedor-gemini.md; decisiones:
-docs/plans/PLAN_SPEC-125_proveedor_gemini.md (D4 a D6).
+specs/plans/PLAN_SPEC-125_proveedor_gemini.md (D4 a D6).
 """
 
 from __future__ import annotations

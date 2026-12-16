@@ -492,11 +492,11 @@ Toda sesion de subfase lee antes la spec y, de este plan, lo indicado en
 
 ### 5b Documentacion — Sonnet 5.5
 
-- FR-009: `docs/LLM_CONFIG.md` (variables por rol, proveedor ancla, ejemplo
-  Azure + Claude, juez), `docs/METADATA_REPRODUCIBILIDAD.md` (proveedor y host
+- FR-009: `docs/configuracion/LLM_CONFIG.md` (variables por rol, proveedor ancla, ejemplo
+  Azure + Claude, juez), `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (proveedor y host
   por rol, bucket `judge`), `docs/PROTOCOLO_N_SEEDS.md` (terna),
   `gepa_standalone/.env.example`, `dspy_gepa_poc/.env.example`. Enlazar, no
-  duplicar (SSOT). En `docs/LLM_CONFIG.md`, `LLM_MODEL_TASK` y
+  duplicar (SSOT). En `docs/configuracion/LLM_CONFIG.md`, `LLM_MODEL_TASK` y
   `LLM_MODEL_REFLECTION` pasan a obligatorias, sin default (D12).
 - Archivos: esos cinco y las filas del Coverage mapping de la spec.
 
@@ -589,7 +589,7 @@ SUB=1a                                   # subfase a ejecutar
 CLI=claude-e; MODEL=claude-sonnet-5-5    # Opus: CLI=claude; MODEL=claude-opus-5-5
 export PYTHONUTF8=1                      # salida redirigida en Windows (cp1252)
 mkdir -p "$HOME/spec106_logs"            # logs fuera del repo
-"$CLI" -p "Implementar SPEC-106 subfase $SUB segun docs/plans/PLAN_SPEC-106_roles_intercambiables.md. \
+"$CLI" -p "Implementar SPEC-106 subfase $SUB segun specs/plans/PLAN_SPEC-106_roles_intercambiables.md. \
 Leer solo lo indicado en 'Consumo de tokens' del plan. \
 Los tests MUST verificar el comportamiento de la spec, con respuestas reales via el helper de tests/conftest.py. \
 Al cerrar: ci_local.sh verde, commit de la subfase y, en commit aparte de docs, estado en la tabla del plan y Coverage mapping de la spec. \
@@ -616,7 +616,7 @@ Una sesion interactiva de Opus 5.5 supervisa las fases 1 a 6. No implementa ni
 guarda estado propio: el estado es la columna Estado de este plan.
 
 Arranque: "Supervisar SPEC-106 segun la seccion Seguimiento de
-docs/plans/PLAN_SPEC-106_roles_intercambiables.md".
+specs/plans/PLAN_SPEC-106_roles_intercambiables.md".
 
 Ciclo por subfase:
 
@@ -922,7 +922,7 @@ Siguiente: fase 7, sesion interactiva (gasta API). Pasos previos:
 2. `python -m shared.utils.migrate_metrics_csv` sobre el CSV maestro antes de la primera
    corrida, para que las filas RAG previas tengan `Modelo Juez` y sean comparables.
 3. Corridas cortas segun el Detalle de la fase 7 y registro en este plan.
-Arrancar con: "Fase 7 de SPEC-106 segun docs/plans/PLAN_SPEC-106_roles_intercambiables.md".
+Arrancar con: "Fase 7 de SPEC-106 segun specs/plans/PLAN_SPEC-106_roles_intercambiables.md".
 Fase 7 hecha (2026-11-27): SC-001 y SC-002 verificados con API real en ambos
 subproyectos (detalle en "Verificacion real (fase 7)"). Dos hallazgos nuevos, R8
 (media, `check_deployments` no ve el juez definido solo en `--env-file`) y R9 (baja,
@@ -950,4 +950,4 @@ mensaje de `main` con la causa exacta. Tests nuevos en `TestMigrationOfJudgeMode
 CSV reales: DSPy 615 filas no RAG (antes 614 "sin saber"); GEPA sin cambio (19 RAG, 277 no RAG,
 395 sin directorio de corrida). `ci_local.sh` verde (2636 tests).
 Siguiente: Cierre (Opus 5.5, interactiva). Deuda a registrar: R4, R6, R7 y `variable` en
-`infraestructura`. Arrancar con: "Cierre de SPEC-106 segun docs/plans/PLAN_SPEC-106_roles_intercambiables.md".
+`infraestructura`. Arrancar con: "Cierre de SPEC-106 segun specs/plans/PLAN_SPEC-106_roles_intercambiables.md".

@@ -97,7 +97,7 @@ class ConfigValidator(BaseConfigValidator):
         if "adapter" in config:
             errors.append(
                 "Section 'adapter' is not supported in dspy_gepa_poc (it only applies to "
-                "gepa_standalone); remove it. See docs/YAML_CONFIG_REFERENCE.md"
+                "gepa_standalone); remove it. See docs/configuracion/YAML_CONFIG_REFERENCE.md"
             )
 
         # Pipeline-specific validation

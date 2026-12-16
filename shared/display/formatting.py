@@ -264,7 +264,7 @@ def format_abort_error(exc: Any, model: str | None = None, rate_limited: bool = 
 
     `exc` es un `RunAborted`: su mensaje ya nombra clase, rol, conteo y causa, y
     para `presupuesto` sugiere subir `max_tokens`. Aca se agrega, solo si el
-    `model` del rol lo acepta (`docs/LLM_CONFIG.md`), la sugerencia de bajar el
+    `model` del rol lo acepta (`docs/configuracion/LLM_CONFIG.md`), la sugerencia de bajar el
     effort. Con `rate_limited` (lo decide el orquestador, SPEC-115 D17) agrega la
     causa del limite del proveedor y el codigo de salida 75.
     """

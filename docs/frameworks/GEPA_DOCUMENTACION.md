@@ -223,7 +223,7 @@ Contiene los parámetros que definen el comportamiento y los resultados de la op
   `rag_context_max_length`. En `dspy_gepa_poc` no tienen efecto.
 
 La referencia completa y autoritativa de campos YAML es
-`docs/YAML_CONFIG_REFERENCE.md` (SSOT); esta seccion es solo un panorama.
+`docs/configuracion/YAML_CONFIG_REFERENCE.md` (SSOT); esta seccion es solo un panorama.
 
 **Nota de Diseño:** Los parámetros lógicos en YAML tienen prioridad sobre cualquier valor por defecto en el código o variables de entorno, permitiendo que cada archivo YAML sea una "receta" completa y reproducible del experimento.
 
@@ -345,7 +345,7 @@ score = result.best_score
 **Implementaciones**:
 - **Caso en el repo**: adapter `rag` (LLM-as-a-Judge) via config
   `gepa_standalone/experiments/configs/rag_optimization.yaml`. Guia paso a paso en
-  `docs/GUIA_CASO_USO_BASE_CONOCIMIENTO.md`.
+  `docs/guias/GUIA_CASO_USO_BASE_CONOCIMIENTO.md`.
 - **Producción**: Librería GEPA con soporte para ChromaDB, Weaviate, Qdrant, Milvus, LanceDB
 
 **Para comenzar** (desde la raiz del repo, ver `docs/DEVELOPMENT.md`):

@@ -122,7 +122,7 @@ viven en este punto de llamada", verificando en `shared/llm/call.py` o
 (reintentos de 429 en el punto de llamada, `draft`)". El texto de FR-002 y
 FR-011 ("el unico reintento es el de infraestructura") MUST NOT tocarse aca:
 mientras SPEC-115 no este implementada sigue siendo cierto, y su enmienda es de
-la subfase 4b de `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` (C10),
+la subfase 4b de `specs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` (C10),
 que la aplica con el codigo ya hecho. Un unico dueno por enmienda.
 
 ### Decisiones confirmadas en la fase 1 (2026-11-29)
@@ -189,7 +189,7 @@ D3, D4 y D5 confirmadas por el usuario con el valor recomendado.
 - 1 -> 2a, 2b, 2c (las enmiendas fijan el texto que los derivados citan).
 - 2a, 2b y 2c son independientes entre si. 3 requiere las tres (o 2c descartada
   en 1).
-- Con `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` (su C11): 2c MUST
+- Con `specs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` (su C11): 2c MUST
   hacerse antes de las subfases 1c a 2a de SPEC-115, porque las dos cambian
   `shared/llm/call.py` y comparten `tests/test_single_call_point.py` y
   `tests/test_lib_contracts.py` (aca la superficie `litellm.drop_params`, alla
@@ -208,7 +208,7 @@ Orden lineal sugerido: 1, 2a, 2b, 2c, 3.
   `dspy_gepa_poc` (camino `CheckedEngine`), `universal_optimizer` y
   `run_inference` (sonda pytest con `intercept_httpx`).
 - Reescribir la spec segun D1, D2, D3, D5, D7; iteracion 6 (rev. fecha);
-  agregar "Plan: `docs/plans/PLAN_SPEC-105_revision_conformidad.md`" en la
+  agregar "Plan: `specs/plans/PLAN_SPEC-105_revision_conformidad.md`" en la
   cabecera; quitar conteos del coverage (R12).
 - Archivos: `specs/SPEC-105-punto-llamada-desacoplado.md`,
   `specs/SPECS_REGISTRY.md` (iteracion), este plan.

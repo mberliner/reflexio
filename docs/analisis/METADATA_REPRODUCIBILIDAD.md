@@ -153,7 +153,7 @@ guardar). Antes eran solo `model`, `temperature` y `max_tokens`.
 | `endpoint_host` | Host del endpoint efectivo (nunca la credencial ni el `api_base` completo); `null` si no se conoce |
 
 `provider` y `endpoint_host` permiten verificar que endpoint uso cada rol cuando
-los roles son de proveedores distintos (`docs/LLM_CONFIG.md`). El arranque imprime
+los roles son de proveedores distintos (`docs/configuracion/LLM_CONFIG.md`). El arranque imprime
 la misma terna por rol (rol, proveedor, modelo, host). `run.json` anteriores no
 las tienen.
 
@@ -170,7 +170,7 @@ un objeto. Ninguno lanza por un archivo ausente. La usan:
 - `dspy_gepa_poc/run_inference.py`, `scripts/per_field_accuracy.py` y
   `scripts/diagnose_fast_gate_rule.py` (con `--run-dir`): comparan la
   configuracion vigente con `models.task` mediante `compare_role_params`
-  (`docs/GEPA_STANDALONE_EN_DSPY_ANALISIS.md`, seccion 8). En `run.json`
+  (`docs/frameworks/GEPA_STANDALONE_EN_DSPY_ANALISIS.md`, seccion 8). En `run.json`
   anteriores a SPEC-103, `temperature` y `max_tokens` son los valores pedidos y
   se comparan contra los pedidos vigentes.
 
@@ -194,7 +194,7 @@ comparabilidad (`docs/PROTOCOLO_N_SEEDS.md`). `run.json` anteriores no la tienen
 **Estado y fallas (SPEC-104 FR-008):** `run.json` agrega las claves siguientes.
 Una corrida abortada escribe `run.json` y NO escribe fila en
 `metricas_optimizacion.csv`. Las corridas anteriores no las tienen. Significado
-de las clases y roles: `docs/GEPA_MANEJO_ERRORES.md`.
+de las clases y roles: `docs/frameworks/GEPA_MANEJO_ERRORES.md`.
 
 ```json
 {
@@ -382,6 +382,6 @@ cat results/.metadata/environment.json
 
 ## Ver Tambien
 
-- `docs/DSPY_ARTEFACTOS_SALIDA.md` - Persistencia de modulos DSPy (Prediction, JSON, Pickle)
-- `docs/LLM_CONFIG.md` - Configuracion de modelos task/reflection
+- `docs/frameworks/DSPY_ARTEFACTOS_SALIDA.md` - Persistencia de modulos DSPy (Prediction, JSON, Pickle)
+- `docs/configuracion/LLM_CONFIG.md` - Configuracion de modelos task/reflection
 - `shared/logging/metadata.py` - Implementacion completa de `MetadataManager`

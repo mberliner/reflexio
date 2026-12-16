@@ -21,7 +21,7 @@ reflexion extendido (`max_metric_calls: 180`).
 - **Techo presupuestario aprobado:** **`$26–$46 USD`** (`DEFAULT_PRICING` 2027),
   protegido por gates duros tras `F0.1` y `F1`.
 - **Referencias SSOT:**
-  - Desacople `LLM_MAX_TOKENS_<ROL>` (cierre `D-043`): `specs/SPEC-130-max-tokens-por-rol.md` y `docs/LLM_CONFIG.md`
+  - Desacople `LLM_MAX_TOKENS_<ROL>` (cierre `D-043`): `specs/SPEC-130-max-tokens-por-rol.md` y `docs/configuracion/LLM_CONFIG.md`
   - Roles intercambiables y regla de proveedor ancla: `specs/SPEC-106-roles-intercambiables.md`
   - Reglas Anthropic / Gemini: `specs/SPEC-103-proveedor-anthropic.md`, `specs/SPEC-125-proveedor-gemini.md`
   - Comparabilidad y protocolo de `N` seeds: `docs/PROTOCOLO_N_SEEDS.md` (`SPEC-100`, `SPEC-111`)

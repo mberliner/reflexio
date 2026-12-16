@@ -465,13 +465,13 @@ D11. Correcciones de 4-fix-1:
   filtro (solo roles `anthropic/`, desconocidas se conservan, sin
   `--cross-params`) y los `[WARN]` nuevos; en el triaje, la terna objetivo con
   effort/thinking.
-- `docs/GEPA_STANDALONE_EN_DSPY_ANALISIS.md` seccion 8: `models:` aplicado,
+- `docs/frameworks/GEPA_STANDALONE_EN_DSPY_ANALISIS.md` seccion 8: `models:` aplicado,
   validacion, linea de conexion, `[WARN]`, `--strict` y codigos de salida.
-- `docs/METADATA_REPRODUCIBILIDAD.md`: consumidores de `run.json`
+- `docs/analisis/METADATA_REPRODUCIBILIDAD.md`: consumidores de `run.json`
   (`migrate_metrics_csv`, `seed_protocol`, `seed_triage`, entry points de
   inferencia) y los helpers de D1; la nota de portabilidad remite a
   `resolve_run_dir`.
-- `docs/LLM_CONFIG.md`: una linea que enlace a la comparabilidad de effort y
+- `docs/configuracion/LLM_CONFIG.md`: una linea que enlace a la comparabilidad de effort y
   thinking en `docs/PROTOCOLO_N_SEEDS.md`, sin copiarla.
 - Archivos: esos cuatro docs.
 
@@ -494,7 +494,7 @@ repo (Linux). La fase 4 va en sesion interactiva.
 ```bash
 SUB=1a
 mkdir -p "$HOME/spec111_logs"
-claude-e -p "Implementar SPEC-111 subfase $SUB segun docs/plans/PLAN_SPEC-111_parametros_efectivos.md. \
+claude-e -p "Implementar SPEC-111 subfase $SUB segun specs/plans/PLAN_SPEC-111_parametros_efectivos.md. \
 Leer solo lo indicado en 'Consumo de tokens' del plan. \
 Los tests MUST verificar el comportamiento de la spec, sin red. \
 Al cerrar: ci_local.sh verde, commit de la subfase y, en commit aparte de docs, estado en la tabla del plan y Coverage mapping de la spec. \
@@ -518,7 +518,7 @@ La sesion interactiva de Opus 5.5 que escribio el plan supervisa 1a a 3. No
 implementa ni guarda estado propio: el estado es la columna Estado.
 
 Arranque en otra sesion: "Supervisar SPEC-111 segun la seccion Seguimiento de
-docs/plans/PLAN_SPEC-111_parametros_efectivos.md".
+specs/plans/PLAN_SPEC-111_parametros_efectivos.md".
 
 Ciclo por subfase:
 

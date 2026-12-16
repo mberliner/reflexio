@@ -4,7 +4,7 @@
 > (`dspy_gepa_poc`, `flujo_intents_triage_factibilidad.yaml`) y `B0..B1`
 > (`gepa_standalone`, `rag_optimization.yaml`).
 > Trazabilidad operativa completa (`Run IDs`, ventanas horarias, gates y
-> registro de cierre `45/45`): `docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`.
+> registro de cierre `45/45`): `docs/experiments/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`.
 
 Fecha de cierre: `2026-12-08 08:23`
 Estado: **100% cerrado (`45/45` corridas + `A0`; Bloque A `15/15`, Bloque B `30/30` — `6/6` brazos a `N=5`).**
@@ -151,4 +151,4 @@ El programa quedo **100% cerrado el `2026-12-08`** al completar los `+2` seeds d
 conclusiones y la matriz de decision de la seccion 5. Las extensiones opcionales fuera de
 este presupuesto (`A1.4` con `gpt-5.4` en `triage_factibilidad`, `4-carbon effort=low` en
 `RAG` y ampliacion de `rag_qa.csv`) quedan registradas en la seccion 5.2 de
-`docs/plans/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`.
+`docs/experiments/PLAN_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`.

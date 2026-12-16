@@ -43,7 +43,7 @@ Valores fijos en el código (`Config._EXTRACTOR_MAX_POSITIVE_EXAMPLES = 0`, etc.
 
 El `.env` solo aporta infraestructura (API key, endpoint, modelos task/reflection);
 los parámetros de adapter NO se leen de variables de entorno. Campos y defaults:
-`docs/YAML_CONFIG_REFERENCE.md` (seccion 2).
+`docs/configuracion/YAML_CONFIG_REFERENCE.md` (seccion 2).
 
 ---
 
@@ -233,7 +233,7 @@ El sistema organiza los resultados en `results/` para facilitar el análisis:
     *   `config.json`: Copia de los parámetros usados.
     *   `initial_prompt.txt` / `final_prompt.txt`: Los prompts antes y después.
     *   `results.json`: Métricas detalladas y scores de cada ejemplo.
-*   **Leaderboard consolidado**: se genera con el CLI de análisis desde la raíz del repo (`./analyze leaderboard`, implementado en `shared/analysis/leaderboard.py`); produce `leaderboard.csv` y `leaderboard.md`. Ver `/docs/ANALISIS_UTILIDADES.md`.
+*   **Leaderboard consolidado**: se genera con el CLI de análisis desde la raíz del repo (`./analyze leaderboard`, implementado en `shared/analysis/leaderboard.py`); produce `leaderboard.csv` y `leaderboard.md`. Ver `/docs/analisis/ANALISIS_UTILIDADES.md`.
 
 ---
 
@@ -267,7 +267,7 @@ El sistema valida **antes** de ejecutar GEPA:
 ### Ajustar Parámetros del Modelo (sin modificar .env)
 
 Los modelos task/reflection se definen únicamente por `.env` (`LLM_MODEL_TASK` /
-`LLM_MODEL_REFLECTION`, ver `/docs/LLM_CONFIG.md`); el YAML no los sobreescribe.
+`LLM_MODEL_REFLECTION`, ver `/docs/configuracion/LLM_CONFIG.md`); el YAML no los sobreescribe.
 Lo que sí admite override en la sección `models:` del YAML:
 
 ```yaml

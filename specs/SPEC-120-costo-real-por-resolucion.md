@@ -3,7 +3,7 @@
 Estado: draft
 Iteracion: 1 (rev. 2026-11-26)
 Depende de: [[SPEC-106-roles-intercambiables]] (combinacion de roles registrada y bucket `judge`), [[SPEC-104-fallas-tecnicas-justas]] (casos evaluados y probes de atribucion)
-Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (formato del CSV, comparabilidad), docs/ANALISIS_UTILIDADES.md, docs/METADATA_REPRODUCIBILIDAD.md
+Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (formato del CSV, comparabilidad), docs/analisis/ANALISIS_UTILIDADES.md, docs/analisis/METADATA_REPRODUCIBILIDAD.md
 
 Origen: FR-007 y FR-008 de la iteracion 1 de SPEC-106, separados en su
 iteracion 2 (2026-11-26) tras una revision que encontro huecos de definicion en
@@ -104,8 +104,8 @@ recomendacion automatica de combinacion; cambiar la semantica de
   extra y sale del alcance actual.]
 - FR-008 Los costos MUST compararse solo entre corridas de la misma combinacion
   (terna de [[SPEC-106-roles-intercambiables]] FR-006).
-- FR-009 MUST documentarse en `docs/ANALISIS_UTILIDADES.md` (formulas y
-  columnas) y `docs/METADATA_REPRODUCIBILIDAD.md` (bloque de costos de
+- FR-009 MUST documentarse en `docs/analisis/ANALISIS_UTILIDADES.md` (formulas y
+  columnas) y `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (bloque de costos de
   `run.json`).
 
 ## Criterios de exito (medibles, agnosticos a tecnologia)
@@ -147,6 +147,6 @@ recomendacion automatica de combinacion; cambiar la semantica de
 | FR-006 | `shared/logging/metadata.py`, segun la clarificacion `shared/logging/csv_writer.py` y `shared/utils/migrate_metrics_csv.py` (pendiente) |
 | FR-007 | `shared/analysis/roi_calculator.py`, `shared/analysis/leaderboard.py` (pendiente) |
 | FR-008 | idem FR-007 (pendiente) |
-| FR-009 | `docs/ANALISIS_UTILIDADES.md`, `docs/METADATA_REPRODUCIBILIDAD.md` |
+| FR-009 | `docs/analisis/ANALISIS_UTILIDADES.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md` |
 | SC-001..SC-005 | tests con uso y scores sinteticos + verificacion sobre una corrida real (pendiente) |
 | SC-006 | `./shared/utils/ci_local.sh` |

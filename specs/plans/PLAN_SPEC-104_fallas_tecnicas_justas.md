@@ -47,7 +47,7 @@ aca solo se ajusta la referencia.
 | | 4b Orquestadores: aborto por estado tras cada paso y antes de `save_results()`; reporte `n_evaluados / n_total`; sin segunda evaluacion de test (FR-014); `baseline_only.py` | FR-003, FR-006, FR-014, SC-004 | Sonnet 5.5 | hecho (c61ff98) |
 | | 4c Seccion `failures` del YAML validada en `BaseConfigValidator`; `run.json` con estado, conteos y casos `entrada_dato`; corrida abortada sin fila de CSV | FR-006, FR-008, SC-004, SC-005 | Sonnet 5.5 | hecho (def60c8) |
 | 5 Regresion y docs | 5a Regresion sin fallas (SC-006) y logs vs `run.json` (SC-005) en ambos subproyectos con LLM simulado | SC-005, SC-006 | Opus 5.5 | hecho (6700f3f) |
-| | 5b `docs/GEPA_MANEJO_ERRORES.md`, `docs/METADATA_REPRODUCIBILIDAD.md`, `docs/YAML_CONFIG_REFERENCE.md` | FR-016 | Sonnet 5.5 | hecho (8d771ab) |
+| | 5b `docs/frameworks/GEPA_MANEJO_ERRORES.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md`, `docs/configuracion/YAML_CONFIG_REFERENCE.md` | FR-016 | Sonnet 5.5 | hecho (8d771ab) |
 | 6 Verificacion real (sesion aparte, opcional) | Corrida corta con API real por proveedor disponible: sin fallas (SC-006) y con `max_tokens` forzado bajo (presupuesto y aborto) | SC-004, SC-006 | Sonnet 5.5 | hecho (2026-11-24, ver "Resultado de la fase 6") |
 | Cierre | Code review integral, `[SDD-Check]`, cierre de D-019 y D-021, spec a `active` | todos | Opus 5.5 | hecho (code review: 0243b69, 9fc9a0d, 98c98db, d9258f8, ae7fec4, e174a4f; cierre: ver historial/sdd.md 2026-11-24) |
 
@@ -114,7 +114,7 @@ D2. `FailureTracker` en `failures.py`, mismo patron que `shared/llm/usage.py`
   A diferencia de `usage.py`, `judge` NO se pliega en `reflection`: tiene
   umbrales propios. Un rol desconocido es `ValueError`. Los textos de log y de
   `RunAborted` usan los mismos identificadores; 5b documenta la equivalencia en
-  `docs/GEPA_MANEJO_ERRORES.md`.
+  `docs/frameworks/GEPA_MANEJO_ERRORES.md`.
 - Clave de conteo (`count_key(failure)`): `entrada` con atribucion `candidato`
   -> `entrada_candidato`, con `externa` -> `entrada_dato`; `presupuesto` con
   `candidato` -> `presupuesto_candidato`, con `externa` -> `presupuesto`; el
@@ -368,7 +368,7 @@ D7. Seccion YAML (4c), comun a ambos subproyectos y opcional:
 reflexion); se pasa tal cual a `FailureTracker.configure`.
 Validacion en `BaseConfigValidator` (claves y rangos de tasa en [0, 1]); sin la
 seccion se usan los defaults de la spec. Nombres finales a fijar en 4c y
-documentar en `docs/YAML_CONFIG_REFERENCE.md` (5b).
+documentar en `docs/configuracion/YAML_CONFIG_REFERENCE.md` (5b).
 
 D8. `run.json`: `MetadataManager.create_run` agrega `status`
 (`completed` | `aborted`), `abort` (clase, rol, conteo, causa) y `failures`
@@ -816,7 +816,7 @@ anota como bloqueo y no commitea.
   - 5b / Cierre: quedan referencias al modulo viejo fuera de la lista de 3e: el
     docstring de `shared/llm/dspy_lm.py` (`tolerate_empty_responses`, "score
     0.0"), el de `log_empty_response` en `shared/llm/config.py` ("la tarea de
-    `dspy_gepa_poc` queda sin WARNING hasta 3e") y `docs/GEPA_MANEJO_ERRORES.md`
+    `dspy_gepa_poc` queda sin WARNING hasta 3e") y `docs/frameworks/GEPA_MANEJO_ERRORES.md`
     (linea 186).
   - 5a (SC-005): una falla `configuracion` deja un WARNING (`record`) y un ERROR
     (el aborto que fija la capa de llamada), en ambos subproyectos; el conteo de
@@ -913,8 +913,8 @@ anota como bloqueo y no commitea.
   Notas para fases siguientes:
   - 5a (SC-005): `run.json` guarda `failures.counts` y `abort`; un caso `configuracion`
     cuenta en `counts` y fija el aborto (WARNING + ERROR en el log).
-  - 5b: documentar `failures` (incl. `judge_retries`) en `docs/YAML_CONFIG_REFERENCE.md`
-    y `status`, `abort`, `failures`, `metrics` en `docs/METADATA_REPRODUCIBILIDAD.md`.
+  - 5b: documentar `failures` (incl. `judge_retries`) en `docs/configuracion/YAML_CONFIG_REFERENCE.md`
+    y `status`, `abort`, `failures`, `metrics` en `docs/analisis/METADATA_REPRODUCIBILIDAD.md`.
   - `baseline_only.py` no escribe `run.json` (fuera del alcance de 4c).
 - 5a. Solo tests (nuevos o existentes de los orquestadores) y este plan.
 - Cierre de 5a (Opus 5.5, 2026-11-23). Sin bloqueos; produccion sin tocar.
@@ -979,22 +979,22 @@ anota como bloqueo y no commitea.
     reportada de FR-003 sino el detalle por caso. Sin cambios; si se quiere
     mostrar "NE (clase)", es un cambio de `shared/display/formatting.py` para el
     Cierre.
-- 5b. Archivos: `docs/GEPA_MANEJO_ERRORES.md`,
-  `docs/METADATA_REPRODUCIBILIDAD.md`, `docs/YAML_CONFIG_REFERENCE.md`.
+- 5b. Archivos: `docs/frameworks/GEPA_MANEJO_ERRORES.md`,
+  `docs/analisis/METADATA_REPRODUCIBILIDAD.md`, `docs/configuracion/YAML_CONFIG_REFERENCE.md`.
 - Cierre de 5b (Sonnet 5.5, 2026-11-24, 8d771ab). Sin bloqueos; solo docs y la
   fila FR-016 del Coverage mapping (por pedido del usuario). `ci_local.sh` en
   verde (2267 passed, 98.47%).
-  - `docs/GEPA_MANEJO_ERRORES.md`: seccion "Estado vigente: fallas clasificadas
+  - `docs/frameworks/GEPA_MANEJO_ERRORES.md`: seccion "Estado vigente: fallas clasificadas
     (SPEC-104)" reemplaza la de SPEC-103 (clases, tratamiento por rol, atribucion,
     reintentos, aborto, equivalencia de roles `task`/`judge`/`reflection`); el
     descarte directo queda marcado como historico. Pendiente 2 de la parada de
     fin de fase 5: documentado que tras un aborto por umbral en DSPy `counts`
     final puede superar `abort.conteo`. Pendiente 4 (parte de 5b): referencias a
     `empty_response.py` reemplazadas por `call_failures.py`.
-  - `docs/YAML_CONFIG_REFERENCE.md`: nueva seccion 3 `failures` (`infra_retries`,
+  - `docs/configuracion/YAML_CONFIG_REFERENCE.md`: nueva seccion 3 `failures` (`infra_retries`,
     `judge_retries`, `min_attempts`, `thresholds`, defaults y ejemplo); "Campos
     Compartidos" pasa a la seccion 4.
-  - `docs/METADATA_REPRODUCIBILIDAD.md`: `status`, `abort`, `failures` y `metrics`
+  - `docs/analisis/METADATA_REPRODUCIBILIDAD.md`: `status`, `abort`, `failures` y `metrics`
     de `run.json`.
   - La documentacion del conteo 0 en el aborto por `configuracion` (pendiente 1)
     queda como "pendiente de decision": si el Cierre elige la opcion (a), hay que
@@ -1015,7 +1015,7 @@ modelo de la tabla. La fase 6 y el Cierre van en sesion interactiva.
 ```bash
 SUB=1a   # subfase a ejecutar
 mkdir -p "$HOME/spec104_logs"   # logs fuera del repo
-claude-e -p "Implementar SPEC-104 subfase $SUB segun docs/plans/PLAN_SPEC-104_fallas_tecnicas_justas.md. \
+claude-e -p "Implementar SPEC-104 subfase $SUB segun specs/plans/PLAN_SPEC-104_fallas_tecnicas_justas.md. \
 Sesion no interactiva: si algo exige decision del usuario, no improvisar; \
 registrarlo en el plan como bloqueo, no commitear y terminar." \
   --model claude-sonnet-5-5 \
@@ -1047,7 +1047,7 @@ guarda estado propio: el estado es la columna Estado de este plan. Si la sesion
 se corta, otra retoma leyendo el plan.
 
 Arranque: "Supervisar SPEC-104 segun la seccion Seguimiento de
-docs/plans/PLAN_SPEC-104_fallas_tecnicas_justas.md".
+specs/plans/PLAN_SPEC-104_fallas_tecnicas_justas.md".
 
 Ciclo por subfase:
 
@@ -1090,7 +1090,7 @@ debajo es el estado historico de la supervision.
 Estado al 2026-11-23 (sesion supervisora detenida por el usuario tras el
 control de 5a). Fases 1 a 4 y 5a `hecho`; arbol limpio en `c19d87b`,
 `ci_local.sh` verde (2267 passed). Arrancar con: "Supervisar SPEC-104 segun la
-seccion Seguimiento de docs/plans/PLAN_SPEC-104_fallas_tecnicas_justas.md".
+seccion Seguimiento de specs/plans/PLAN_SPEC-104_fallas_tecnicas_justas.md".
 Siguiente subfase: 5b (Sonnet 5.5); al terminarla, parada obligatoria (fin de
 fase 5).
 
@@ -1131,7 +1131,7 @@ Pendientes para la parada de fin de fase 5 / Cierre (decision del usuario):
    (`shared/display/formatting.py`): decidir si se muestra "NE".
 4. Referencias viejas a `empty_response.py` (docstrings de
    `shared/llm/dspy_lm.py` y `log_empty_response`) y `response_text` sin usos:
-   limpiar en el Cierre; `docs/GEPA_MANEJO_ERRORES.md` en 5b.
+   limpiar en el Cierre; `docs/frameworks/GEPA_MANEJO_ERRORES.md` en 5b.
 5. Riesgo: el oraculo de SC-006 de 5a sale de leer el codigo previo a
    `35c5b1c`, no de correrlo; la fase 6 (API real) lo contrasta.
 6. D-024 (`historial/sdd.md`, feedback de metricas DSPy como dict plano): se
@@ -1155,7 +1155,7 @@ Cierre): hallazgos aprobados resueltos con test RED previo y `ci_local.sh` verde
   `failure.clase`) y chequeo `_is_anthropic(model)` en `format_abort_error`.
 - `d9258f8` (H-03): `UniversalOptimizer.load_data()` delega la inferencia en
   `load_gepa_data` y `get_dataset_info` excluye `case_id`.
-- `ae7fec4` (H-08): FR-008, `docs/METADATA_REPRODUCIBILIDAD.md` y
+- `ae7fec4` (H-08): FR-008, `docs/analisis/METADATA_REPRODUCIBILIDAD.md` y
   `MetadataManager.create_run` persisten `paired_delta` en `run.json` en ambos
   subproyectos.
 - `e174a4f` (H-09): eliminado `log_empty_response` y el DEBUG duplicado en
@@ -1199,7 +1199,7 @@ solo en anthropic (5 y 6), no en azure (8b). `run.json` queda con
 SC-005: en 5, 6, 7b y 8b el conteo de lineas `Falla de LLM:` del log coincide
 con `failures.counts` (4, 20, 1 y 20). En 6 y 8b `abort.conteo` (19) es menor
 que `counts` (20): es el valor al momento del corte, documentado en
-`docs/GEPA_MANEJO_ERRORES.md` (lineas 238-248).
+`docs/frameworks/GEPA_MANEJO_ERRORES.md` (lineas 238-248).
 
 Notas:
 

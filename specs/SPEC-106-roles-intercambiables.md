@@ -5,8 +5,8 @@ Iteracion: 4 (rev. 2026-12-05: enmienda de SPEC-125 FR-015 en FR-003)
 Enmendada por: [[SPEC-125-proveedor-gemini]] FR-015 (FR-003)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (clasificacion de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada comun y sonda de conexion)
 Enmienda: [[SPEC-103-proveedor-anthropic]] FR-007 (FR-003 de esta spec), [[SPEC-100-veredicto-senal-ruido]] FR-007 y FR-008, [[SPEC-101-triaje-casos-nseeds]] FR-002 (FR-006 de esta spec)
-Relacionada con: [[SPEC-120-costo-real-por-resolucion]] (evaluacion economica de cada combinacion, separada en la iteracion 2), docs/LLM_CONFIG.md, docs/METADATA_REPRODUCIBILIDAD.md
-Plan de implementacion: docs/plans/PLAN_SPEC-106_roles_intercambiables.md
+Relacionada con: [[SPEC-120-costo-real-por-resolucion]] (evaluacion economica de cada combinacion, separada en la iteracion 2), docs/configuracion/LLM_CONFIG.md, docs/analisis/METADATA_REPRODUCIBILIDAD.md
+Plan de implementacion: specs/plans/PLAN_SPEC-106_roles_intercambiables.md
 
 ## User Story (prioridad)
 
@@ -35,7 +35,7 @@ tiene rol juez. Cuanto cuesta cada combinacion es [[SPEC-120-costo-real-por-reso
   (`SimpleRAGAdapter._judge_config = get_reflection_config()`), se construye en el
   Step 4, despues de la validacion de conexiones (Step 2), y no se valida aparte.
   Su uso se suma al bucket `reflection` (`shared/llm/usage.py::_REFLECTION_ROLES`).
-  `run.json` ya registra `models.judge` en RAG (docs/METADATA_REPRODUCIBILIDAD.md).
+  `run.json` ya registra `models.judge` en RAG (docs/analisis/METADATA_REPRODUCIBILIDAD.md).
 - La sonda de conexion (`LLMConfig.validate_connection`) llama a
   `litellm.completion` directo (excepcion en `tests/test_single_call_point.py`),
   sin `num_retries=0`, y clasifica errores buscando subcadenas del mensaje
@@ -192,9 +192,9 @@ Deuda a revisar (`historial/sdd.md`):
   propio endpoint. Un rol no Azure MUST informarse como "no aplica", no como
   error.
 - FR-009 MUST documentarse:
-  - `docs/LLM_CONFIG.md`: variables por rol, regla de proveedor ancla y un ejemplo
+  - `docs/configuracion/LLM_CONFIG.md`: variables por rol, regla de proveedor ancla y un ejemplo
     de combinacion entre proveedores;
-  - `docs/METADATA_REPRODUCIBILIDAD.md`: proveedor y host por rol, bucket `judge`;
+  - `docs/analisis/METADATA_REPRODUCIBILIDAD.md`: proveedor y host por rol, bucket `judge`;
   - `docs/PROTOCOLO_N_SEEDS.md`: terna de comparabilidad;
   - los `.env.example` de ambos subproyectos.
 
@@ -289,7 +289,7 @@ Deuda a revisar (`historial/sdd.md`):
 | FR-006 | `shared/logging/metadata.py`, `shared/logging/csv_writer.py` (`STANDARD_COLUMN_MAPPING`, `_sync_active_keys_to_file`), `shared/utils/migrate_metrics_csv.py`, `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py`; `run.json` con proveedor y host por rol, columna `Modelo Juez`, logger sobre CSV sin migrar y migracion: `tests/test_judge_registry.py` (vigente desde 4a); snapshot DSPy sin `adapter.type` como no RAG: `migrate_metrics_csv.py::_is_rag_run`, `tests/test_judge_registry.py::TestMigrationOfJudgeModel` (vigente desde 7-fix-2); terna de comparabilidad en `seed_protocol`/`seed_triage`: `tests/test_seed_protocol.py`, `tests/test_seed_triage.py` (vigente desde 4b) |
 | FR-007 | `shared/llm/config.py::LLMConfig.endpoint_host` y `connection_summary` (vigente desde 1b, `tests/test_role_connection.py::TestEndpointAndSummary`); impresion en entry points: `tests/test_role_startup.py::TestStartupPrintsEndpointPerRole` (vigente desde 2b) |
 | FR-008 | `shared/utils/check_deployments.py`; `tests/test_check_deployments.py` (vigente desde 5a); carga de `LLM_ENV_FILE` sin credenciales (FR-005, ultimo punto): `check_deployments.main` y `tests/test_check_deployments.py::TestEnvFileTrigger` (vigente desde 5a); juez definido solo en `--env-file`: `check_deployments.role_configs`, `TestEnvFileTrigger::test_judge_defined_only_in_env_file_is_checked` (vigente desde 7-fix-1) |
-| FR-009 | `docs/LLM_CONFIG.md`, `docs/METADATA_REPRODUCIBILIDAD.md`, `docs/PROTOCOLO_N_SEEDS.md`, `.env.example` de ambos subproyectos (vigente desde 5b) |
+| FR-009 | `docs/configuracion/LLM_CONFIG.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md`, `docs/PROTOCOLO_N_SEEDS.md`, `.env.example` de ambos subproyectos (vigente desde 5b) |
 | SC-001 | corrida manual con API real por subproyecto (vigente desde fase 7, 2026-11-27: GEPA `rag_optimization` run `235a07e5`, DSPy `dynamic_sentiment_hard` run `3182b393`; registro en el plan) |
 | SC-002 | `seed_protocol` / `seed_triage` sobre las filas resultantes (vigente desde fase 7, 2026-11-27: las filas nuevas solo se comparan entre si; las previas con profesor `azure/gpt-4o` quedan excluidas) |
 | SC-003 | `tests/test_role_connection.py::TestNoLeakBetweenProviders` (vigente desde 1b, sin red) |

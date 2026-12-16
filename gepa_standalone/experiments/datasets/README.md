@@ -6,5 +6,5 @@ Formato CSV esperado:
 - Columnas adicionales: salidas esperadas
 
 Datasets disponibles:
-- `triage_v1.csv`: fichas de intent con la decisión de triage (42 casos). Ver `docs/FAST_GATE_SEGMENTACION.md`.
+- `triage_v1.csv`: fichas de intent con la decisión de triage (42 casos). Ver `docs/guias/FAST_GATE_SEGMENTACION.md`.
 - `fast_gate_v1.csv`: subconjunto de 32 casos `avanza_fast_gate` con derivaciones P1-P5 y clasificación de color.

@@ -148,5 +148,5 @@ modelo juez.
 - `gepa_standalone/experiments/configs/rag_optimization.yaml` — config de referencia
 - `gepa_standalone/adapters/simple_rag_adapter.py` — implementación del adapter
 - `gepa_standalone/adapters/simple_classifier_adapter.py` — alternativa para respuestas categóricas
-- `docs/DSPY_GUIA_DISENO.md` — patrones arquitecturales DSPy (sección RAG Clásico)
-- `docs/GEPA_DOCUMENTACION.md` — filosofía y arquitectura de GEPA
+- `docs/frameworks/DSPY_GUIA_DISENO.md` — patrones arquitecturales DSPy (sección RAG Clásico)
+- `docs/frameworks/GEPA_DOCUMENTACION.md` — filosofía y arquitectura de GEPA

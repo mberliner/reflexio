@@ -3,13 +3,13 @@
 Estado: active
 Iteracion: 7 (rev. 2026-11-29)
 Origen: D-018 de `historial/sdd.md` (upgrade DSPy 3.2.1 -> 3.5.0 y GEPA 0.0.27 -> 0.1.4)
-Plan: `docs/plans/PLAN_SPEC-105_revision_conformidad.md` (revision de conformidad, iter 6)
+Plan: `specs/plans/PLAN_SPEC-105_revision_conformidad.md` (revision de conformidad, iter 6)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (sus requisitos no cambian; cambia donde se implementan)
 Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (regresion con N seeds y FR-009 de versiones),
 [[SPEC-106-roles-intercambiables]] (las credenciales por rol se resuelven en `LLMConfig` y llegan a
 este punto de llamada en los kwargs de cada llamada), [[SPEC-115-limite-de-tasa-proveedor]]
 (reintentos de 429 en el punto de llamada), [[SPEC-103-proveedor-anthropic]],
-`docs/ARCHITECTURE.md`, `docs/LLM_CONFIG.md`
+`docs/ARCHITECTURE.md`, `docs/configuracion/LLM_CONFIG.md`
 
 ## User Story (prioridad)
 

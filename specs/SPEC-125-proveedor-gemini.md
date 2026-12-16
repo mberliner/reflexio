@@ -4,8 +4,8 @@ Estado: active
 Iteracion: 5 (rev. 2026-12-05: cierre; Contexto reemplazado por los hechos de las librerias y enmiendas aplicadas)
 Depende de: [[SPEC-103-proveedor-anthropic]] (matriz de soporte y parametros efectivos), [[SPEC-104-fallas-tecnicas-justas]] (taxonomia de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico y contratos de libreria), [[SPEC-106-roles-intercambiables]] (conexion por rol)
 Enmienda: [[SPEC-103-proveedor-anthropic]] FR-002, FR-007 y FR-011 (FR-014 de esta spec), [[SPEC-106-roles-intercambiables]] FR-003 (FR-015), [[SPEC-111-parametros-efectivos-registrados]] FR-002 a FR-006 y FR-008 (FR-016)
-Relacionada con: [[SPEC-115-limite-de-tasa-proveedor]], [[SPEC-120-costo-real-por-resolucion]], [[SPEC-100-veredicto-senal-ruido]], docs/ARCHITECTURE.md, docs/LLM_CONFIG.md
-Plan de implementacion: docs/plans/PLAN_SPEC-125_proveedor_gemini.md
+Relacionada con: [[SPEC-115-limite-de-tasa-proveedor]], [[SPEC-120-costo-real-por-resolucion]], [[SPEC-100-veredicto-senal-ruido]], docs/ARCHITECTURE.md, docs/configuracion/LLM_CONFIG.md
+Plan de implementacion: specs/plans/PLAN_SPEC-125_proveedor_gemini.md
 
 ## User Story (prioridad)
 
@@ -83,7 +83,7 @@ el mapeo de errores de LiteLLM; configurar effort o razonamiento desde el YAML
 ## Reglas de soporte
 
 Contrato de la capacidad. El codigo lo implementa solo en el perfil Gemini
-(FR-001) y `docs/LLM_CONFIG.md` lo referencia sin copiarlo. A diferencia de
+(FR-001) y `docs/configuracion/LLM_CONFIG.md` lo referencia sin copiarlo. A diferencia de
 Anthropic, Gemini se define por generacion: un modelo nuevo de una generacion
 conocida recibe sus reglas sin cambiar codigo, y la tabla de excepciones solo
 registra lo que difiere dentro de una generacion.
@@ -263,10 +263,10 @@ Enmiendas (aplicadas al cierre, 2026-12-05):
 - FR-016 SPEC-111 FR-002 a FR-006 y FR-008 MUST enmendarse segun FR-013 (en lugar
   de `anthropic/`, los roles cuyo proveedor registra effort/thinking; FR-005 nombra
   el perfil en lugar de `resolve_anthropic_family`).
-- FR-017 Docs: `docs/LLM_CONFIG.md` (formato, variables, conexion, exclusion de
+- FR-017 Docs: `docs/configuracion/LLM_CONFIG.md` (formato, variables, conexion, exclusion de
   Vertex, enlace a las reglas sin copiarlas), `docs/ARCHITECTURE.md` (patron de
   perfil de proveedor), `docs/PROTOCOLO_N_SEEDS.md` y
-  `docs/METADATA_REPRODUCIBILIDAD.md` (comparabilidad y campos por proveedor),
+  `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (comparabilidad y campos por proveedor),
   `dspy_gepa_poc/.env.example` y `gepa_standalone/.env.example` (formato
   `gemini/<id>`, credencial y un ejemplo de roles mixtos) MUST actualizarse.
 
@@ -408,7 +408,7 @@ Enmiendas (aplicadas al cierre, 2026-12-05):
 | FR-014 | `specs/SPEC-103-proveedor-anthropic.md` iteracion 6 (FR-002, FR-007, FR-011 y Coverage mapping; cierre) |
 | FR-015 | `specs/SPEC-106-roles-intercambiables.md` iteracion 4 (FR-003 y Coverage mapping; cierre) |
 | FR-016 | `specs/SPEC-111-parametros-efectivos-registrados.md` iteracion 3 (FR-002 a FR-006, FR-008 y Coverage mapping; cierre) |
-| FR-017 | `docs/LLM_CONFIG.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/METADATA_REPRODUCIBILIDAD.md`, `dspy_gepa_poc/.env.example`, `gepa_standalone/.env.example` (fase 5, `387f2ea`) |
+| FR-017 | `docs/configuracion/LLM_CONFIG.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md`, `dspy_gepa_poc/.env.example`, `gepa_standalone/.env.example` (fase 5, `387f2ea`) |
 | FR-018 | `shared/__init__.py` (fijacion previa al import de `litellm`), `tests/conftest.py`; `tests/test_lib_contracts.py::TestLocalModelMapContracts` y superficie `litellm.local_model_map` con su mutacion (fase 2, `c59f149`) |
 | FR-019 | gancho: `shared/llm/providers/base.py` (`engine_capabilities`), `shared/llm/dspy_lm.py` (`CheckedEngine`); `tests/test_dspy_engine.py::TestEngineCapabilitiesFromProfile`, `tests/test_provider_profiles.py::TestRegistry` (fase 2, `c59f149`); `shared/llm/providers/gemini.py` (`engine_capabilities`); `tests/test_gemini_rules.py::TestStructuredOutput` (fase 3, `1ebb908`) |
 | SC-001 | `tests/test_gemini_rules.py`, `tests/test_litellm_regression.py` (fase 3, `1ebb908`) |

@@ -17,12 +17,12 @@ estudiantes simples de las tres marcas (`azure/gpt-4.1-mini`,
   `$14.04` en `F3` `budget=180`).
 - **Separacion de SSOTs (sin duplicacion):**
   - Diseno de brazos, gates, comandos, tablas crudas y trazabilidad completa de
-    `Run IDs`: `docs/plans/PLAN_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md`.
+    `Run IDs`: `docs/experiments/PLAN_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md`.
   - Programas hermanos de referencia (`E1.1` y `G1.1` en `fast_gate_rule_v1`):
     `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md` y
     `docs/experiments/ANALISIS_EXPERIMENTOS_GEMINI.md`.
   - Desacople `LLM_MAX_TOKENS_<ROL>` (cierre `D-043`):
-    `specs/SPEC-130-max-tokens-por-rol.md` y `docs/LLM_CONFIG.md`.
+    `specs/SPEC-130-max-tokens-por-rol.md` y `docs/configuracion/LLM_CONFIG.md`.
   - Roles intercambiables y comparabilidad: `specs/SPEC-106-roles-intercambiables.md`
     y `docs/PROTOCOLO_N_SEEDS.md` (`SPEC-100`, `SPEC-111`).
   - Tarifas vigentes (`DEFAULT_PRICING`): `shared/analysis/roi_calculator.py`.

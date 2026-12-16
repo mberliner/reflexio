@@ -3,7 +3,7 @@
 Estado: active
 Iteracion: 2 (rev. 2026-12-07: precision de alcance en adapters fijos, juez RAG y `diagnose_rule_baseline`)
 Origen: D-043 de `historial/sdd.md` (programa experimental Gemini `G3d`)
-Relacionada con: [[SPEC-103-proveedor-anthropic]], [[SPEC-105-punto-llamada-desacoplado]] (FR-011), [[SPEC-106-roles-intercambiables]], [[SPEC-111-parametros-efectivos-registrados]], [[SPEC-125-proveedor-gemini]], docs/LLM_CONFIG.md
+Relacionada con: [[SPEC-103-proveedor-anthropic]], [[SPEC-105-punto-llamada-desacoplado]] (FR-011), [[SPEC-106-roles-intercambiables]], [[SPEC-111-parametros-efectivos-registrados]], [[SPEC-125-proveedor-gemini]], docs/configuracion/LLM_CONFIG.md
 
 ## User Story (prioridad)
 

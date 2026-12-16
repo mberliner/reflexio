@@ -4,9 +4,9 @@ Estado: active
 Iteracion: 6 (rev. 2026-12-05: enmiendas de SPEC-125 FR-014 en FR-002, FR-007 y FR-011)
 Enmendada por: [[SPEC-106-roles-intercambiables]] FR-003 (FR-007), [[SPEC-125-proveedor-gemini]] FR-014 (FR-002, FR-007, FR-011)
 Relacionada con: [[SPEC-104-fallas-tecnicas-justas]] (reemplaza FR-009 en los roles tarea y juez y cubre los cortes de SC-004), [[SPEC-106-roles-intercambiables]], [[SPEC-100-veredicto-senal-ruido]], [[SPEC-111-parametros-efectivos-registrados]],
-[[SPEC-101-triaje-casos-nseeds]], docs/LLM_CONFIG.md, docs/METADATA_REPRODUCIBILIDAD.md,
-docs/ANALISIS_UTILIDADES.md, docs/GEPA_MANEJO_ERRORES.md, docs/PROTOCOLO_N_SEEDS.md
-Plan de implementacion: docs/plans/PLAN_SPEC-103_proveedor_anthropic.md
+[[SPEC-101-triaje-casos-nseeds]], docs/configuracion/LLM_CONFIG.md, docs/analisis/METADATA_REPRODUCIBILIDAD.md,
+docs/analisis/ANALISIS_UTILIDADES.md, docs/frameworks/GEPA_MANEJO_ERRORES.md, docs/PROTOCOLO_N_SEEDS.md
+Plan de implementacion: specs/plans/PLAN_SPEC-103_proveedor_anthropic.md
 
 ## User Story (prioridad)
 
@@ -64,7 +64,7 @@ comparabilidad de [[SPEC-100-veredicto-senal-ruido]] (ver FR-011).
 ## Matriz de soporte
 
 Esta tabla es el contrato de la capacidad. El codigo la implementa en un unico
-lugar (FR-002) y `docs/LLM_CONFIG.md` la referencia, sin copiarla.
+lugar (FR-002) y `docs/configuracion/LLM_CONFIG.md` la referencia, sin copiarla.
 
 | Modelo | `temperature` | `effort` aceptado | Razonamiento si no se configura | Apagar razonamiento | Verificacion |
 |---|---|---|---|---|---|
@@ -155,7 +155,7 @@ Notas de la matriz:
   los valores permitidos.
 - FR-009 Respuesta sin texto (contenido `None` o vacio: rechazo por politica,
   salida vacia o cortada por `max_tokens`). No es un error tecnico en el sentido
-  de `docs/GEPA_MANEJO_ERRORES.md` y MUST NOT descartarse en silencio ni
+  de `docs/frameworks/GEPA_MANEJO_ERRORES.md` y MUST NOT descartarse en silencio ni
   interrumpir la corrida. Su causa (`stop_reason` / `finish_reason`) MUST
   registrarse en el log. Por rol:
   - tarea: MUST contar como prediccion fallida con score 0.0, en todos los
@@ -195,7 +195,7 @@ Notas de la matriz:
   precio para cada modelo de la matriz (snapshots incluidos via FR-001). La
   fuente de los precios MUST ser la pagina oficial de precios de Anthropic, con
   la fecha de consulta registrada junto a la tabla sincronizada de
-  `docs/ANALISIS_UTILIDADES.md` (los valores no se copian en esta spec).
+  `docs/analisis/ANALISIS_UTILIDADES.md` (los valores no se copian en esta spec).
   `get_model_pricing` MUST usar `normalize_model`, y `normalize_model` MUST
   quitar los prefijos `azure/`, `openai/` y `anthropic/`. Los tokens de
   razonamiento MUST contarse como tokens de salida en ambos engines
@@ -213,7 +213,7 @@ Notas de la matriz:
   La comparabilidad de SPEC-100 y de [[SPEC-101-triaje-casos-nseeds]] usa
   effort y modo de razonamiento de estos registros segun [[SPEC-111-parametros-efectivos-registrados]]
   (FR-002 a FR-008; cerro D-028 el 2026-11-29).
-- FR-013 `docs/LLM_CONFIG.md` MUST documentar el formato, las variables
+- FR-013 `docs/configuracion/LLM_CONFIG.md` MUST documentar el formato, las variables
   `LLM_EFFORT_<ROL>` y `LLM_THINKING_<ROL>` con IDs vigentes y el tratamiento de
   `LLM_API_BASE` para `anthropic/`, y MUST enlazar a la matriz de esta spec en
   lugar de copiarla.
@@ -321,11 +321,11 @@ Notas de la matriz:
 | FR-006 | idem FR-002; `tests/test_anthropic_matrix.py` (vigente) |
 | FR-007 | `LLMConfig.to_kwargs`, `LLMConfig.validate`, `LLMConfig.validate_connection`; `tests/test_anthropic_matrix.py` (vigente); aviso condicionado al ancla: `tests/test_role_connection.py::TestGlobalBaseWarningNeedsSameProviderAnchor` (SPEC-125) |
 | FR-008 | `LLMConfig.from_env` + `_check_params`; `tests/test_anthropic_matrix.py` (vigente) |
-| FR-009 | `get_lm_function`, `get_dspy_lm` (`shared/llm/dspy_lm.py`, hoy `CheckedEngine` por SPEC-105; tarea y reflexion), `call_llm`, `gepa_standalone/adapters/` (classifier, sql, rag, extractor), envoltorio de programa y metrica DSPy (`dspy_gepa_poc/empty_response.py`, aplicado en `ReflexioDeclarativa.create_module_and_metric`), `docs/GEPA_MANEJO_ERRORES.md`; tests `tests/test_empty_response.py` y `tests/test_empty_response_dspy.py` (vigente en LiteLLM y DSPy tras 2c; inferencia directa fuera, D-020) |
+| FR-009 | `get_lm_function`, `get_dspy_lm` (`shared/llm/dspy_lm.py`, hoy `CheckedEngine` por SPEC-105; tarea y reflexion), `call_llm`, `gepa_standalone/adapters/` (classifier, sql, rag, extractor), envoltorio de programa y metrica DSPy (`dspy_gepa_poc/empty_response.py`, aplicado en `ReflexioDeclarativa.create_module_and_metric`), `docs/frameworks/GEPA_MANEJO_ERRORES.md`; tests `tests/test_empty_response.py` y `tests/test_empty_response_dspy.py` (vigente en LiteLLM y DSPy tras 2c; inferencia directa fuera, D-020) |
 | FR-010 | `LLMConfig.describe`, `gepa_standalone/universal_optimizer.py` (reporte por adapter), `task_max_tokens`/`judge_max_tokens` en `gepa_standalone/adapters/`; `tests/test_describe_effective.py` (vigente) |
-| FR-011 | `shared/analysis/roi_calculator.py` (`DEFAULT_PRICING`, `normalize_model`, `get_model_pricing`), `shared/llm/providers/__init__.py` (`normalize_model_id`, SPEC-125), `shared/llm/usage.py`, `docs/ANALISIS_UTILIDADES.md`; `tests/test_shared_analysis.py`, `tests/test_shared_usage.py` |
-| FR-012 | `shared/logging/metadata.py`, `dspy_gepa_poc/reflexio_declarativa.py`, `gepa_standalone/universal_optimizer.py` (`save_results`), `docs/METADATA_REPRODUCIBILIDAD.md`, `docs/PROTOCOLO_N_SEEDS.md` (vigente en codigo: `run.json` con `effective_params` por rol, 4b; docs vigentes, fase 5) |
-| FR-013 | `docs/LLM_CONFIG.md` (vigente, fase 5) |
+| FR-011 | `shared/analysis/roi_calculator.py` (`DEFAULT_PRICING`, `normalize_model`, `get_model_pricing`), `shared/llm/providers/__init__.py` (`normalize_model_id`, SPEC-125), `shared/llm/usage.py`, `docs/analisis/ANALISIS_UTILIDADES.md`; `tests/test_shared_analysis.py`, `tests/test_shared_usage.py` |
+| FR-012 | `shared/logging/metadata.py`, `dspy_gepa_poc/reflexio_declarativa.py`, `gepa_standalone/universal_optimizer.py` (`save_results`), `docs/analisis/METADATA_REPRODUCIBILIDAD.md`, `docs/PROTOCOLO_N_SEEDS.md` (vigente en codigo: `run.json` con `effective_params` por rol, 4b; docs vigentes, fase 5) |
+| FR-013 | `docs/configuracion/LLM_CONFIG.md` (vigente, fase 5) |
 | SC-001 | `tests/test_litellm_regression.py` (vigente: header `anthropic-version`, `temperature` por modelo con `drop_params`, pase de `output_config` y `thinking` a nivel LiteLLM); y `tests/test_anthropic_matrix.py` sobre los cuatro caminos de `LLMConfig` (vigente tras 1c y 2a) |
 | SC-002 | `tests/test_anthropic_matrix.py::TestValidateCombinations` (vigente) |
 | SC-003 | corridas manuales con API real, registradas en `historial/sdd.md` (vigente: 14/14 sin 4xx, USD 1.14, 2026-11-23) |

@@ -30,7 +30,7 @@ y convenciones ver `docs/CONTRIBUTING.md`.
   ubicaciones legacy. MUST NOT hardcodear paths.
 - **LLM unificado**: `shared/llm/` via LiteLLM. Configuracion en el `.env` de
   cada subproyecto. Variables: `LLM_API_KEY`, `LLM_MODEL_TASK`,
-  `LLM_MODEL_REFLECTION`. Ver `docs/LLM_CONFIG.md`.
+  `LLM_MODEL_REFLECTION`. Ver `docs/configuracion/LLM_CONFIG.md`.
 - **Perfil de proveedor**: `shared/llm/providers/` (SPEC-125 FR-001). Toda regla
   que depende del proveedor (restricciones de parametros, effort/thinking,
   conexion, avisos, capacidades) vive en la subclase de `ProviderProfile` de ese
@@ -50,7 +50,7 @@ y convenciones ver `docs/CONTRIBUTING.md`.
 - **MetadataManager**: `MetadataManager` (`shared/logging/metadata.py`) escribe
   metadata de reproducibilidad en 3 niveles: `environment.json` (frameworks),
   `experiment.meta.json` (dataset hash, contador), `run.json` (seed, modelos).
-  Integracion automatica en entry points. Ver `docs/METADATA_REPRODUCIBILIDAD.md`.
+  Integracion automatica en entry points. Ver `docs/analisis/METADATA_REPRODUCIBILIDAD.md`.
 
 ## Agnosticismo de framework (DSPy y GEPA)
 

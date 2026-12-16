@@ -3,7 +3,7 @@
 5 etapas DSPy agnosticas (intake, triage_solidez, triage_factibilidad, fast_gate,
 aprobacion) optimizadas por GEPA por separado y encadenadas por un orquestador.
 
-Ver el plan y `specs/SPEC-013-flujo-intents.md`. La logica de negocio vive en los
+Ver el plan y `specs/SPEC-102-flujo-intents.md`. La logica de negocio vive en los
 prompts optimizados y en los casos etiquetados, no en codigo: si el Marco cambia, se
 reetiquetan casos y se re-optimiza, sin reescribir el programa.
 """

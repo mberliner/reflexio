@@ -3,8 +3,8 @@
 Estado: active
 Iteracion: 7 (rev. 2026-11-29)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (clasificador de la capa 1, FR-011 reintentos, contador y aborto FR-006), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico en `shared/llm/call.py`, reintentos FR-002 y FR-011, contratos de superficies de libreria FR-007), [[SPEC-106-roles-intercambiables]] (sonda de conexion FR-005)
-Relacionada con: [[SPEC-120-costo-real-por-resolucion]] (el tiempo de espera no entra en `usage`), docs/GEPA_MANEJO_ERRORES.md, docs/YAML_CONFIG_REFERENCE.md, docs/METADATA_REPRODUCIBILIDAD.md, docs/PROTOCOLO_N_SEEDS.md
-Plan: `docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`
+Relacionada con: [[SPEC-120-costo-real-por-resolucion]] (el tiempo de espera no entra en `usage`), docs/frameworks/GEPA_MANEJO_ERRORES.md, docs/configuracion/YAML_CONFIG_REFERENCE.md, docs/analisis/METADATA_REPRODUCIBILIDAD.md, docs/PROTOCOLO_N_SEEDS.md
+Plan: `specs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`
 Enmienda: [[SPEC-104-fallas-tecnicas-justas]] FR-006, FR-007, FR-011 y FR-015,
 [[SPEC-105-punto-llamada-desacoplado]] FR-002 y FR-011, [[SPEC-106-roles-intercambiables]]
 FR-005 (subfase 4b del plan, `historial/sdd.md` 2026-11-29)
@@ -185,7 +185,7 @@ suma los de cada una.
   si FR-006 interrumpe y acumulados por hilo si `num_threads > 1`. El campo MUST
   vivir dentro de `failures` (no es una clave nueva de primer nivel), MUST NOT
   tocar `failures.counts` ni `usage`, y MUST describirse en
-  `docs/METADATA_REPRODUCIBILIDAD.md`.
+  `docs/analisis/METADATA_REPRODUCIBILIDAD.md`.
 - FR-010 Una corrida abortada por limite de tasa MUST salir con el codigo 75
   (`EX_TEMPFAIL`), definido como constante unica `EXIT_RATE_LIMIT = 75` en
   `shared/llm/failures.py` y reexportada en `shared/llm/__init__.py`; no colisiona
@@ -219,7 +219,7 @@ suma los de cada una.
   senalar la credencial como causa. `gepa_standalone/universal_optimizer.py`
   MUST llamar a `configure_failure_tracker()` una sola vez, antes de
   `validate_llm_connections()` (como ya hace `dspy_gepa_poc`), para que la sonda
-  use el presupuesto configurado. Enmienda SPEC-106 FR-005 y `docs/LLM_CONFIG.md`.
+  use el presupuesto configurado. Enmienda SPEC-106 FR-005 y `docs/configuracion/LLM_CONFIG.md`.
 - FR-012 Los runners MUST propagar el codigo 75:
   - `run_dspy_total.sh` y `run_demos_gepa.sh` MUST soportar `BATCH_COOLDOWN`
     (segundos, entero >= 0, default 0) como pausa entre pruebas consecutivas (no
@@ -417,16 +417,16 @@ Docs y specs con enmienda trazada en `historial/sdd.md`:
 - SPEC-105: FR-002 y FR-011 (los reintentos del punto de llamada son los de
   SPEC-104 FR-011 y, para el 429, los de esta spec)
 - SPEC-106: FR-005 (la sonda espera ante 429)
-- `docs/GEPA_MANEJO_ERRORES.md` (afirma un unico presupuesto de 3 reintentos y todo
-  intento intermedio a `DEBUG`), `docs/LLM_CONFIG.md`,
-  `docs/YAML_CONFIG_REFERENCE.md`, `docs/METADATA_REPRODUCIBILIDAD.md`,
+- `docs/frameworks/GEPA_MANEJO_ERRORES.md` (afirma un unico presupuesto de 3 reintentos y todo
+  intento intermedio a `DEBUG`), `docs/configuracion/LLM_CONFIG.md`,
+  `docs/configuracion/YAML_CONFIG_REFERENCE.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md`,
   `docs/DEVELOPMENT.md` y `docs/PROTOCOLO_N_SEEDS.md`
 
 ## Coverage mapping (requisito -> derivado)
 
 Spec `active`. Todos los derivados de la tabla estan vigentes (verdes en
 `./shared/utils/ci_local.sh`), implementados en las subfases 1a a 5-fix-1 de
-`docs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` (hash de cada una en su
+`specs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` (hash de cada una en su
 tabla de Fases). El 429 se verifica simulado, sin red (`httpx` interceptado y
 reloj simulado de `tests/conftest.py`); la fase 6 del plan corrio un caso real
 por subproyecto sin 429 (regresion: salida 0, `rate_limit_waits` en cero). Las
@@ -438,14 +438,14 @@ y SPEC-106 FR-005 estan en esas specs (subfase 4b).
 | FR-001 | `shared/llm/failures.py` (`LLMFailure.es_limite_tasa`, clasificacion), `shared/llm/call.py`, `shared/llm/attribution.py` (propagacion contra el baseline); `tests/test_rate_limit_wait.py`, `tests/test_attribution.py` |
 | FR-002 | `shared/llm/rate_limit.py` (lectura de cabeceras, espera, tope acumulado, reloj inyectable), `shared/llm/call.py`; `tests/test_rate_limit_wait.py`; `tests/test_lib_contracts.py` (superficie `litellm_response_headers`) |
 | FR-003 | `shared/llm/rate_limit.py` (decision), `shared/llm/call.py`, `shared/llm/failures.py` (aborto por `insufficient_quota`); `tests/test_rate_limit_wait.py`, `tests/test_litellm_failure_mapping.py`, `tests/test_lib_contracts.py` (Azure `body is None`) |
-| FR-004 | `shared/llm/failures.py` (`FailureTracker.configure`, defaults), `shared/validation/base_validator.py` (`FAILURES_KEYS`); `docs/YAML_CONFIG_REFERENCE.md` |
+| FR-004 | `shared/llm/failures.py` (`FailureTracker.configure`, defaults), `shared/validation/base_validator.py` (`FAILURES_KEYS`); `docs/configuracion/YAML_CONFIG_REFERENCE.md` |
 | FR-005 | `shared/llm/call.py` (aviso `INFO`, parametro `model`), `shared/llm/rate_limit.py` (`enable_rate_limit_console`, logger `shared.llm.rate_limit`, `quota_summary`), llamada en los entry points; `tests/test_sc005_logs_vs_run_json.py`, `tests/test_rate_limit_quota_summary.py` |
 | FR-006 | `shared/llm/call.py` (espera en tramos con `check_abort` y corte); `tests/test_rate_limit_wait.py` |
 | FR-007 | `shared/llm/call.py` (cooldown por rol), `shared/llm/rate_limit.py` (`RateLimitState`), `FailureTracker.reset`; `tests/test_rate_limit_wait.py` |
 | FR-008 | `tests/test_rate_limit_wait.py` (el modelo del rol no cambia entre intentos) |
-| FR-009 | `shared/llm/failures.py::FailureTracker.snapshot`; `docs/METADATA_REPRODUCIBILIDAD.md`; `tests/test_sc006_no_failure_regression.py` |
+| FR-009 | `shared/llm/failures.py::FailureTracker.snapshot`; `docs/analisis/METADATA_REPRODUCIBILIDAD.md`; `tests/test_sc006_no_failure_regression.py` |
 | FR-010 | `shared/llm/failures.py` (`EXIT_RATE_LIMIT`, `is_rate_limit_abort`), `shared/llm/errors.py` (`exit_code_for`), `shared/llm/__init__.py`; `dspy_gepa_poc/reflexio_declarativa.py`, `gepa_standalone/universal_optimizer.py`, `dspy_gepa_poc/scripts/baseline_only.py`; `tests/test_rate_limit_exit.py`; `docs/DEVELOPMENT.md` |
-| FR-011 | `shared/llm/call.py::probe_completion`, `shared/llm/config.py`; `gepa_standalone/universal_optimizer.py` (orden); `tests/test_role_probe.py`; `docs/LLM_CONFIG.md` |
+| FR-011 | `shared/llm/call.py::probe_completion`, `shared/llm/config.py`; `gepa_standalone/universal_optimizer.py` (orden); `tests/test_role_probe.py`; `docs/configuracion/LLM_CONFIG.md` |
 | FR-012 | `shared/utils/batch_control.sh`, `dspy_gepa_poc/run_dspy_total.sh`, `gepa_standalone/run_demos_gepa.sh`, `shared/utils/seed_protocol.py`; `docs/DEVELOPMENT.md`, `docs/PROTOCOLO_N_SEEDS.md` |
 | FR-013 | `shared/llm/rate_limit.py` y `shared/llm/failures.py` (estado del corte, `cortes` en `snapshot`), `shared/llm/call.py` (bucle); `tests/test_rate_limit_wait.py`, `tests/test_failures.py` |
 | SC-001, SC-003, SC-004, SC-005 | `tests/test_rate_limit_wait.py`, `tests/test_litellm_failure_mapping.py`, `tests/test_single_call_point.py` |

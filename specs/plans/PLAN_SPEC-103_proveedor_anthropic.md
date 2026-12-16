@@ -37,14 +37,14 @@ modelos bajo prueba de la matriz de la spec.
 | | 1c Implementacion de `from_env`, `apply_constraints`, `to_kwargs`, `validate`, `validate_connection` (GREEN) | FR-003, FR-004, FR-005, FR-006, FR-007, FR-008 | Sonnet 5.5 | hecho (395fbff) |
 | | 1d Revision de regresion silenciosa en `azure/` y `openai/` | SC-006 | Opus 5.5 | hecho (aa1291f) |
 | 2 Caminos de llamada | 2a `SimpleRAGAdapter` y `call_llm` al punto unico (tarea y juez) | FR-002 | Sonnet 5.5 | hecho (7466c02) |
-| | 2b Respuesta sin texto en LiteLLM: helper comun, adapters de `gepa_standalone`, juez, reflexion de `get_lm_function`; `docs/GEPA_MANEJO_ERRORES.md` | FR-009 | Sonnet 5.5 | hecho (75a51bf) |
+| | 2b Respuesta sin texto en LiteLLM: helper comun, adapters de `gepa_standalone`, juez, reflexion de `get_lm_function`; `docs/frameworks/GEPA_MANEJO_ERRORES.md` | FR-009 | Sonnet 5.5 | hecho (75a51bf) |
 | | 2b-fix Respuesta sin texto en clasificador y SQL: score 0.0, `len(outputs)` intacto | FR-009 | Sonnet 5.5 | hecho (12d7f66) |
 | | 2c Respuesta sin texto en DSPy: LM envuelto de `get_dspy_lm` (excepcion en tarea y reflexion, B-2c-1), envoltorio de programa/metrica en `dspy_gepa_poc` y verificacion contra `dspy.GEPA` y `Evaluate` | FR-009 | Opus 5.5 | hecho (7627c0f) |
-| 3 Costos | 3a Precios desde la pagina oficial y tabla de `docs/ANALISIS_UTILIDADES.md` | FR-011 | Sonnet 5.5 | hecho (611a32b) |
+| 3 Costos | 3a Precios desde la pagina oficial y tabla de `docs/analisis/ANALISIS_UTILIDADES.md` | FR-011 | Sonnet 5.5 | hecho (611a32b) |
 | | 3b `normalize_model`, `get_model_pricing` y test de tokens de razonamiento en `usage.py` | FR-011 | Sonnet 5.5 | hecho (e1ca3a3) |
 | 4 Reporte y metadata | 4a `describe()` desde `effective_params`, con `max_tokens` por adapter | FR-010 | Sonnet 5.5 | hecho (efd8b96) |
 | | 4b Configs unicas por corrida en `universal_optimizer`; `run.json` con parametros efectivos | FR-012 | Sonnet 5.5 | hecho (4fc3328) |
-| 5 Docs | `docs/LLM_CONFIG.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/METADATA_REPRODUCIBILIDAD.md` | FR-012, FR-013 | Sonnet 5.5 | hecho (c01c5dd) |
+| 5 Docs | `docs/configuracion/LLM_CONFIG.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md` | FR-012, FR-013 | Sonnet 5.5 | hecho (c01c5dd) |
 | 6 Verificacion real (sesion aparte) | 6a Estimacion de costo y, si hace falta, YAML de verificacion | SC-003 | Sonnet 5.5 | hecho (869fb92) |
 | | 6b Ejecucion de las 14 corridas | SC-003 | Sonnet 5.5 | hecho (2a15cde) |
 | | 6c Analisis: conteo sin texto, costo vs tabla, registro en `historial/sdd.md` | SC-004, SC-005 | Opus 5.5 | hecho (3587ffb) |
@@ -341,12 +341,12 @@ Observaciones (no son regresiones ni bloquean; quedan para las fases que se
 indican):
 
 - O1 (fase 5): en Azure/OpenAI un `LLM_EFFORT_<ROL>` valido se ignora sin
-  aviso (1b: "nunca se envian"). `docs/LLM_CONFIG.md` debe decirlo. Si se
+  aviso (1b: "nunca se envian"). `docs/configuracion/LLM_CONFIG.md` debe decirlo. Si se
   quiere un aviso de arranque, hay que agregarlo a la spec (FR-001 solo cubre
   `anthropic/` fuera de la matriz).
 - O2 (fase 5): valores de effort que OpenAI acepta pero estan fuera de
   low..max (`minimal`, `none`) fallan en Azure por FR-008 ("todo proveedor").
-  Coincide con la spec; documentarlo en `docs/LLM_CONFIG.md`.
+  Coincide con la spec; documentarlo en `docs/configuracion/LLM_CONFIG.md`.
 - O3 (menor): `from_env(..., role=X)` lee las variables con el sufijo de
   `model_name`, pero el error nombra `LLM_*_<X>`. Hoy ningun llamador pasa
   `role=`; no se toca.
@@ -390,7 +390,7 @@ adapters.
   `LLMConnectionError`, D5) corte la corrida en vez de dar 0.0 "Error del Juez".
   Test: config de juez invalida -> la excepcion se propaga desde `evaluate`.
   (Aprobado por el usuario al cerrar 1b, 2026-11-22.)
-- `docs/GEPA_MANEJO_ERRORES.md`: seccion de respuesta sin texto por rol.
+- `docs/frameworks/GEPA_MANEJO_ERRORES.md`: seccion de respuesta sin texto por rol.
 
 Resultado de 2b: `EmptyResponseError` (`errors.py`, no hereda de
 `LLMConnectionError`) y `response_text(response, role)` (`config.py`, exportados
@@ -430,7 +430,7 @@ Resultado de 2b-fix: `SimpleClassifierAdapter` y `SimpleSQLAdapter` atrapan
 entrada en `outputs` con `error` (rol y `finish_reason`) y su trayectoria si
 `capture_traces`. Tests de 2b que fijaban el descarte reemplazados en
 `tests/test_empty_response.py` (35 en total) con guardia de que el error tecnico
-sigue descartando (D-019). `docs/GEPA_MANEJO_ERRORES.md` y fila FR-009 del
+sigue descartando (D-019). `docs/frameworks/GEPA_MANEJO_ERRORES.md` y fila FR-009 del
 Coverage mapping corregidos.
 
 ### 2c Respuesta sin texto en DSPy — Opus 5.5
@@ -497,7 +497,7 @@ cancelled due to errors or interruption.")` al llegar a 10. Esto viola FR-009
 Ademas, `dspy_gepa_poc/scripts/baseline_only.py` usa `Evaluate` con la misma
 conducta, y `run_inference.py` y los otros scripts llaman al programa directo
 (un `AdapterParseError` sale sin atrapar); definir si entran en el alcance.
-Al resolver: aplicar la opcion elegida, `docs/GEPA_MANEJO_ERRORES.md` (seccion
+Al resolver: aplicar la opcion elegida, `docs/frameworks/GEPA_MANEJO_ERRORES.md` (seccion
 DSPy), fila FR-009 del Coverage mapping, `ci_local.sh` y commit de 2c.
 
 RESOLUCION B-2c-1 (usuario, 2026-11-22): opcion 2, con esta correccion de D8.
@@ -567,7 +567,7 @@ bloqueada; suite 777 passed; `ci_local.sh` verde):
 - Costo (no bloquea): `ChatAdapter` atrapa la excepcion y reintenta con
   `JSONAdapter` (dos intentos): 3 llamadas por respuesta de tarea sin texto,
   igual que antes con el `AdapterParseError`.
-- Docs: seccion DSPy en `docs/GEPA_MANEJO_ERRORES.md`, nota de implementacion
+- Docs: seccion DSPy en `docs/frameworks/GEPA_MANEJO_ERRORES.md`, nota de implementacion
   en FR-009 y fila FR-009 del Coverage mapping de la spec. Fuera de alcance:
   inferencia directa (D-020).
 
@@ -575,7 +575,7 @@ bloqueada; suite 777 passed; `ci_local.sh` verde):
 
 - Consultar la pagina oficial de precios de Anthropic y cargar en
   `DEFAULT_PRICING` cada alias de la matriz.
-- Sincronizar la tabla de `docs/ANALISIS_UTILIDADES.md` con la fecha de la
+- Sincronizar la tabla de `docs/analisis/ANALISIS_UTILIDADES.md` con la fecha de la
   consulta.
 
 Resultado de 3a: 14 aliases de la matriz cargados en `DEFAULT_PRICING` con la
@@ -584,7 +584,7 @@ fecha propia). Fable 5.2 y Opus 5.5 tienen precio distinto de sus hermanos, por
 eso cada alias tiene su clave. Sonnet 5 queda en 2/10 (la pagina indica que la
 tarifa introductoria paso a ser la estandar). Haiku 5.5 con prompts de mas de
 100k tokens cuesta 0.50/2.50: no se modela. Tabla de
-`docs/ANALISIS_UTILIDADES.md` sincronizada con la fecha. Los snapshots y el
+`docs/analisis/ANALISIS_UTILIDADES.md` sincronizada con la fecha. Los snapshots y el
 prefijo `anthropic/` los resuelve 3b (`get_model_pricing` aun no los normaliza).
 
 ### 3b Normalizacion y tokens — Sonnet 5.5
@@ -653,16 +653,16 @@ verde.
 
 ### 5 Docs — Sonnet 5.5
 
-- `docs/LLM_CONFIG.md` (FR-013): formato, `LLM_EFFORT_<ROL>`,
+- `docs/configuracion/LLM_CONFIG.md` (FR-013): formato, `LLM_EFFORT_<ROL>`,
   `LLM_THINKING_<ROL>`, tratamiento de `LLM_API_BASE` y enlace a la matriz de
   la spec, sin copiarla.
-- `docs/METADATA_REPRODUCIBILIDAD.md`: campos nuevos de `run.json`.
+- `docs/analisis/METADATA_REPRODUCIBILIDAD.md`: campos nuevos de `run.json`.
 - `docs/PROTOCOLO_N_SEEDS.md`: advertencia de FR-012 sobre no mezclar effort ni
   razonamiento en un lote.
 
-Resultado de 5: `docs/LLM_CONFIG.md` (seccion Anthropic: IDs vigentes, enlace a
+Resultado de 5: `docs/configuracion/LLM_CONFIG.md` (seccion Anthropic: IDs vigentes, enlace a
 la matriz, `LLM_API_BASE` ignorado con aviso, tabla de `LLM_EFFORT_<ROL>` y
-`LLM_THINKING_<ROL>`); `docs/METADATA_REPRODUCIBILIDAD.md` (claves de
+`LLM_THINKING_<ROL>`); `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (claves de
 `effective_params` en `run.json`, firma de `collect_model_info`);
 `docs/PROTOCOLO_N_SEEDS.md` (advertencia de no mezclar effort/razonamiento).
 Coverage mapping de FR-012 y FR-013 en la spec pasa a vigente. `ci_local.sh`
@@ -776,7 +776,7 @@ verde (816 passed).
 
 Leer la spec y este plan, tomar la primera subfase `pendiente` cuyas
 dependencias esten hechas, y usar el modelo indicado. Ejemplo:
-"Implementar SPEC-103 subfase 1a segun docs/plans/PLAN_SPEC-103_proveedor_anthropic.md".
+"Implementar SPEC-103 subfase 1a segun specs/plans/PLAN_SPEC-103_proveedor_anthropic.md".
 
 ## Lanzamiento por CLI (modo no interactivo)
 
@@ -792,7 +792,7 @@ acepta los mismos flags.
 ```bash
 SUB=1a   # subfase a ejecutar
 mkdir -p "$HOME/spec103_logs"   # logs fuera del repo
-claude-e -p "Implementar SPEC-103 subfase $SUB segun docs/plans/PLAN_SPEC-103_proveedor_anthropic.md. \
+claude-e -p "Implementar SPEC-103 subfase $SUB segun specs/plans/PLAN_SPEC-103_proveedor_anthropic.md. \
 Sesion no interactiva: si algo exige decision del usuario, no improvisar; \
 registrarlo en el plan como bloqueo, no commitear y terminar." \
   --model claude-sonnet-5-5 \
@@ -821,7 +821,7 @@ guarda estado propio: el estado es la columna Estado de este plan. Si la
 sesion se corta, otra retoma leyendo el plan.
 
 Arranque: "Supervisar SPEC-103 segun la seccion Seguimiento de
-docs/plans/PLAN_SPEC-103_proveedor_anthropic.md".
+specs/plans/PLAN_SPEC-103_proveedor_anthropic.md".
 
 Ciclo por subfase:
 

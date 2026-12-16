@@ -52,7 +52,7 @@ la columna `Caso` esta en `shared/logging/csv_writer.py` (`case_name -> Caso`).
 | `optimization.use_few_shot` | bool | false | Habilitar inyeccion de ejemplos few-shot |
 | `optimization.few_shot_count` | int | 3 | Numero de ejemplos few-shot |
 | `optimization.ignore_in_metric` | list | [] | Campos de output a ignorar en evaluacion |
-| `optimization.match_mode` | string | `exact` | `exact`, `normalized`, `fuzzy` (ver `docs/DSPY_GUIA_DISENO.md` seccion 5) |
+| `optimization.match_mode` | string | `exact` | `exact`, `normalized`, `fuzzy` (ver `docs/frameworks/DSPY_GUIA_DISENO.md` seccion 5) |
 | `optimization.fuzzy_threshold` | float | 0.85 | Umbral de similitud para modo fuzzy (0.0-1.0) |
 | `optimization.metric_feedback` | bool | false | Si `true`, la metrica emite diagnostico textual para el reflection_lm de GEPA |
 | `optimization.field_configs` | dict | {} | Overrides por campo: `{nombre: {mode: exact\|normalized\|fuzzy\|set, fuzzy_threshold?: float, separators?: str}}`. Implica `metric_feedback=true` |
@@ -66,7 +66,7 @@ la columna `Caso` esta en `shared/logging/csv_writer.py` (`case_name -> Caso`).
 |-------|------|---------|-------------|
 | `models.temperature` | float | (del .env) | Override de temperatura |
 | `models.max_tokens` | int | 1000 | Override de max tokens. Requerido >= 16000 para reasoning models (gpt-5, o1, o3) |
-| `models.cache` | bool | false | Cache de respuestas DSPy; hoy solo `false` (ver `LLM_CACHE` en `docs/LLM_CONFIG.md`) |
+| `models.cache` | bool | false | Cache de respuestas DSPy; hoy solo `false` (ver `LLM_CACHE` en `docs/configuracion/LLM_CONFIG.md`) |
 
 ### Seccion `adapter`: no soportada
 
@@ -210,7 +210,7 @@ Configura el contador de fallas y los umbrales de aborto (SPEC-104 FR-006).
 Validada en `BaseConfigValidator` antes de gastar tokens: claves, roles y rangos
 invalidos son error de configuracion. Sin la seccion (o sin un campo) rigen los
 defaults. La mezcla es parcial: solo se pisan las entradas indicadas. Que es cada
-clase y que hace el aborto: `docs/GEPA_MANEJO_ERRORES.md`.
+clase y que hace el aborto: `docs/frameworks/GEPA_MANEJO_ERRORES.md`.
 
 | Campo | Tipo | Default | Descripcion |
 |-------|------|---------|-------------|
@@ -253,7 +253,7 @@ failures:
 ```
 
 El estado resultante (conteos, aborto) queda en `run.json`
-(`docs/METADATA_REPRODUCIBILIDAD.md`).
+(`docs/analisis/METADATA_REPRODUCIBILIDAD.md`).
 
 ---
 
@@ -275,4 +275,4 @@ optimization:
   max_metric_calls: 50 # Requerido en GEPA, opcional (con auto_budget) en DSPy
 ```
 
-Las variables de entorno para modelos LLM (API keys, endpoints) se documentan en `docs/LLM_CONFIG.md`.
+Las variables de entorno para modelos LLM (API keys, endpoints) se documentan en `docs/configuracion/LLM_CONFIG.md`.

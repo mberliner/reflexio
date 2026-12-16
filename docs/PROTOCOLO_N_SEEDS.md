@@ -113,7 +113,7 @@ SALIDA por stdout (el protocolo NO escribe a disco).
 ## Artefactos y trazabilidad
 
 Cada corrida deja la metadata de reproducibilidad de 3 niveles (SSOT en
-`docs/METADATA_REPRODUCIBILIDAD.md`). La cadena para auditar un resultado:
+`docs/analisis/METADATA_REPRODUCIBILIDAD.md`). La cadena para auditar un resultado:
 
 ```
 fila CSV (Run ID + Run Directory) --> results/runs/.../run.json --> seed + models
@@ -180,12 +180,12 @@ completa el juez con el profesor en las filas RAG previas. Comparar robustez ent
 modelos distintos mide el cambio de modelo, no la intervencion (baseline confound,
 ver `LECCIONES_APRENDIDAS.md` seccion 10). El modelo lo fija el `.env`
 (`LLM_MODEL_TASK`/`LLM_MODEL_REFLECTION`/`LLM_MODEL_JUDGE`, ver
-`docs/LLM_CONFIG.md`); para reproducir una referencia hay que correr con su misma
+`docs/configuracion/LLM_CONFIG.md`); para reproducir una referencia hay que correr con su misma
 terna (se puede forzar por variable de entorno, que gana sobre el `.env`).
 
 **Comparabilidad de effort y thinking (SPEC-111).** Con la misma terna, dos
 corridas Claude pueden diferir en `LLM_EFFORT_<ROL>` o `LLM_THINKING_<ROL>`
-(`docs/LLM_CONFIG.md`), y eso cambia el resultado. Despues de igualar la terna y
+(`docs/configuracion/LLM_CONFIG.md`), y eso cambia el resultado. Despues de igualar la terna y
 antes de igualar versiones, el protocolo filtra la referencia previa por el par
 (effort, thinking) que cada fila registro en `run.json["models"][<rol>]`:
 
@@ -315,7 +315,7 @@ proveedor.
 
 ## Referencias
 
-- `docs/METADATA_REPRODUCIBILIDAD.md`: metadata de 3 niveles (seed, modelos, hash).
-- `docs/ANALISIS_UTILIDADES.md`: leaderboard, ROI y estadisticas complementarias.
+- `docs/analisis/METADATA_REPRODUCIBILIDAD.md`: metadata de 3 niveles (seed, modelos, hash).
+- `docs/analisis/ANALISIS_UTILIDADES.md`: leaderboard, ROI y estadisticas complementarias.
 - `docs/LECCIONES_APRENDIDAS.md`: efecto techo, metrica exacta, hallazgos previos.
-- `docs/GEPA_MANEJO_ERRORES.md`: descarte vs score 0 en GEPA.
+- `docs/frameworks/GEPA_MANEJO_ERRORES.md`: descarte vs score 0 en GEPA.

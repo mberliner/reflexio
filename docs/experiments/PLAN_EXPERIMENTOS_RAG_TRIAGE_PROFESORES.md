@@ -13,9 +13,9 @@ Referencias SSOT:
 - Analisis consolidado y matriz de decision de este programa: `docs/experiments/ANALISIS_EXPERIMENTOS_RAG_TRIAGE_PROFESORES.md`
 - Protocolo de senal vs ruido (`N` seeds): `docs/PROTOCOLO_N_SEEDS.md`
 - Desacoplo de `max_tokens` por rol (`LLM_MAX_TOKENS_REFLECTION=65536`): `specs/SPEC-130-max-tokens-por-rol.md`
-- Configuracion LLM multi-proveedor: `docs/LLM_CONFIG.md`
+- Configuracion LLM multi-proveedor: `docs/configuracion/LLM_CONFIG.md`
 - Programa anterior en `Fast Gate rule_v1` (`F0..F3`): `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_PROFESORES.md`
-- Referencias RAG existentes (`Ref n=14`, `E3a.4`, `E4.3`, `G4.1..G4.5`): `docs/plans/PLAN_EXPERIMENTOS_ANTHROPIC.md` y `docs/plans/PLAN_EXPERIMENTOS_GEMINI.md`
+- Referencias RAG existentes (`Ref n=14`, `E3a.4`, `E4.3`, `G4.1..G4.5`): `docs/experiments/PLAN_EXPERIMENTOS_ANTHROPIC.md` y `docs/experiments/PLAN_EXPERIMENTOS_GEMINI.md`
 
 ---
 

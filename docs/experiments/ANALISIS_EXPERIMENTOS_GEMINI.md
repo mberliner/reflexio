@@ -24,12 +24,12 @@ Anthropic (`E1`..`E6.1`) y OpenAI/Azure sobre el mismo stack congelado.
     (**`$41.67 USD`** incluyendo abortos).
 - **Separacion de SSOTs (sin duplicacion):**
   - Diseno de brazos, hipotesis, gates, comandos, tablas crudas y trazabilidad
-    de `Run IDs`: `docs/plans/PLAN_EXPERIMENTOS_GEMINI.md`.
+    de `Run IDs`: `docs/experiments/PLAN_EXPERIMENTOS_GEMINI.md`.
   - Programa hermano de referencia Anthropic (`E1`..`E6.1`):
     `docs/experiments/ANALISIS_EXPERIMENTOS_ANTHROPIC.md`.
   - Reglas por generacion Gemini, restricciones de `effort`/`thinking`/
     `temperature` y `max_tokens >= 16000`: `specs/SPEC-125-proveedor-gemini.md`
-    y `docs/LLM_CONFIG.md`.
+    y `docs/configuracion/LLM_CONFIG.md`.
   - Roles intercambiables y comparabilidad `SPEC-100`/`SPEC-111`:
     `specs/SPEC-106-roles-intercambiables.md` y `docs/PROTOCOLO_N_SEEDS.md`.
   - Tarifas vigentes (`DEFAULT_PRICING`): `shared/analysis/roi_calculator.py`
