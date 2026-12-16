@@ -16,7 +16,7 @@ manual no muestre limites.
 | Tramo | Contenido | Estado |
 |---|---|---|
 | Tramo 0 | Convenciones de salida: bloque `[SDD-Check]`, marcador `[NEEDS CLARIFICATION]`, lenguaje normativo | Activo |
-| Tramo 1 | Circuito de aprendizaje: `historial/sdd.md` con *Deuda arrastrada* | Activo |
+| Tramo 1 | Circuito de aprendizaje: `historial/` con *Deuda arrastrada* y log de fases | Activo |
 | Tramo 2 | Specs de capacidad: `SPECS_REGISTRY.md` central + anatomia hibrida (FR/SC + Given/When/Then + coverage mapping) | Activo (SPEC-100 estrena el formato) |
 | Tramo 3 | Gate de integridad: `CONSTITUTION.md` por referencia + check cableado en `ci_local.sh` | Diferido (solo si T0-T2 prueban valor) |
 
@@ -75,8 +75,11 @@ Spec Kit deja a disciplina) en un registro obligatorio. Dos partes:
 
 - **Deuda arrastrada**: tabla de pendientes con ID (`D-NNN`), descripcion, origen
   y estado. Un pendiente se re-explicita hasta cerrarse; al resolverse pasa a
-  "Deuda resuelta" con fecha y cierre. Es el mecanismo anti "cascada encubierta".
-- **Log de fases**: entradas datadas (YYYY-MM-DD) de que cambio y por que.
+  `historial/deuda_resuelta.md` con fecha y cierre. Es el mecanismo anti "cascada encubierta".
+- **Log de fases**: entradas datadas (YYYY-MM-DD) de que cambio y por que. Al
+  cerrarse la entrega, la entrada pasa a `historial/archivo/AAAA-MM.md`.
+
+Las reglas de archivo y de busqueda estan en la cabecera de `historial/sdd.md`.
 
 Enlace con el Tramo 0: cuando un bloque `[SDD-Check]` cierra con "Deuda
 arrastrada" distinta de "ninguna", ese item MUST registrarse en la tabla de
@@ -93,12 +96,13 @@ central). Modelo: proyecto testigo `agent-test-suite`.
 Separacion de alcance (clave para no duplicar SSOTs):
 
 - **Capacidades** (funcionalidad/contrato de software) -> `specs/SPEC-NNN-slug.md`, registradas en `specs/SPECS_REGISTRY.md`. Numeracion (paso de 5 con huecos reservados) y regla de renumeracion: ver `specs/SPECS_REGISTRY.md`, seccion Convenciones.
-- **Docs** (arquitectura, guias, conceptos) -> `docs/*.md`, gobernados por el Mapa de SSOTs de `00-INDEX.md`. NO entran al registro.
-- **Planes de implementacion** (fases, orden, estado de ejecucion de una spec o iniciativa) -> `docs/plans/*.md`, indexados en `00-INDEX.md`. La spec enlaza a su plan; el plan no repite requisitos.
+- **Docs** (arquitectura, guias, conceptos) -> `docs/`: los basicos en la raiz y el resto en `configuracion/`, `analisis/`, `frameworks/` o `guias/`, gobernados por el Mapa de SSOTs de `00-INDEX.md`. NO entran al registro.
+- **Planes de implementacion** (fases, orden, estado de ejecucion de una spec) -> `specs/plans/*.md`, enlazados en la columna Plan de `specs/SPECS_REGISTRY.md`. La spec enlaza a su plan; el plan no repite requisitos.
   Si un plan fija una lista cerrada de archivos por subfase, ajustar un test
   existente que contradice la spec (regla de tests en `docs/CONTRIBUTING.md`) MUST
   NOT tratarse como bloqueo: se ajusta y se lista con el FR que lo motiva.
-- **Estudios y analisis experimentales** (hallazgos empiricos consolidados, comparativas de modelos/costos y matrices de decision por campana) -> `docs/experiments/*.md`, indexados en `00-INDEX.md`. Enlazan a su plan operativo en `docs/plans/*.md` sin duplicar diseno ni trazabilidad de `Run IDs`.
+- **Planes, estudios y analisis experimentales** (diseno de cada programa, hallazgos empiricos consolidados, comparativas de modelos/costos y matrices de decision por campana) -> `docs/experiments/*.md`, indexados en `00-INDEX.md`. El analisis (`ANALISIS_*`) enlaza a su plan (`PLAN_*`) sin duplicar diseno ni trazabilidad de `Run IDs`.
+- **Ideas** sin compromiso -> `docs/IDEAS.md`. Al decidirse, se promueven a spec o a plan de experimentos.
 - El `00-INDEX.md` es el indice maestro: une todo (una fila apunta al registro de capacidades, las demas a los docs, planes y estudios).
 
 Lo existente no se migra: las capacidades previas a SPEC-100 se formalizan solo

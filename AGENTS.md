@@ -32,11 +32,14 @@ un SSOT ya define.
 | Patrones de arquitectura (Factory, Adapter, BasePaths, ...), agnosticismo de framework (DSPy/GEPA) e invariantes | `docs/ARCHITECTURE.md` |
 | Convenciones de codigo/docs y workflow (incl. protocolo SDD) | `docs/CONTRIBUTING.md` |
 | Detalle y plantilla del protocolo SDD, `[SDD-Check]`, deuda arrastrada | `docs/SDD_PROTOCOLO.md` |
-| Configuracion LLM unificada (variables, formatos) | `docs/LLM_CONFIG.md` |
-| Campos de configuracion YAML de ambos subproyectos | `docs/YAML_CONFIG_REFERENCE.md` |
+| Configuracion LLM unificada (variables, formatos) | `docs/configuracion/LLM_CONFIG.md` |
+| Campos de configuracion YAML de ambos subproyectos | `docs/configuracion/YAML_CONFIG_REFERENCE.md` |
 | Hallazgos criticos y errores comunes | `docs/LECCIONES_APRENDIDAS.md` |
 | Medir senal vs ruido al evaluar cambios (N seeds) | `docs/PROTOCOLO_N_SEEDS.md` |
-| Estado de cada capacidad / specs vigentes | `specs/SPECS_REGISTRY.md` |
+| Estado de cada capacidad / specs vigentes y sus planes | `specs/SPECS_REGISTRY.md` |
+| Deuda abierta y entregas en curso | `historial/sdd.md` |
+| Antecedentes ya cerrados (`D-NNN`, entradas viejas) | `grep -rn` en `historial/`; SHOULD NOT leer `historial/archivo/` completo |
+| Ideas sin compromiso; donde anotar una nueva | `docs/IDEAS.md` |
 
 El mapa completo de SSOTs por dominio (DSPy, GEPA, analisis, metadata, etc.) esta
 en `00-INDEX.md`. El `README.md` es la puerta para humanos (referencia secundaria).

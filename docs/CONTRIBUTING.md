@@ -24,7 +24,7 @@ cierre de entregas bajo el protocolo SDD. Para setup y comandos ver
   `tests/conftest.py`, no `MagicMock`, que tiene todos los atributos truthy) y,
   cuando existan, se toman de evidencia capturada
   (`tests/litellm_failure_payloads.py`). Caso de origen en
-  `docs/LECCIONES_APRENDIDAS.md` (seccion 9).
+  `docs/LECCIONES_APRENDIDAS.md` (seccion 13).
 
 ## Protocolo SDD (en adopcion por tramos)
 
@@ -39,7 +39,12 @@ invasivos); Tramo 3 diferido:
   de verificacion (spec leida, incluye/excluye, validaciones, SSOT afectado,
   derivados, deuda arrastrada, riesgos). Detalle y plantilla en el SSOT.
 - **Deuda arrastrada** (`historial/sdd.md`): si el `[SDD-Check]` deja deuda
-  distinta de "ninguna", registrarla en la tabla del historial hasta cerrarla.
+  distinta de "ninguna", registrarla en la tabla del historial hasta cerrarla; al
+  resolverla, su fila pasa a `historial/deuda_resuelta.md`.
+- **Ideas** (`docs/IDEAS.md`): lo que no tiene compromiso se anota ahi, no como
+  deuda.
+- **Ubicacion de documentos**: que va en cada carpeta esta en
+  `docs/SDD_PROTOCOLO.md` (Tramo 2, separacion de alcance).
 - **Specs de capacidad** (`specs/SPECS_REGISTRY.md`): toda capacidad nueva SHOULD
   crearse con la plantilla hibrida del SSOT y registrarse ahi. Los docs siguen en
   `docs/` (no van al registro).

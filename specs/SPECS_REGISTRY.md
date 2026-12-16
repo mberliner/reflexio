@@ -20,7 +20,7 @@ SSOTs de `00-INDEX.md`; NO se registran aqui (modelo del proyecto testigo
   remite aqui):
   - `draft`: spec en redaccion o aprobada, con implementacion pendiente (al
     menos una fila del Coverage mapping en `pendiente`). Un plan aprobado en
-    `docs/plans/` no cambia el estado.
+    `specs/plans/` no cambia el estado.
   - `active`: capacidad implementada y vigente. Se pasa de `draft` a `active`
     al cerrar la implementacion: Coverage mapping sin `pendiente` y
     `./shared/utils/ci_local.sh` en verde. Una iteracion nueva sobre una spec
@@ -59,22 +59,23 @@ SSOTs de `00-INDEX.md`; NO se registran aqui (modelo del proyecto testigo
 
 ## Specs vigentes
 
-| ID | Titulo | Estado | Iter | Archivo |
-|---|---|---|---|---|
-| SPEC-100-veredicto-senal-ruido | Veredicto senal-vs-ruido del protocolo de N seeds | active | 4 | `SPEC-100-veredicto-senal-ruido.md` |
-| SPEC-101-triaje-casos-nseeds | Triaje de casos para el protocolo de N seeds | active | 2 | `SPEC-101-triaje-casos-nseeds.md` |
-| SPEC-102-flujo-intents | Atencion multipaso de intents (Marco de Gobierno IA) | draft | 1 | `SPEC-102-flujo-intents.md` |
-| SPEC-103-proveedor-anthropic | Anthropic como proveedor verificado (Haiku 4.5 a Opus 5.5 / Fable) | active | 6 | `SPEC-103-proveedor-anthropic.md` |
-| SPEC-104-fallas-tecnicas-justas | Fallas tecnicas visibles y medicion justa | active | 5 | `SPEC-104-fallas-tecnicas-justas.md` |
-| SPEC-105-punto-llamada-desacoplado | Punto de llamada propio, desacoplado de los internos de DSPy y GEPA | active | 7 | `SPEC-105-punto-llamada-desacoplado.md` |
-| SPEC-106-roles-intercambiables | Profesor, estudiante y juez intercambiables entre proveedores | active | 4 | `SPEC-106-roles-intercambiables.md` |
-| SPEC-110-filtros-modelos-analisis | Filtros combinables por caso, estudiante y profesor en el analisis | active | 1 | `SPEC-110-filtros-modelos-analisis.md` |
-| SPEC-111-parametros-efectivos-registrados | Parametros efectivos del run.json en la comparabilidad y en la inferencia | active | 3 | `SPEC-111-parametros-efectivos-registrados.md` |
-| SPEC-115-limite-de-tasa-proveedor | Espera ante limite de tasa del proveedor (429) | active | 7 | `SPEC-115-limite-de-tasa-proveedor.md` |
-| SPEC-120-costo-real-por-resolucion | Costo real de cada combinacion de roles | draft | 1 | `SPEC-120-costo-real-por-resolucion.md` |
-| SPEC-125-proveedor-gemini | Gemini como proveedor verificado sobre perfiles de proveedor | active | 5 | `SPEC-125-proveedor-gemini.md` |
-| SPEC-130-max-tokens-por-rol | Tope de salida por rol (`LLM_MAX_TOKENS_<ROL>`) | active | 2 | `SPEC-130-max-tokens-por-rol.md` |
+| ID | Titulo | Estado | Iter | Archivo | Plan |
+|---|---|---|---|---|---|
+| SPEC-100-veredicto-senal-ruido | Veredicto senal-vs-ruido del protocolo de N seeds | active | 4 | `SPEC-100-veredicto-senal-ruido.md` | - |
+| SPEC-101-triaje-casos-nseeds | Triaje de casos para el protocolo de N seeds | active | 2 | `SPEC-101-triaje-casos-nseeds.md` | - |
+| SPEC-102-flujo-intents | Atencion multipaso de intents (Marco de Gobierno IA) | draft | 1 | `SPEC-102-flujo-intents.md` | - |
+| SPEC-103-proveedor-anthropic | Anthropic como proveedor verificado (Haiku 4.5 a Opus 5.5 / Fable) | active | 6 | `SPEC-103-proveedor-anthropic.md` | `plans/PLAN_SPEC-103_proveedor_anthropic.md` |
+| SPEC-104-fallas-tecnicas-justas | Fallas tecnicas visibles y medicion justa | active | 5 | `SPEC-104-fallas-tecnicas-justas.md` | `plans/PLAN_SPEC-104_fallas_tecnicas_justas.md` |
+| SPEC-105-punto-llamada-desacoplado | Punto de llamada propio, desacoplado de los internos de DSPy y GEPA | active | 7 | `SPEC-105-punto-llamada-desacoplado.md` | `plans/PLAN_SPEC-105_revision_conformidad.md` |
+| SPEC-106-roles-intercambiables | Profesor, estudiante y juez intercambiables entre proveedores | active | 4 | `SPEC-106-roles-intercambiables.md` | `plans/PLAN_SPEC-106_roles_intercambiables.md` |
+| SPEC-110-filtros-modelos-analisis | Filtros combinables por caso, estudiante y profesor en el analisis | active | 1 | `SPEC-110-filtros-modelos-analisis.md` | - |
+| SPEC-111-parametros-efectivos-registrados | Parametros efectivos del run.json en la comparabilidad y en la inferencia | active | 3 | `SPEC-111-parametros-efectivos-registrados.md` | `plans/PLAN_SPEC-111_parametros_efectivos.md` |
+| SPEC-115-limite-de-tasa-proveedor | Espera ante limite de tasa del proveedor (429) | active | 7 | `SPEC-115-limite-de-tasa-proveedor.md` | `plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` |
+| SPEC-120-costo-real-por-resolucion | Costo real de cada combinacion de roles | draft | 1 | `SPEC-120-costo-real-por-resolucion.md` | - |
+| SPEC-125-proveedor-gemini | Gemini como proveedor verificado sobre perfiles de proveedor | active | 5 | `SPEC-125-proveedor-gemini.md` | `plans/PLAN_SPEC-125_proveedor_gemini.md` |
+| SPEC-130-max-tokens-por-rol | Tope de salida por rol (`LLM_MAX_TOKENS_<ROL>`) | active | 2 | `SPEC-130-max-tokens-por-rol.md` | - |
 
 ## Roadmap de iteraciones
 
-Ver `historial/sdd.md` para el log evolutivo SDD y la deuda arrastrada.
+Ver `historial/sdd.md` para la deuda abierta, el log en curso y el archivo del log.
+Las ideas previas a una spec estan en `docs/IDEAS.md`.

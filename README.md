@@ -30,9 +30,9 @@ reflexio/
 ├── shared/             # Modulos compartidos (llm, paths, logging, analysis, scoring, validation, utils)
 ├── dspy_gepa_poc/      # Integracion DSPy + GEPA (configs, datasets, entry points)
 ├── gepa_standalone/    # GEPA puro sin DSPy (configs, datasets, prompts)
-├── docs/               # Documentacion detallada (un archivo = un SSOT)
-├── specs/              # Specs de capacidad y su registro (SPECS_REGISTRY.md)
-├── historial/          # Log evolutivo SDD y deuda arrastrada (sdd.md)
+├── docs/               # Documentacion detallada por funcion (un archivo = un SSOT)
+├── specs/              # Specs de capacidad, su registro (SPECS_REGISTRY.md) y sus planes
+├── historial/          # Deuda abierta y log en curso (sdd.md); lo cerrado, en archivo/
 ├── tests/              # Suite de tests (pytest)
 └── analyze             # CLI de analisis (leaderboard, ROI, estadisticas)
 ```
@@ -55,7 +55,7 @@ El proyecto utiliza un sistema de configuracion unificado basado en variables de
 
 Para una guia detallada sobre como configurar los proveedores (Azure, OpenAI, Anthropic), consulte el documento central de configuracion:
 
-**SSOT de Configuracion:** `docs/LLM_CONFIG.md`
+**SSOT de Configuracion:** `docs/configuracion/LLM_CONFIG.md`
 
 ### 3. Ejecucion de Experimentos
 

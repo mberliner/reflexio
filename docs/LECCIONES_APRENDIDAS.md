@@ -164,7 +164,7 @@ Desacuerdos en `val` (análisis inicial):
 
 **Mejores Prácticas Adoptadas:**
 - **.env (Infraestructura):** Reservado exclusivamente para secretos (API Keys), Endpoints de Azure/OpenAI y alias de modelos (Task vs Reflection).
-- **YAML (Experimento):** Contiene toda la lógica del caso de uso, incluyendo límites de truncamiento (`max_text_length`, efectivo solo en `gepa_standalone`), presupuesto de optimización (`max_metric_calls`) y configuración de adapters. Detalle por subproyecto en `docs/YAML_CONFIG_REFERENCE.md`.
+- **YAML (Experimento):** Contiene toda la lógica del caso de uso, incluyendo límites de truncamiento (`max_text_length`, efectivo solo en `gepa_standalone`), presupuesto de optimización (`max_metric_calls`) y configuración de adapters. Detalle por subproyecto en `docs/configuracion/YAML_CONFIG_REFERENCE.md`.
 
 **Beneficio:** Un mismo código puede ejecutar múltiples experimentos simultáneos con parámetros lógicos distintos simplemente pasando diferentes archivos YAML, sin colisiones de variables de entorno globales.
 
@@ -172,7 +172,7 @@ Desacuerdos en `val` (análisis inicial):
 
 **Hallazgo:** La columna `Caso` del CSV maestro y del leaderboard salía de campos distintos en cada engine: GEPA usaba `case.title` y DSPy usaba `case.name` (que además contenía el texto largo y ensuciaba los nombres de los run dirs). Esto rompía el SSOT y dificultaba comparar.
 
-**Criterio adoptado (SSOT en `docs/YAML_CONFIG_REFERENCE.md`):** en ambos subproyectos `case.name` es un slug corto (run dir / `experiment_name`) y `case.title` es el título semántico (columna `Caso`). Los títulos se mantienen distintos por engine para que el leaderboard combinado no mezcle ambos motores.
+**Criterio adoptado (SSOT en `docs/configuracion/YAML_CONFIG_REFERENCE.md`):** en ambos subproyectos `case.name` es un slug corto (run dir / `experiment_name`) y `case.title` es el título semántico (columna `Caso`). Los títulos se mantienen distintos por engine para que el leaderboard combinado no mezcle ambos motores.
 
 ## 5. Cache de DSPy (Baseline = Optimized)
 
@@ -192,7 +192,7 @@ Configuracion por prioridad (mayor a menor):
 | Variable de entorno | `.env` | `LLM_CACHE=true` |
 | Default en codigo | `shared/llm/config.py` | `cache: bool = False` |
 
-Ver `docs/LLM_CONFIG.md` para referencia completa de variables de entorno.
+Ver `docs/configuracion/LLM_CONFIG.md` para referencia completa de variables de entorno.
 Desde SPEC-105 (2026-11-25) `cache: true` se rechaza tambien con el engine de dspy 3.5
 (D-018): una respuesta cacheada no pasa por el punto de llamada
 (`specs/SPEC-105-punto-llamada-desacoplado.md`, FR-009).
@@ -366,7 +366,7 @@ GEPA convirtió una instrucción de ~600 chars en un prompt de ~3000 chars con c
 | Clasificación multi-criterio con razonamiento | **Sí** | El prompt debe articular criterios tácitos |
 | Pipelines compuestos (extracción → razonamiento) | Solo en la etapa de razonamiento | Cada etapa tiene su propio techo |
 
-**Regla práctica:** Si el baseline en extracción está > 80%, probablemente no haya espacio para GEPA. Si la tarea requiere razonamiento o el baseline está < 70%, vale la pena. La regla general por rangos de baseline (independiente del tipo de tarea) está en `docs/CUANDO_APLICAR_Y_CASOS_DE_USO.md`.
+**Regla práctica:** Si el baseline en extracción está > 80%, probablemente no haya espacio para GEPA. Si la tarea requiere razonamiento o el baseline está < 70%, vale la pena. La regla general por rangos de baseline (independiente del tipo de tarea) está en `docs/guias/CUANDO_APLICAR_Y_CASOS_DE_USO.md`.
 
 ### Cómo subir la robustez cuando GEPA ya no aporta
 
@@ -921,7 +921,7 @@ train) frente a los 11 demos fijos. Medido en dos niveles, ambos N=3:
 - Few-shot fijos (D-017): mecanismo `few_shot_ids` (`config_schema.py` + `reflexio_declarativa.py`), demos enseñantes `VAR-FG-D01/D02`, config `flujo_intents_fast_gate_rule_fixfs_v1.yaml`
 - Registro de fases: `historial/sdd.md` (2026-06-15/16, Hallazgo 5 y validación externa)
 
-## 9. Tests contra la spec, no contra el codigo (SPEC-104, 2026-11-23)
+## 13. Tests contra la spec, no contra el codigo (SPEC-104, 2026-11-23)
 
 - **Hallazgo.** Al introducir el clasificador de fallas de SPEC-104 (2a), 152
   tests fallaron: las respuestas de LLM simuladas con `MagicMock` tienen
@@ -936,7 +936,7 @@ train) frente a los 11 demos fijos. Medido en dos niveles, ambos N=3:
   comportamiento que pide la spec. Regla normativa en `docs/CONTRIBUTING.md`
   (Convenciones del proyecto).
 
-## 10. Los defaults de la libreria son parte del experimento (D-018 b2, 2026-11-25)
+## 14. Los defaults de la libreria son parte del experimento (D-018 b2, 2026-11-25)
 
 - **Hallazgo.** Al subir de dspy 3.2.1 a 3.4.1, `dspy.GEPA` cambio en silencio
   el prompt de reflexion por defecto: dejo la plantilla de GEPA (instruccion en
@@ -989,7 +989,7 @@ Auditoria completa sobre `dspy_gepa_poc/results/`, `gepa_standalone/results/` y 
 ### Criterios de conciliacion (que se conserva sin modificar)
 
 - **Corridas abortadas con `run.json` sin fila en CSV (SPEC-104 FR-008):** los directorios de corrida que contienen solo `run.json` y `status="aborted"` (incluidos `flujo_intents_fast_gate_rule_v1_20261127_182345` y `..._185240` por `RateLimitError`, `$0,173586` en total) constituyen el registro oficial de fallas y consumo; MUST conservarse en `results/runs/` aunque no figuren en `metricas_optimizacion.csv`.
-- **Registros historicos previos al esquema actual:** se conservan sin alterar (a) las 235 filas historicas sin `Run Directory` en `gepa_standalone` (`2025-12-22` a `2026-01-12`, ya conciliadas en `docs/METADATA_REPRODUCIBILIDAD.md`), (b) las 12 carpetas de `2026-05-14`/`2026-05-17` compartidas por filas de `dspy_gepa_poc` con `Run ID` unico, (c) los `.meta.json` antiguos nombrados por `case.title` en `dspy_gepa_poc`, y (d) las 18 filas del `2026-06-02` en `gepa_standalone` con diferencia de ~$0,01 frente a `run.json`.
+- **Registros historicos previos al esquema actual:** se conservan sin alterar (a) las 235 filas historicas sin `Run Directory` en `gepa_standalone` (`2025-12-22` a `2026-01-12`, ya conciliadas en `docs/analisis/METADATA_REPRODUCIBILIDAD.md`), (b) las 12 carpetas de `2026-05-14`/`2026-05-17` compartidas por filas de `dspy_gepa_poc` con `Run ID` unico, (c) los `.meta.json` antiguos nombrados por `case.title` en `dspy_gepa_poc`, y (d) las 18 filas del `2026-06-02` en `gepa_standalone` con diferencia de ~$0,01 frente a `run.json`.
 - **Diferencia entre `candidates.json` y `Optimizado Score` en `dspy_gepa_poc`:** en corridas con `temperature > 0`, `cache: false` y `eval_repeats: 1` (p. ej. el `2026-11-27`: `3182b393` con `83,33%` en `candidates.json` vs `75,00%` en CSV/`run.json`, y `b76d2a02` con `97,33%` vs `94,67%`), la diferencia no es desincronizacion de artefactos: `dspy_gepa_poc/reflexio_declarativa.py` guarda `candidates.json` desde `GEPA.compile()` y luego re-evalua el programa optimizado sobre `valset` en el Step 7 para poblar `run.json` (`paired_delta`) y el CSV.
 
 ### Hallazgos operativos a corregir
