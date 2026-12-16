@@ -83,7 +83,7 @@ raiz del repo. Esto evita hacks de `sys.path` y mantiene `dspy_gepa_poc/` y
 python -m gepa_standalone.universal_optimizer --config gepa_standalone/experiments/configs/<caso>.yaml
 python -m dspy_gepa_poc.reflexio_declarativa  --config dspy_gepa_poc/configs/<caso>.yaml
 python -m dspy_gepa_poc.scripts.dryrun_config --config <yaml>
-python -m dspy_gepa_poc.scripts.baseline_only --config <yaml>
+python -m dspy_gepa_poc.scripts.baseline_only --config <yaml>   # opcional: --split val|test, --output <json>
 python -m shared.utils.check_deployments
 ```
 

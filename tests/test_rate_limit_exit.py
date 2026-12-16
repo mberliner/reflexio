@@ -288,7 +288,7 @@ class TestBaselineOnlyExitCode:
             def abort_message(self, e):
                 return str(e)
 
-        def boom(orchestrator):
+        def boom(*args):
             raise exc
 
         monkeypatch.setattr(baseline_only, "ReflexioDeclarativa", _Fake)

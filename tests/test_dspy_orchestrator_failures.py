@@ -14,6 +14,7 @@ Verifica el comportamiento que pide la spec, sin red, con dspy real (`Evaluate`,
   iteracion como `case_id`.
 """
 
+import json
 import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -276,6 +277,33 @@ class TestBaselineOnly:
         assert "3/4 casos evaluados" in out  # val: q1 es NE en un caso de 4
         assert "2/3 casos evaluados" in out  # test: q1 es NE en un caso de 3
         assert "3/4" in out.split("RESUMEN")[1]
+
+    def test_split_test_only_evaluates_test_and_saves_answers(
+        self,
+        monkeypatch,
+        task_lm,  # noqa: F811
+        capsys,
+        tmp_path,
+    ):
+        FakeLLM({SEED: _on("q1", answer=_answer_yes)}).install(monkeypatch)
+        student, metric = guard_program_and_metric(_seed_student(), _metric)
+        stub = self._stub(_dataset(4, "val"), _dataset(3, "test"), student, metric)
+        stub.config.raw_config["signature"] = {"outputs": [{"name": "answer"}]}
+        stub.task_config.effective_params = lambda: {"effort": "medium"}
+        path = tmp_path / "sub" / "out.json"
+
+        assert baseline_only._run_baseline(stub, ("test",), path) == 0
+
+        out = capsys.readouterr().out
+        assert "BASELINE EN VAL SET" not in out
+        assert "2/3 casos evaluados" in out
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert list(data["splits"]) == ["test"]
+        assert data["task_params"] == {"effort": "medium"}
+        cases = data["splits"]["test"]["cases"]
+        assert len(cases) == 3
+        assert [c["evaluated"] for c in cases].count(False) == 1
+        assert all(c["pred"]["answer"] == "yes" for c in cases if c["evaluated"])
 
     def test_run_baseline_stops_on_abort_with_a_message(
         self,
