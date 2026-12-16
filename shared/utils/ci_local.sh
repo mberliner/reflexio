@@ -118,7 +118,14 @@ if [[ "$SKIP_SECURITY" == false ]]; then
 
     if require_tool pip_audit pip-audit; then
         info "pip-audit ..."
-        if "$PYTHON" -m pip_audit -r requirements.txt --ignore-vuln CVE-2025-69872; then
+        # PYSEC-2026-44xx: orjson (via dspy), sin version corregida. Temporal: D-044
+        # en historial/sdd.md. Misma lista en .github/workflows/ci.yml.
+        if "$PYTHON" -m pip_audit -r requirements.txt \
+            --ignore-vuln CVE-2025-69872 \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406; then
             ok "pip-audit OK"
         else
             error "pip-audit FALLO"
