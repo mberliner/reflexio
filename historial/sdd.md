@@ -66,7 +66,7 @@ Reglas:
 
 ### 2026-12-16 — Programa Fable 5.2 y evaluacion de un solo split
 
-- Resultados y plan: `docs/experiments/EXPERIMENTOS_FABLE.md` (`P1`..`P3`, `S0` cerrados; `S1`..`S3` preparados).
+- Resultados y plan: `docs/experiments/EXPERIMENTOS_FABLE.md` (`P1`..`P3` y `S0`..`S3` cerrados).
 - `dspy_gepa_poc/scripts/baseline_only.py`: `--split val|test` evita pagar el conjunto que no se necesita y `--output` guarda score, costo y respuestas por caso para auditar el gold. Sin flags se comporta igual que antes.
 
 ## Archivo del log
