@@ -176,6 +176,19 @@ Reglas:
 - Autocorrecciones: varias respuestas abren con una conclusion y la corrigen al final. La regla las cuenta incorrectas. Explican todos los fallos de `sonnet` con prompt inicial, y todos los casos que pierde con GEPA.
 - Contando 20 como incorrecto en los textos dudosos: 15, 7, 18 y 18. Contra el conteo de la regla, el veredicto no cambia.
 
+### 2026-12-17 — Diagnostico: prompt de GEPA con los pasos antes de la respuesta
+
+- Hipotesis: `a494ac0f` empeora a `gpt-4.1-mini` porque exige la respuesta primero y en una o dos frases.
+- Variante: el mismo prompt con cuatro cambios de orden y brevedad. Regla 2: primero reglas y calculos paso a paso, y al final una linea "Respuesta:". Regla 3: sin "Se conciso". Regla 7: el limite de una o dos frases rige solo para esa linea. Titulo de los ejemplos: "para la linea final".
+- Criterio fijado antes de medir, con `gpt-4.1-mini`, `rag_qa_blind_v2`, 3 repeticiones y la misma regla de clasificacion: 16/20 o mas, hipotesis confirmada; 12 a 15, causa parcial; 11 o menos, no es la causa principal.
+- Es diagnostico, no prueba de mejora: los casos ya se conocen.
+- Resultado (`$0.28`, `0` `NE`): **17/20 casos, 50/60 respuestas**; juez 84.42% (5.7 pp); tarea `$0.86` por 1k consultas. **Hipotesis confirmada** segun el criterio: de 7/20 a 17/20 con solo esos cambios.
+  - Recupera los nueve casos que `a494ac0f` rompia y ademas acierta 09. Siguen fallando 03 (0/3), 04 (0/3) y 16 (0/3); 10 falla en 1 de 3.
+  - Dudoso: en 04, dos repeticiones notan en los pasos que la distancia no se indica, pero la asumen y la linea final afirma el monto. Se conto incorrecto; si se acepta, son 18/20 y 52/60.
+  - Clasificado sin cegar: habia un solo brazo.
+- Frente al prompt inicial (16/20) la diferencia es de 1 caso (2 si se acepta 04): por debajo de los 3 exigidos, no hay mejora demostrada.
+- Antes de otra corrida de GEPA SHOULD agregarse a train y val casos de calculo de varios pasos, y el prompt inicial SHOULD pedir los pasos antes de la respuesta si el estudiante no razona aparte.
+
 ## Archivo del log
 
 | Mes | Temas principales |
