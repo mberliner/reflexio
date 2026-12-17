@@ -137,6 +137,11 @@ Reglas:
 - `gold_verificado` pasa a `si` en `rag_qa_v2.csv` y `rag_qa_v3.csv`, con aprobacion del usuario. Quedan en `no` los 10 casos dificiles de train de v3 (`train-10` a `train-19`), cuya revision se posterga (`D-045`).
 - Tests nuevos: limite de tasa (salida 75), aborto, split vacio, config v3, y set ciego sin preguntas ni contextos en comun con los otros CSV.
 
+### 2026-12-17 — Baseline de GEPA: evaluar prompts guardados y guardado parcial
+
+- `gepa_standalone/scripts/baseline_only.py` suma `--prompt` (el `final_prompt.txt` de un run, o un `.json`), `--dataset` y `--split train`. Las mediciones del set ciego y el filtrado de train de v3 se habian hecho con codigo no versionado; ahora se repiten con el script.
+- El JSON de `--output` guarda dataset y prompt evaluado, y se actualiza tras cada repeticion. Una corrida cortada conserva las repeticiones terminadas, con `completed: false`.
+
 ## Archivo del log
 
 | Mes | Temas principales |

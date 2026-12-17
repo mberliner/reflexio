@@ -7,7 +7,6 @@ y mensaje del aborto (FR-010). Sin red y sin dormir (reloj simulado, D15).
 import inspect
 import logging
 import sys
-from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
@@ -28,22 +27,7 @@ ROLE = "task"
 RATE_LIMIT_LOGGER = "shared.llm.rate_limit"
 
 
-@pytest.fixture(autouse=True)
-def _restore_rate_limit_logger() -> Iterator[logging.Logger]:
-    """
-    Cada test parte del logger de limite de tasa sin handlers ni nivel propios y lo
-    deja como estaba: los `main()` llaman a `enable_rate_limit_console()` (F2).
-    """
-    rl_logger = logging.getLogger(RATE_LIMIT_LOGGER)
-    handlers, level, propagate = list(rl_logger.handlers), rl_logger.level, rl_logger.propagate
-    rl_logger.handlers = []
-    rl_logger.setLevel(logging.NOTSET)
-    try:
-        yield rl_logger
-    finally:
-        rl_logger.handlers = handlers
-        rl_logger.setLevel(level)
-        rl_logger.propagate = propagate
+pytestmark = pytest.mark.usefixtures("restore_rate_limit_logger")
 
 
 def _rate_limit_failure(rol: str = ROLE) -> LLMFailure:

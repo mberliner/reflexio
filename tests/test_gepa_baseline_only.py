@@ -21,6 +21,9 @@ CONFIG_V3 = CONFIGS / "rag_optimization_v3.yaml"
 NON_RAG_CONFIG = CONFIGS / "email_urgency.yaml"
 BAD_KEY = "bad-key-VALUE"
 
+# Los `main()` llaman a `enable_rate_limit_console()`, que toca un logger global.
+pytestmark = pytest.mark.usefixtures("restore_rate_limit_logger")
+
 
 @pytest.fixture(autouse=True)
 def _clean_tracker():
@@ -203,7 +206,10 @@ def test_rate_limit_during_the_run_returns_75(judge_scores, monkeypatch, tmp_pat
     path = tmp_path / "out.json"
 
     assert baseline_only.run_baseline(CONFIG, output=path) == 75
-    assert not path.exists()
+    # El umbral salta despues de la primera repeticion: queda marcada como no evaluada.
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["completed"] is False and list(data["splits"]) == ["val"]
+    assert not any(c["output"]["evaluated"] for c in data["splits"]["val"]["cases"])
 
 
 def test_abort_flushes_the_pending_error(judge_scores, monkeypatch):
@@ -272,3 +278,160 @@ def test_blind_set_shares_nothing_with_the_other_datasets(other):
     assert not {c["extracted"]["context"] for c in blind} & {
         c["extracted"]["context"] for c in known
     }
+
+
+# ==================== Prompt, dataset, train y guardado parcial ====================
+
+
+def _system_prompts(monkeypatch, judge_reply: float = 1.0) -> list[str]:
+    """Registra el prompt de sistema de cada llamada de tarea."""
+    seen = []
+
+    def fake(request, num_retries):
+        system = request["messages"][0]["content"]
+        if "evaluador" in system:
+            return make_completion_response(json.dumps({"puntaje": judge_reply, "razon": "r"}))
+        seen.append(system)
+        return make_completion_response("GEN")
+
+    patch_litellm_completion(monkeypatch, fake)
+    return seen
+
+
+@pytest.mark.parametrize("suffix", [".txt", ".json"])
+def test_saved_prompt_on_another_dataset(judge_scores, monkeypatch, tmp_path, suffix):
+    """Reevaluar el prompt de un run sobre el set ciego, sin YAML propio."""
+    seen = _system_prompts(monkeypatch)
+    text = "Prompt optimizado.\nCon dos lineas."
+    prompt = tmp_path / f"final_prompt{suffix}"
+    content = json.dumps({"system_prompt": text}) if suffix == ".json" else text
+    prompt.write_text(content, encoding="utf-8")
+    path = tmp_path / "out.json"
+
+    code = baseline_only.run_baseline(
+        CONFIG, ("test",), path, prompt_path=prompt, dataset="rag_qa_blind_v1.csv"
+    )
+
+    assert code == 0
+    assert set(seen) == {text} and len(seen) == 20 * 3
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["dataset"] == "rag_qa_blind_v1.csv"
+    assert data["prompt"] == {"source": str(prompt), "system_prompt": text}
+    assert data["splits"]["test"]["cases"][0]["example"]["case_id"].startswith("blind-")
+
+
+def test_output_records_the_config_prompt_and_dataset_by_default(judge_scores, tmp_path):
+    path = tmp_path / "out.json"
+
+    baseline_only.run_baseline(CONFIG, ("val",), path)
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["dataset"] == "rag_qa_v2.csv"
+    assert data["prompt"]["source"] == "rag.json" and data["prompt"]["system_prompt"]
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [("p.txt", "  \n"), ("p.json", "{}"), ("p.json", "[]"), ("p.json", "no es json")],
+)
+def test_unusable_prompt_fails_before_any_call(judge_scores, monkeypatch, tmp_path, name, content):
+    seen = _system_prompts(monkeypatch)
+    prompt = tmp_path / name
+    prompt.write_text(content, encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        baseline_only.run_baseline(CONFIG, prompt_path=prompt)
+    assert seen == []
+
+
+def test_unknown_dataset_fails_before_any_call(judge_scores, monkeypatch):
+    seen = _system_prompts(monkeypatch)
+
+    with pytest.raises(ValueError):
+        baseline_only.run_baseline(CONFIG, dataset="no_existe.csv")
+    assert seen == []
+
+
+def test_main_passes_the_new_flags(judge_scores, monkeypatch, tmp_path):
+    prompt, path = tmp_path / "p.txt", tmp_path / "out.json"
+    prompt.write_text("P", encoding="utf-8")
+    argv = ["baseline_only", "--config", str(CONFIG), "--split", "train"]
+    argv += ["--prompt", str(prompt), "--dataset", "rag_qa_v3.csv", "--output", str(path)]
+    monkeypatch.setattr("sys.argv", argv)
+
+    with pytest.raises(SystemExit) as exc:
+        baseline_only.main()
+
+    assert exc.value.code == 0
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert list(data["splits"]) == ["train"]
+    assert len(data["splits"]["train"]["cases"]) == 23 * 3
+    assert data["prompt"]["system_prompt"] == "P" and data["completed"] is True
+
+
+def test_main_rejects_missing_prompt(monkeypatch, tmp_path):
+    argv = ["baseline_only", "--config", str(CONFIG), "--prompt", str(tmp_path / "no.txt")]
+    monkeypatch.setattr("sys.argv", argv)
+
+    with pytest.raises(SystemExit) as exc:
+        baseline_only.main()
+    assert exc.value.code == 1
+
+
+@pytest.mark.parametrize(
+    ("flag", "value", "message"),
+    [("--prompt", "roto.json", "roto.json"), ("--dataset", "no_existe.csv", "validation failed")],
+)
+def test_main_reports_bad_input_without_traceback(
+    judge_scores, monkeypatch, tmp_path, capsys, flag, value, message
+):
+    (tmp_path / "roto.json").write_text("no es json", encoding="utf-8")
+    value = str(tmp_path / value) if flag == "--prompt" else value
+    monkeypatch.setattr("sys.argv", ["baseline_only", "--config", str(CONFIG), flag, value])
+
+    with pytest.raises(SystemExit) as exc:
+        baseline_only.main()
+
+    assert exc.value.code == 1
+    captured = capsys.readouterr()
+    assert message in captured.out + captured.err
+
+
+def test_main_does_not_hide_internal_errors(judge_scores, monkeypatch):
+    """Un `ValueError` durante la corrida no es un error de entrada: conserva su traceback."""
+
+    def boom(*args):
+        raise ValueError("bug")
+
+    monkeypatch.setattr(baseline_only, "_run_splits", boom)
+    monkeypatch.setattr("sys.argv", ["baseline_only", "--config", str(CONFIG)])
+
+    with pytest.raises(ValueError, match="bug"):
+        baseline_only.main()
+
+
+def test_abort_keeps_the_finished_repeats(judge_scores, monkeypatch, tmp_path):
+    """Val completo y 1 de 3 repeticiones de test: lo pagado queda en el JSON."""
+    calls = {"task": 0}
+
+    def fake(request, num_retries):
+        if "evaluador" in request["messages"][0]["content"]:
+            return make_completion_response(json.dumps({"puntaje": 1.0, "razon": "r"}))
+        calls["task"] += 1
+        if calls["task"] > 10 * 3 + 20:
+            raise litellm.AuthenticationError(
+                message="invalid", llm_provider="azure", model=request["model"]
+            )
+        return make_completion_response("GEN")
+
+    patch_litellm_completion(monkeypatch, fake)
+    path = tmp_path / "out.json"
+
+    assert baseline_only.run_baseline(CONFIG, output=path) == 1
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["completed"] is False
+    assert data["splits"]["val"]["repeats_done"] == 3
+    assert data["splits"]["test"]["repeats_done"] == 1
+    assert len(data["splits"]["test"]["cases"]) == 20
+    assert data["cost_usd"] > 0

@@ -84,7 +84,7 @@ python -m gepa_standalone.universal_optimizer --config gepa_standalone/experimen
 python -m dspy_gepa_poc.reflexio_declarativa  --config dspy_gepa_poc/configs/<caso>.yaml
 python -m dspy_gepa_poc.scripts.dryrun_config --config <yaml>
 python -m dspy_gepa_poc.scripts.baseline_only --config <yaml>   # opcional: --split val|test, --output <json>
-python -m gepa_standalone.scripts.baseline_only --config <yaml>   # idem para gepa_standalone (repite eval_repeats veces)
+python -m gepa_standalone.scripts.baseline_only --config <yaml>   # idem para gepa_standalone; ademas --split train, --prompt <txt|json>, --dataset <csv>
 python -m shared.utils.check_deployments
 ```
 

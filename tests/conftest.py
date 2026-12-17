@@ -227,6 +227,24 @@ def mock_env(monkeypatch):
 
 
 @pytest.fixture
+def restore_rate_limit_logger() -> Iterator[logging.Logger]:
+    """
+    El test parte del logger de limite de tasa sin handlers ni nivel propios y lo
+    deja como estaba: los `main()` llaman a `enable_rate_limit_console()` (F2).
+    """
+    rl_logger = logging.getLogger("shared.llm.rate_limit")
+    handlers, level, propagate = list(rl_logger.handlers), rl_logger.level, rl_logger.propagate
+    rl_logger.handlers = []
+    rl_logger.setLevel(logging.NOTSET)
+    try:
+        yield rl_logger
+    finally:
+        rl_logger.handlers = handlers
+        rl_logger.setLevel(level)
+        rl_logger.propagate = propagate
+
+
+@pytest.fixture
 def clear_env(monkeypatch):
     """Remove all LLM environment variables (globales y por rol, SPEC-106 FR-001)."""
     for var in [n for n in os.environ if n.startswith("LLM_")]:
