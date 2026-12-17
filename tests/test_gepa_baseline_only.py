@@ -1,0 +1,274 @@
+"""`gepa_standalone.scripts.baseline_only` con configs y datasets reales, sin red."""
+
+import json
+import logging
+from pathlib import Path
+
+import litellm
+import pytest
+import yaml
+
+from gepa_standalone.data.data_loader import load_gepa_data
+from gepa_standalone.scripts import baseline_only
+from gepa_standalone.universal_optimizer import UniversalOptimizer
+from shared.llm import FailureClass, LLMConnectionError, LLMFailure, get_failure_tracker
+from shared.llm.rate_limit import RATE_LIMIT_LOGGER
+from tests.conftest import make_completion_response, patch_litellm_completion
+
+CONFIGS = Path("gepa_standalone/experiments/configs").resolve()
+CONFIG = CONFIGS / "rag_optimization_v2.yaml"
+CONFIG_V3 = CONFIGS / "rag_optimization_v3.yaml"
+NON_RAG_CONFIG = CONFIGS / "email_urgency.yaml"
+BAD_KEY = "bad-key-VALUE"
+
+
+@pytest.fixture(autouse=True)
+def _clean_tracker():
+    yield
+    get_failure_tracker().reset()
+
+
+@pytest.fixture
+def judge_scores(mock_env, monkeypatch):
+    """Sin sonda ni red; el juez responde los puntajes de la lista, en ciclo."""
+    monkeypatch.setattr(UniversalOptimizer, "validate_llm_connections", lambda self, names: None)
+    scores = [1.0]
+    count = {"judge": 0}
+
+    def fake_completion(*args, **kwargs):
+        if "evaluador" not in kwargs["messages"][0]["content"]:
+            return make_completion_response("GEN")
+        score = scores[count["judge"] % len(scores)]
+        count["judge"] += 1
+        return make_completion_response(json.dumps({"puntaje": score, "razon": "r"}))
+
+    monkeypatch.setattr("litellm.completion", fake_completion)
+    return scores
+
+
+def test_both_splits_with_repeats_and_output(judge_scores, tmp_path):
+    path = tmp_path / "sub" / "out.json"
+
+    assert baseline_only.run_baseline(CONFIG, output=path) == 0
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["case"] == "rag_optimization_v2"
+    assert len(data["splits"]["val"]["cases"]) == 10 * 3
+    assert len(data["splits"]["test"]["cases"]) == 20 * 3
+    assert data["usage"]["judge"]["calls"] == 90
+    assert data["cost_usd"] > 0
+    assert set(data["models"]) == {"task", "judge"}
+    assert "reflection" not in data["usage"]
+    row = data["splits"]["test"]["cases"][0]
+    assert row["output"]["generated_answer"] == "GEN" and row["output"]["judge_feedback"] == "r"
+
+
+def test_single_split_reports_spread_between_repeats(judge_scores, tmp_path):
+    judge_scores[:] = [1.0] * 10 + [0.5] * 10 + [0.75] * 10
+    path = tmp_path / "out.json"
+
+    assert baseline_only.run_baseline(CONFIG, ("val",), path) == 0
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert list(data["splits"]) == ["val"]
+    assert data["splits"]["val"]["spread_pts"] == pytest.approx(50.0)
+
+
+def test_connection_error_returns_exit_code(judge_scores, monkeypatch, capsys):
+    def fail(self, names):
+        raise LLMConnectionError(message="sin conexion", provider="azure", model="m")
+
+    monkeypatch.setattr(UniversalOptimizer, "validate_llm_connections", fail)
+
+    assert baseline_only.run_baseline(CONFIG) == 1
+    assert "sin conexion" in capsys.readouterr().err
+
+
+def test_main_rejects_missing_config(monkeypatch, tmp_path):
+    monkeypatch.setattr("sys.argv", ["baseline_only", "--config", str(tmp_path / "no.yaml")])
+
+    with pytest.raises(SystemExit) as exc:
+        baseline_only.main()
+    assert exc.value.code == 1
+
+
+def test_v2_contexts_do_not_leak_from_train_to_new_cases():
+    train, val, test = load_gepa_data("rag_qa_v2.csv", "question", ["context", "answer"])
+    contexts = [{c["extracted"]["context"] for c in split} for split in (train, val[4:], test[2:])]
+
+    assert (len(train), len(val), len(test)) == (9, 10, 20)
+    assert not contexts[0] & contexts[1]
+    assert not contexts[0] & contexts[2]
+    assert not contexts[1] & contexts[2]
+
+
+def test_v3_changes_only_train_and_the_case_blocked_by_azure():
+    v2 = load_gepa_data("rag_qa_v2.csv", "question", ["context", "answer"])
+    v3 = load_gepa_data("rag_qa_v3.csv", "question", ["context", "answer"])
+    added = v3[0][9:]
+    held_out = {c["extracted"]["context"] for split in v3[1:] for c in split}
+
+    assert v3[0][:9] == v2[0] and v3[2] == v2[2]
+    assert v2[1][0]["case_id"] == "val-01" and v3[1][:-1] == v2[1][1:]
+    assert v3[1][-1]["case_id"] == "val-11"
+    assert len(added) == 14
+    assert not {c["extracted"]["context"] for c in added} & held_out
+
+
+# ==================== Roles usados (SPEC-106 FR-005) ====================
+
+
+@pytest.fixture
+def provider(clear_env, mock_env, monkeypatch):
+    """Proveedor simulado con la sonda activa: 401 si la credencial es `BAD_KEY`."""
+    calls = []
+
+    def fake(request, num_retries):
+        calls.append(request)
+        if request.get("api_key") == BAD_KEY:
+            raise litellm.AuthenticationError(
+                message="invalid credentials",
+                llm_provider=request["model"].split("/")[0],
+                model=request["model"],
+            )
+        is_judge = "evaluador" in request["messages"][0]["content"]
+        reply = json.dumps({"puntaje": 1.0, "razon": "r"}) if is_judge else "normal"
+        return make_completion_response(reply, model=request["model"])
+
+    patch_litellm_completion(monkeypatch, fake)
+    return calls
+
+
+def _break_reflection(monkeypatch, how: str) -> None:
+    if how == "ausente":
+        monkeypatch.delenv("LLM_MODEL_REFLECTION")
+    else:
+        monkeypatch.setenv("LLM_MODEL_REFLECTION", "anthropic/claude-sonnet-5-5")
+        monkeypatch.setenv("LLM_API_KEY_REFLECTION", BAD_KEY)
+
+
+@pytest.mark.parametrize("how", ["ausente", "credencial_invalida"])
+def test_non_rag_ignores_a_broken_reflection(provider, monkeypatch, tmp_path, how):
+    _break_reflection(monkeypatch, how)
+    path = tmp_path / "out.json"
+
+    assert baseline_only.run_baseline(NON_RAG_CONFIG, ("val",), path) == 0
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert set(data["models"]) == {"task"}
+    assert data["cost_usd"] > 0
+    assert {c["model"] for c in provider} == {"azure/gpt-4.1-mini"}
+
+
+@pytest.mark.parametrize("how", ["ausente", "credencial_invalida"])
+def test_rag_with_own_judge_ignores_a_broken_reflection(provider, monkeypatch, tmp_path, how):
+    _break_reflection(monkeypatch, how)
+    monkeypatch.setenv("LLM_MODEL_JUDGE", "azure/gpt-4.1")
+    path = tmp_path / "out.json"
+
+    assert baseline_only.run_baseline(CONFIG, ("val",), path) == 0
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["models"]["judge"]["model"] == "azure/gpt-4.1"
+    assert {c["model"] for c in provider} == {"azure/gpt-4.1-mini", "azure/gpt-4.1"}
+
+
+def test_inherited_judge_is_probed_before_evaluating(provider, monkeypatch, capsys):
+    """Sin sonda del profesor, la del juez heredado no puede omitirse (D13)."""
+    _break_reflection(monkeypatch, "credencial_invalida")
+
+    assert baseline_only.run_baseline(CONFIG) == 1
+
+    assert len(provider) == 2  # solo las sondas de tarea y juez
+    assert "LLM_API_KEY_REFLECTION" in capsys.readouterr().err
+
+
+# ==================== Limite de tasa y aborto ====================
+
+
+def _rate_limited(request):
+    raise litellm.RateLimitError(
+        message="rate limited", llm_provider="azure", model=request["model"]
+    )
+
+
+def test_rate_limited_probe_returns_75(provider, monkeypatch):
+    patch_litellm_completion(monkeypatch, lambda request, num_retries: _rate_limited(request))
+
+    assert baseline_only.run_baseline(CONFIG) == 75
+
+
+def test_rate_limit_during_the_run_returns_75(judge_scores, monkeypatch, tmp_path):
+    patch_litellm_completion(monkeypatch, lambda request, num_retries: _rate_limited(request))
+    path = tmp_path / "out.json"
+
+    assert baseline_only.run_baseline(CONFIG, output=path) == 75
+    assert not path.exists()
+
+
+def test_abort_flushes_the_pending_error(judge_scores, monkeypatch):
+    failure = LLMFailure(FailureClass.configuracion, "task", "AuthenticationError")
+    flushed = []
+
+    def abort(*args):
+        get_failure_tracker().abort(failure, "motivo")
+        get_failure_tracker().check_abort()
+
+    monkeypatch.setattr(baseline_only, "_run_splits", abort)
+    monkeypatch.setattr(get_failure_tracker(), "flush_abort", lambda: flushed.append(True))
+
+    assert baseline_only.run_baseline(CONFIG) == 1
+    assert flushed == [True]
+
+
+def test_main_enables_rate_limit_console(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr("sys.argv", ["baseline_only", "--config", str(tmp_path / "no.yaml")])
+    with pytest.raises(SystemExit):
+        baseline_only.main()
+    capsys.readouterr()
+
+    logging.getLogger(RATE_LIMIT_LOGGER).info("linea de prueba")
+
+    assert "linea de prueba" in capsys.readouterr().out
+
+
+# ==================== Datos: v3 y set ciego ====================
+
+
+def test_v3_config_runs(judge_scores, tmp_path):
+    path = tmp_path / "out.json"
+
+    assert baseline_only.run_baseline(CONFIG_V3, ("val",), path) == 0
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["case"] == "rag_optimization_v3"
+    assert len(data["splits"]["val"]["cases"]) == 10 * 3
+
+
+def test_empty_split_is_skipped(judge_scores, tmp_path):
+    """El set ciego solo tiene test: val vacio se saltea sin fallar."""
+    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    blind = {**config, "data": {**config["data"], "csv_filename": "rag_qa_blind_v1.csv"}}
+    config_path = tmp_path / "blind.yaml"
+    config_path.write_text(yaml.safe_dump(blind), encoding="utf-8")
+    path = tmp_path / "out.json"
+
+    assert baseline_only.run_baseline(config_path, output=path) == 0
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert list(data["splits"]) == ["test"]
+    assert len(data["splits"]["test"]["cases"]) == 20 * 3
+
+
+@pytest.mark.parametrize("other", ["rag_qa.csv", "rag_qa_v2.csv", "rag_qa_v3.csv"])
+def test_blind_set_shares_nothing_with_the_other_datasets(other):
+    columns = ["context", "answer"]
+    train, val, blind = load_gepa_data("rag_qa_blind_v1.csv", "question", columns)
+    known = [c for split in load_gepa_data(other, "question", columns) for c in split]
+
+    assert (len(train), len(val), len(blind)) == (0, 0, 20)
+    assert len({c["case_id"] for c in blind}) == 20
+    assert not {c["question"] for c in blind} & {c["question"] for c in known}
+    assert not {c["extracted"]["context"] for c in blind} & {
+        c["extracted"]["context"] for c in known
+    }

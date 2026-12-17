@@ -1,7 +1,7 @@
 # SPEC-106-roles-intercambiables — Profesor, estudiante y juez intercambiables entre proveedores
 
 Estado: active
-Iteracion: 4 (rev. 2026-12-05: enmienda de SPEC-125 FR-015 en FR-003)
+Iteracion: 5 (rev. 2026-12-17: FR-005 precisa los roles del baseline en RAG)
 Enmendada por: [[SPEC-125-proveedor-gemini]] FR-015 (FR-003)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (clasificacion de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada comun y sonda de conexion)
 Enmienda: [[SPEC-103-proveedor-anthropic]] FR-007 (FR-003 de esta spec), [[SPEC-100-veredicto-senal-ruido]] FR-007 y FR-008, [[SPEC-101-triaje-casos-nseeds]] FR-002 (FR-006 de esta spec)
@@ -146,7 +146,10 @@ Deuda a revisar (`historial/sdd.md`):
     el CSV).
 - FR-005 Al arrancar, cada entry point MUST validar la configuracion y la
   conexion de los roles que esa corrida usa, y solo de esos: el optimizador usa
-  tarea y profesor, mas el juez en RAG; `baseline_only.py` usa solo tarea. Ademas:
+  tarea y profesor, mas el juez en RAG; `baseline_only.py` usa solo tarea, mas el
+  juez en RAG, y nunca el profesor. Ademas:
+  - Un juez heredado del profesor MAY omitir su sonda solo si la corrida ya
+    sondea al profesor; si no (baseline), MUST sondearse.
   - La sonda de conexion MUST pasar por el punto de llamada comun de SPEC-105
     (sin la excepcion de `test_single_call_point.py`), con `num_retries=0`.
     Enmienda de SPEC-115 FR-011: ante un 429 la sonda MUST aplicar la espera de
@@ -275,7 +278,7 @@ Deuda a revisar (`historial/sdd.md`):
 - Given un caso no RAG con `LLM_MODEL_JUDGE` definido, When corre, Then el juez
   no se valida ni se registra.
 - Given `baseline_only.py` con el profesor mal configurado, When corre, Then no
-  falla por el profesor.
+  falla por el profesor, salvo en RAG si el juez hereda su conexion.
 
 ## Coverage mapping (requisito -> derivado)
 
@@ -285,7 +288,7 @@ Deuda a revisar (`historial/sdd.md`):
 | FR-002 | `tests/test_role_connection_golden.py` (vigente, verde) |
 | FR-003 | `shared/llm/config.py` (`from_env`, `apply_constraints`, `_warn_once`), `shared/llm/providers/` (`provider_of`, `own_endpoint` por perfil, SPEC-125), `shared/llm/dspy_lm.py`; `tests/test_role_connection.py::TestGeminiConnection` y `TestGlobalBaseWarningNeedsSameProviderAnchor` (SPEC-125); `tests/test_anthropic_matrix.py` (caso `api_base` ajustado); `tests/test_role_connection.py` (no fuga, vigente desde 1b); `from_env` rechaza overrides de conexion: `tests/test_role_connection.py::TestConnectionOverridesRejected` (vigente desde 6-fix-3) |
 | FR-004 | `shared/llm/usage.py`, `shared/analysis/roi_calculator.py::cost_from_usage`, `shared/llm/config.py`, `gepa_standalone/universal_optimizer.py::build_llm_configs`, `gepa_standalone/adapters/simple_rag_adapter.py`, `gepa_standalone/core/llm_factory.py`; bucket `judge`, `Tokens Reflection` y costo por rol: `tests/test_shared_usage.py`, `tests/test_shared_analysis.py` (vigente desde 3a); configuracion del juez como rol: `shared/llm/config.py::resolve_judge_config`, `tests/test_judge_role.py` (vigente desde 3b); juez heredado sin sonda propia y con mensajes del profesor (`LLMConfig.env_role`): `tests/test_judge_role.py::TestJudgeWithoutOwnModel` (vigente desde 6-fix-2) |
-| FR-005 | `shared/llm/config.py::validate_connection`, `shared/llm/errors.py::LLMConnectionError`, `shared/llm/call.py`, `gepa_standalone/universal_optimizer.py::validate_llm_connections`, `dspy_gepa_poc/reflexio_declarativa.py::setup_models`, `dspy_gepa_poc/scripts/baseline_only.py`, `tests/test_single_call_point.py`; sonda por el punto comun (`shared/llm/call.py::probe_completion`), clase de SPEC-104 y `LLMConnectionError` con rol y variable: `tests/test_role_probe.py` y `tests/test_single_call_point.py` sin la excepcion de `validate_connection` (vigente desde 2a); validacion de solo los roles usados en entry points: `gepa_standalone/universal_optimizer.py::validate_llm_connections`, `dspy_gepa_poc/reflexio_declarativa.py::setup_models(roles=...)`, `tests/test_role_startup.py` (vigente desde 2b); el juez en RAG: `tests/test_judge_role.py` (vigente desde 3b) |
+| FR-005 | `shared/llm/config.py::validate_connection`, `shared/llm/errors.py::LLMConnectionError`, `shared/llm/call.py`, `gepa_standalone/universal_optimizer.py::validate_llm_connections`, `dspy_gepa_poc/reflexio_declarativa.py::setup_models`, `dspy_gepa_poc/scripts/baseline_only.py`, `tests/test_single_call_point.py`; sonda por el punto comun (`shared/llm/call.py::probe_completion`), clase de SPEC-104 y `LLMConnectionError` con rol y variable: `tests/test_role_probe.py` y `tests/test_single_call_point.py` sin la excepcion de `validate_connection` (vigente desde 2a); validacion de solo los roles usados en entry points: `gepa_standalone/universal_optimizer.py::validate_llm_connections`, `dspy_gepa_poc/reflexio_declarativa.py::setup_models(roles=...)`, `tests/test_role_startup.py` (vigente desde 2b); el juez en RAG: `tests/test_judge_role.py` (vigente desde 3b); baseline de GEPA (tarea y juez): `gepa_standalone/scripts/baseline_only.py`, `tests/test_gepa_baseline_only.py` (vigente desde iteracion 5) |
 | FR-006 | `shared/logging/metadata.py`, `shared/logging/csv_writer.py` (`STANDARD_COLUMN_MAPPING`, `_sync_active_keys_to_file`), `shared/utils/migrate_metrics_csv.py`, `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py`; `run.json` con proveedor y host por rol, columna `Modelo Juez`, logger sobre CSV sin migrar y migracion: `tests/test_judge_registry.py` (vigente desde 4a); snapshot DSPy sin `adapter.type` como no RAG: `migrate_metrics_csv.py::_is_rag_run`, `tests/test_judge_registry.py::TestMigrationOfJudgeModel` (vigente desde 7-fix-2); terna de comparabilidad en `seed_protocol`/`seed_triage`: `tests/test_seed_protocol.py`, `tests/test_seed_triage.py` (vigente desde 4b) |
 | FR-007 | `shared/llm/config.py::LLMConfig.endpoint_host` y `connection_summary` (vigente desde 1b, `tests/test_role_connection.py::TestEndpointAndSummary`); impresion en entry points: `tests/test_role_startup.py::TestStartupPrintsEndpointPerRole` (vigente desde 2b) |
 | FR-008 | `shared/utils/check_deployments.py`; `tests/test_check_deployments.py` (vigente desde 5a); carga de `LLM_ENV_FILE` sin credenciales (FR-005, ultimo punto): `check_deployments.main` y `tests/test_check_deployments.py::TestEnvFileTrigger` (vigente desde 5a); juez definido solo en `--env-file`: `check_deployments.role_configs`, `TestEnvFileTrigger::test_judge_defined_only_in_env_file_is_checked` (vigente desde 7-fix-1) |

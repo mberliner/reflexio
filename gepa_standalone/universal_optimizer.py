@@ -367,11 +367,13 @@ class UniversalOptimizer:
 
         log_ok("Config validation passed")
 
-    def validate_llm_connections(self):
+    def validate_llm_connections(self, names: tuple[str, ...] = ("task", "reflection", "judge")):
         """
         Validate the LM connections of the roles this run uses (SPEC-106 D6).
 
-        Roles: task, reflection and, in RAG, the judge (`judge_config`, when built).
+        Roles in `names`: by default task, reflection and, in RAG, the judge
+        (`judge_config`, when built). An inherited judge skips its own probe only
+        if the reflection role, whose connection it shares, is probed here.
         First the local validation of every role (no network), then the real probe
         of each, so a local error in any role leaves before any call. Prints
         `role | provider | model | host` per role (FR-007).
@@ -379,13 +381,16 @@ class UniversalOptimizer:
         Raises:
             LLMConnectionError: If any endpoint is unreachable or misconfigured.
         """
+        configs = {
+            "task": self.task_config,
+            "reflection": self.reflection_config,
+            "judge": getattr(self, "judge_config", None),
+        }
         roles = [
-            ("Task", self.task_config),
-            ("Reflection", self.reflection_config),
+            (name.capitalize(), cfg)
+            for name, cfg in configs.items()
+            if name in names and cfg is not None
         ]
-        judge_cfg = getattr(self, "judge_config", None)
-        if judge_cfg is not None:
-            roles.append(("Judge", judge_cfg))
 
         for _, cfg in roles:
             cfg.validate()
@@ -393,7 +398,7 @@ class UniversalOptimizer:
             log_info(f"Rol: {cfg.connection_summary()}")
 
         for label, cfg in roles:
-            if cfg.role == "judge" and cfg.env_role is not None:
+            if label == "Judge" and cfg.env_role is not None and "reflection" in names:
                 # Juez heredado (D13): misma conexion que el profesor, ya sondeada.
                 log_info("Juez usa la conexion del profesor ya sondeada: sin sonda propia")
                 continue
