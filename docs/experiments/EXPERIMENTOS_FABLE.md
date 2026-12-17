@@ -141,4 +141,6 @@ done
    con `p5=si`, proponer frente a ejecutar, e influir frente a decidir.
 2. Ampliar el test de triage de factibilidad con fichas dificiles y reevaluar los
    prompts ya guardados de los cuatro profesores, sin reoptimizar.
-3. Volver a medir RAG con las condiciones de `D-045`.
+3. Volver a medir RAG con las condiciones de `D-045`. Baseline y piloto
+   GEPA hechos con otros modelos (`historial/sdd.md`, 2026-12-16); solo
+   `gpt-4.1-mini` muestra margen para comparar profesores.

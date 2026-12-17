@@ -52,7 +52,7 @@ Reglas:
 | D-041 | Un 400 de seguridad de Gemini (`INVALID_ARGUMENT`, "blocked due to safety reasons") sale de LiteLLM 1.108.5 como `BadRequestError` y SPEC-104 lo clasifica `configuracion`, que aborta la corrida; la causa real es de entrada. Payload armado con el formato de error de Google, no capturado de la API real | SPEC-125 fase 1 (verificacion sin red, 2026-12-05) | Abierta. Confirmar con un payload real si aparece en SC-003 |
 | D-042 | Un 200 de Gemini con `promptFeedback.blockReason` y sin `usageMetadata` hace fallar el parser de LiteLLM 1.108.5 (`KeyError`) y sale como `APIConnectionError`: SPEC-104 lo clasifica `infraestructura`, reintenta 3 veces y registra la causa equivocada. Con `usageMetadata` el mismo bloqueo sale bien (`filtro_salida`) | SPEC-125 fase 1 (verificacion sin red, 2026-12-05) | Abierta. No se parchea LiteLLM (Alcance de SPEC-125) |
 | D-044 | Vulnerabilidades de `orjson` sin version corregida (PYSEC-2026-4403 a PYSEC-2026-4406), exceptuadas por ID en `pip-audit` (`shared/utils/ci_local.sh` y `.github/workflows/ci.yml`). Es dependencia transitiva (`dspy` 3.5.0 pide `orjson>=3.9.0`); la ultima publicada, 3.13.0, esta afectada por las cuatro, y la 3.11.7 del `.venv` por todas menos 4404. El repo no importa `orjson`; `dspy` lo usa al guardar y cargar programas, en cache (desactivada en `shared/llm/dspy_lm.py`), streaming y algunos optimizadores | Reordenamiento de docs (2026-12-16) | Abierta. Riesgo aceptado por el usuario el 2026-12-16. Mientras tanto, SHOULD NOT cargar programas DSPy de origen no confiable. Al publicarse una version corregida: exigirla en `requirements.txt`, quitar las cuatro excepciones de ambos archivos y cerrar |
-| D-045 | Resultados historicos de `rag_optimization` invalidos: hasta el 2026-12-16 `SimpleRAGAdapter` leia `context` y `answer` del nivel superior del ejemplo, pero `load_gepa_data` los deja en `extracted`. El estudiante respondia con contexto vacio y el juez puntuaba con la respuesta ideal vacia y sin ver el contexto. Afecta las 136 filas de RAG de `gepa_standalone/results/experiments/metricas_optimizacion.csv` (el origen es la version inicial del repo, `883e0b6`), y con ellas `E3a.4`, `E4`, `G4`, `B0`/`B1` y el piloto con profesor `claude-fable-5-2` (`5b4998f4`). El codigo ya esta corregido (test `tests/test_rag_loader_to_adapter.py`); falta volver a medir | Piloto con profesor Fable 5.2 (2026-12-16) | Abierta. Al re-medir: (a) MUST usarse un `case.name`/`case.title` nuevo, porque la comparabilidad de SPEC-100 filtra por modelos y versiones y tomaria las filas invalidas como referencia; (b) SHOULD ampliarse antes el test (hoy 2 casos); (c) empezar por un baseline sin GEPA, que con contexto puede quedar en techo |
+| D-045 | Resultados historicos de `rag_optimization` invalidos: hasta el 2026-12-16 `SimpleRAGAdapter` leia `context` y `answer` del nivel superior del ejemplo, pero `load_gepa_data` los deja en `extracted`. El estudiante respondia con contexto vacio y el juez puntuaba con la respuesta ideal vacia y sin ver el contexto. Afecta las 136 filas de RAG de `gepa_standalone/results/experiments/metricas_optimizacion.csv` (el origen es la version inicial del repo, `883e0b6`), y con ellas `E3a.4`, `E4`, `G4`, `B0`/`B1` y el piloto con profesor `claude-fable-5-2` (`5b4998f4`). El codigo ya esta corregido (test `tests/test_rag_loader_to_adapter.py`). Baseline valido medido con `rag_optimization_v2` (ver log, 2026-12-16) y piloto GEPA `N=1` (`7bd16010`), sin mejora demostrada. Con 10 casos de train mas dificiles (v3) el prompt inicial obtiene 97.67%: no se corrio GEPA con ese estudiante. Con `gpt-4.1-mini` el piloto (`a494ac0f`) si mejora val; en el set ciego `rag_qa_blind_v1` no hubo margen (20/20 sin GEPA). Falta un set mas dificil para confirmarlo | Piloto con profesor Fable 5.2 (2026-12-16) | Abierta. Al re-medir: (a) MUST usarse un `case.name`/`case.title` nuevo, porque la comparabilidad de SPEC-100 filtra por modelos y versiones y tomaria las filas invalidas como referencia; (b) y (c) cumplidos el 2026-12-16: test ampliado a 20 casos y baseline sin GEPA medido. Falta un set ciego mas dificil, filtrado antes con el prompt inicial, y revisar el gold de `train-10` a `train-19` de `rag_qa_v3.csv` (`gold_verificado=no`) |
 
 ## Log en curso
 
@@ -68,6 +68,74 @@ Reglas:
 
 - Resultados y plan: `docs/experiments/EXPERIMENTOS_FABLE.md` (`P1`..`P3` y `S0`..`S3` cerrados).
 - `dspy_gepa_poc/scripts/baseline_only.py`: `--split val|test` evita pagar el conjunto que no se necesita y `--output` guarda score, costo y respuestas por caso para auditar el gold. Sin flags se comporta igual que antes.
+
+### 2026-12-16 — Baseline RAG v2, primera medicion valida tras D-045
+
+- Datos: `rag_qa_v2.csv` (9 train, 10 val, 20 test), con politicas en los casos nuevos que no aparecen en train. Config `rag_optimization_v2.yaml`, `eval_repeats: 3`. Casos aprobados por el usuario; cambia el gold del perro de terapia respecto de `rag_qa.csv`. La columna `gold_verificado` sigue en `no`.
+- Herramienta: `gepa_standalone/scripts/baseline_only.py` (tests en `tests/test_gepa_baseline_only.py`). No escribe en el CSV de metricas.
+- Juez `claude-sonnet-5-5 medium`, sin GEPA, `0` casos `NE`, costo total `$0.74`. Rango entre las 3 repeticiones, entre parentesis:
+
+| Estudiante | Val | Test | Costo |
+|---|---:|---:|---:|
+| `claude-haiku-5-5 low` | 89.00% (2.5 pp) | 90.67% (2.2 pp) | `$0.38` |
+| `gemini-3.5-flash-lite low` | 87.50% (8.0 pp) | 85.42% (5.7 pp) | `$0.36` |
+
+- `flash-lite` comete errores de razonamiento intermitentes: `test-08` (resta de dias), `test-09` (plazo de 60 dias) y `test-18` (umbral de 15 kg). `haiku` llega casi siempre a la conclusion correcta; solo `test-13` baja de 0.5 en una repeticion. El resto de su perdida son agregados que no estan en el contexto, que el juez descuenta.
+- El prompt inicial pide usar "conocimiento general", lo que favorece esos agregados. No es un techo (menos de 95%), pero el margen de `haiku` es sobre todo de estilo.
+- Respuestas por caso: `gepa_standalone/results/baselines/rag_v2_*.json` (no versionado).
+
+### 2026-12-16 — Piloto GEPA RAG v2 (`N=1`, run `7bd16010`)
+
+- `T=gemini-3.5-flash-lite low`, profesor y juez `claude-sonnet-5-5 medium`, `$0.76`, 4 reflexiones, `0` `NE`.
+- Val 87.67% -> 87.17%. Test 89.33%, contra 85.42% del baseline medido aparte. Con `N=1` y val sin mejora, la diferencia no esta demostrada.
+- Errores que motivaron el piloto: `test-08` (0.28 -> 0.85) y `test-18` (0.50 -> 1.00) mejoran en las 3 repeticiones; `test-09` (plazo de 60 dias) sigue fallando (0.28 -> 0.03). `test-13` falla ahora en 1 de 3.
+- Limite del diseno: el prompt inicial ya obtiene entre 93% y 100% en los lotes de train usados, asi que el profesor casi no ve fallos. El prompt optimizado pide brevedad y eso resta detalles que el gold espera (`val-01`, `val-04`, `test-16`).
+- Antes de mas seeds SHOULD ampliarse train con casos de plazos, topes acumulados y condiciones combinadas, sin reutilizar las politicas de val y test.
+
+### 2026-12-16 — RAG v3: train dificil probado sin GEPA, piloto no corrido
+
+- `rag_qa_v3.csv` agrega a v2 10 casos de train (plazos, topes usados en parte, condiciones combinadas) con politicas ausentes en val y test. Config `rag_optimization_v3.yaml`.
+- Regla fijada antes de medir: correr GEPA solo si al menos 3 de los 10 promediaban menos de 0.75. Resultado: 97.67% con `gemini-3.5-flash-lite low` (3 repeticiones, `$0.10`) y `0` casos bajo 0.75. No se corrio GEPA.
+- Lectura: los fallos de `flash-lite` en test (`test-08`, `test-09`, `test-18`) son puntuales; casos del mismo tipo salen bien con el prompt inicial.
+- Costo de tarea por 1k consultas en el baseline v2: `claude-haiku-5-5 low` `$0.21`, `gemini-3.5-flash-lite low` `$0.37`.
+
+### 2026-12-16 — Baseline RAG v2 con `azure/gpt-4.1-mini`
+
+- Mismo juez y `eval_repeats: 3`, `$0.30`. Test 89.58% (3.0 pp), val 77.04% (12.2 pp) sobre 9 de 10 casos. Costo de tarea: `$0.17` por 1k consultas.
+- Filtro de Azure: bloquea siempre `val-01` (falso positivo, categoria `sexual` con severidad `high` sobre el tope de cenas de equipo). Aborta la corrida con el umbral por defecto; se midio con una copia temporal de la config con `failures.thresholds.filtro_salida.task: 0.2`. El caso queda `NE`.
+- Val sin `val-01`, para comparar sobre los mismos 9 casos: `haiku` 87.78%, `flash-lite` 86.11%, `gpt-4.1-mini` 77.04%.
+- Fallo sistematico: cuando el contexto no dice algo, lo completa con una inferencia (`val-02`, `val-03`, `val-07`, `test-15`). Tambien falla `test-09` en las 3 repeticiones. Train tiene un solo caso de informacion ausente (`train-04`).
+
+### 2026-12-16 — Piloto GEPA RAG v3 con `azure/gpt-4.1-mini` (`N=1`, run `a494ac0f`)
+
+- Cambios en `rag_qa_v3.csv`, aprobados por el usuario: `val-01` (bloqueado por Azure) se reemplaza por `val-11`, y train suma 4 casos de informacion ausente (23 en total). Test no cambia. `val-11` da 1.00 en los tres estudiantes; val sobre los mismos 10 casos, sin GEPA: `haiku` 89.00%, `flash-lite` 87.50%, `gpt-4.1-mini` 79.33%.
+- Piloto con profesor y juez `claude-sonnet-5-5 medium`, `$0.75`, 4 reflexiones, `0` bloqueos, `0` `NE`.
+- Val 76.33% -> 89.67%, con rangos entre repeticiones disjuntos (`[75.0..77.5]` y `[87.0..91.0]`). Test 91.75% `[91.5..92.2]`, contra 89.58% `[88.0..91.0]` del baseline medido aparte.
+- Corrige: informacion ausente (`val-03`, `val-07`, `test-15`) y plazo de 60 dias (`test-09`, 0.07 -> 1.00). Empeora: `test-07` (1.00 -> 0.50, empieza con "No" y despues concede la licencia), `test-12` y `test-16` (omiten calculos).
+- El prompt pasa de 160 a 4717 caracteres; costo de tarea estimado `~$0.6` por 1k consultas, contra `$0.17` sin GEPA y `$0.21` de `haiku` sin GEPA.
+- Limites: `N=1`, y los casos de train se eligieron despues de ver los fallos de val y test. MUST confirmarse con casos no vistos antes de afirmar una mejora.
+
+### 2026-12-16 — Set ciego RAG y comparacion con el profesor
+
+- `rag_qa_blind_v1.csv`: 20 casos con 5 politicas nuevas, aprobados por el usuario. MUST NOT usarse para optimizar. Cada combinacion responde 3 veces; costo total `$1.45`.
+- Metrica principal: conclusion correcta, clasificada por Claude a mano y sin ver el modelo. Regla previa: mejora confirmada si GEPA acierta al menos 3 casos mas; con 18 o mas aciertos de partida, "sin margen".
+
+| Estudiante y prompt | Casos correctos | Respuestas correctas | Juez `sonnet` | Juez `haiku` |
+|---|---:|---:|---:|---:|
+| `gpt-4.1-mini`, inicial | 20/20 | 59/60 | 97.75% | 94.17% |
+| `gpt-4.1-mini`, GEPA (`a494ac0f`) | 20/20 | 60/60 | 98.17% | 94.58% |
+| `sonnet-5-5 medium`, inicial | 20/20 | 60/60 | 87.50% | 75.92% |
+| `sonnet-5-5 medium`, GEPA | 20/20 | 60/60 | 99.92% | 99.58% |
+
+- Veredicto: **sin margen**. La mejora de GEPA no queda confirmada ni descartada: el set resulto facil. Unico error: `blind-08`, 1 de 3, `gpt-4.1-mini` con prompt inicial.
+- El puntaje del juez no mide solo acierto: `sonnet` con prompt inicial acierta todo y saca el peor puntaje, porque agrega consejos fuera del contexto. Ambos jueces coinciden, asi que no es un sesgo del juez `sonnet` a favor propio.
+- Para medir accuracy hace falta un set mas dificil, filtrado antes con el prompt inicial.
+
+### 2026-12-17 — Baseline de GEPA: solo los roles que usa, y gold de RAG
+
+- `gepa_standalone/scripts/baseline_only.py` ya no valida ni registra al profesor (SPEC-106 FR-005, iteracion 5): usa tarea y, en RAG, juez. Un juez heredado se sondea, porque nadie sondeo antes esa conexion.
+- `gold_verificado` pasa a `si` en `rag_qa_v2.csv` y `rag_qa_v3.csv`, con aprobacion del usuario. Quedan en `no` los 10 casos dificiles de train de v3 (`train-10` a `train-19`), cuya revision se posterga (`D-045`).
+- Tests nuevos: limite de tasa (salida 75), aborto, split vacio, config v3, y set ciego sin preguntas ni contextos en comun con los otros CSV.
 
 ## Archivo del log
 

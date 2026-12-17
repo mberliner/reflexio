@@ -1,0 +1,30 @@
+# GEPA Universal Optimizer Configuration
+# Caso: RAG (Retrieval-Augmented Generation) Optimization
+# v3: 14 casos mas en train y val-01 (bloqueado por el filtro de Azure) reemplazado por
+# val-11; test no cambia respecto de v2 (historial/sdd.md)
+
+case:
+  name: "rag_optimization_v3"
+  title: "RAG Optimization v3"
+  description: "Optimización de respuestas basadas en contexto usando LLM-as-a-Judge"
+
+adapter:
+  type: "rag"
+  rag_context_max_length: 1500
+  rag_max_positive_examples: 2
+
+data:
+  csv_filename: "rag_qa_v3.csv"
+  input_column: "question"
+  output_columns:
+    - "context"
+    - "answer"
+
+prompt:
+  filename: "rag.json"
+
+optimization:
+  max_metric_calls: 60
+  eval_repeats: 3
+  skip_perfect_score: true
+  display_progress_bar: true

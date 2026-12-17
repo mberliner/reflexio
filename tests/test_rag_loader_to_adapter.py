@@ -41,13 +41,25 @@ def calls(monkeypatch):
     return sent
 
 
-def test_every_dataset_case_reaches_task_and_judge_complete(mock_env, rag_splits, calls):
-    cases = [case for split in rag_splits for case in split]
+@pytest.mark.parametrize(
+    ("csv_filename", "expected"),
+    [
+        ("rag_qa.csv", 15),
+        ("rag_qa_v2.csv", 39),
+        ("rag_qa_v3.csv", 53),
+        ("rag_qa_blind_v1.csv", 20),
+    ],
+)
+def test_every_dataset_case_reaches_task_and_judge_complete(
+    mock_env, calls, csv_filename, expected
+):
+    splits = load_gepa_data(csv_filename, "question", ["context", "answer"])
+    cases = [case for split in splits for case in split]
     adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
 
     adapter.evaluate(cases, {"system_prompt": "p"})
 
-    assert len(cases) == len(calls["task"]) == len(calls["judge"]) == 15
+    assert len(cases) == len(calls["task"]) == len(calls["judge"]) == expected
     for case, task_msg, judge_msg in zip(cases, calls["task"], calls["judge"], strict=True):
         context, answer = case["extracted"]["context"], case["extracted"]["answer"]
         assert context and answer
