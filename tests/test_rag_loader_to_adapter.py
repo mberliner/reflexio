@@ -47,6 +47,7 @@ def calls(monkeypatch):
         ("rag_qa.csv", 15),
         ("rag_qa_v2.csv", 39),
         ("rag_qa_v3.csv", 53),
+        ("rag_qa_v4.csv", 67),
         ("rag_qa_blind_v1.csv", 20),
         ("rag_qa_blind_v2.csv", 20),
     ],

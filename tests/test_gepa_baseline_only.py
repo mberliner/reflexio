@@ -18,6 +18,8 @@ from tests.conftest import make_completion_response, patch_litellm_completion
 CONFIGS = Path("gepa_standalone/experiments/configs").resolve()
 CONFIG = CONFIGS / "rag_optimization_v2.yaml"
 CONFIG_V3 = CONFIGS / "rag_optimization_v3.yaml"
+CONFIG_V4 = CONFIGS / "rag_optimization_v4.yaml"
+OPTIMIZATION_SETS = ("rag_qa.csv", "rag_qa_v2.csv", "rag_qa_v3.csv", "rag_qa_v4.csv")
 NON_RAG_CONFIG = CONFIGS / "email_urgency.yaml"
 BLIND_SETS = ("rag_qa_blind_v1.csv", "rag_qa_blind_v2.csv")
 BAD_KEY = "bad-key-VALUE"
@@ -242,14 +244,37 @@ def test_main_enables_rate_limit_console(monkeypatch, tmp_path, capsys):
 # ==================== Datos: v3 y set ciego ====================
 
 
-def test_v3_config_runs(judge_scores, tmp_path):
+@pytest.mark.parametrize(
+    ("config", "case", "prompt", "n_val"),
+    [
+        (CONFIG_V3, "rag_optimization_v3", "rag.json", 10),
+        (CONFIG_V4, "rag_optimization_v4", "rag_v4.json", 16),
+    ],
+)
+def test_later_rag_configs_run(judge_scores, tmp_path, config, case, prompt, n_val):
     path = tmp_path / "out.json"
 
-    assert baseline_only.run_baseline(CONFIG_V3, ("val",), path) == 0
+    assert baseline_only.run_baseline(config, ("val",), path) == 0
 
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["case"] == "rag_optimization_v3"
-    assert len(data["splits"]["val"]["cases"]) == 10 * 3
+    assert data["case"] == case and data["prompt"]["source"] == prompt
+    assert len(data["splits"]["val"]["cases"]) == n_val * 3
+
+
+def test_v4_only_adds_cases_with_new_policies():
+    columns = ["context", "answer"]
+    v3 = load_gepa_data("rag_qa_v3.csv", "question", columns)
+    v4 = load_gepa_data("rag_qa_v4.csv", "question", columns)
+    known = {c["extracted"]["context"] for split in v3 for c in split}
+    added = [
+        {c["extracted"]["context"] for c in new[len(old) :]}
+        for old, new in zip(v3, v4, strict=True)
+    ]
+
+    assert [len(split) for split in v4] == [31, 16, 20]
+    assert all(new[: len(old)] == old for old, new in zip(v3, v4, strict=True))
+    assert not (added[0] | added[1]) & known
+    assert not added[0] & added[1]
 
 
 def test_empty_split_is_skipped(judge_scores, tmp_path):
@@ -270,7 +295,7 @@ def test_empty_split_is_skipped(judge_scores, tmp_path):
 @pytest.mark.parametrize(
     ("blind_csv", "other"),
     [
-        *((b, o) for b in BLIND_SETS for o in ("rag_qa.csv", "rag_qa_v2.csv", "rag_qa_v3.csv")),
+        *((b, o) for b in BLIND_SETS for o in OPTIMIZATION_SETS),
         BLIND_SETS,
     ],
 )

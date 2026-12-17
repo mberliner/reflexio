@@ -1,0 +1,30 @@
+# GEPA Universal Optimizer Configuration
+# Caso: RAG (Retrieval-Augmented Generation) Optimization
+# v4: casos de calculo de varios pasos en train y val, y prompt inicial que pide los pasos
+# antes de la respuesta; test no cambia respecto de v2 (historial/sdd.md)
+
+case:
+  name: "rag_optimization_v4"
+  title: "RAG Optimization v4"
+  description: "Optimización de respuestas basadas en contexto usando LLM-as-a-Judge"
+
+adapter:
+  type: "rag"
+  rag_context_max_length: 1500
+  rag_max_positive_examples: 2
+
+data:
+  csv_filename: "rag_qa_v4.csv"
+  input_column: "question"
+  output_columns:
+    - "context"
+    - "answer"
+
+prompt:
+  filename: "rag_v4.json"
+
+optimization:
+  max_metric_calls: 120
+  eval_repeats: 3
+  skip_perfect_score: true
+  display_progress_bar: true
