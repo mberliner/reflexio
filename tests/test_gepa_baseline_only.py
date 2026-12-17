@@ -248,7 +248,7 @@ def test_main_enables_rate_limit_console(monkeypatch, tmp_path, capsys):
     ("config", "case", "prompt", "n_val"),
     [
         (CONFIG_V3, "rag_optimization_v3", "rag.json", 10),
-        (CONFIG_V4, "rag_optimization_v4", "rag_v4.json", 16),
+        (CONFIG_V4, "rag_optimization_v4", "rag_v4_contexto.json", 16),
     ],
 )
 def test_later_rag_configs_run(judge_scores, tmp_path, config, case, prompt, n_val):

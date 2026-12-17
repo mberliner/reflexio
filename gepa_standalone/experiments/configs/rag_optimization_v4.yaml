@@ -1,6 +1,6 @@
 # GEPA Universal Optimizer Configuration
 # Caso: RAG (Retrieval-Augmented Generation) Optimization
-# v4: casos de calculo de varios pasos en train y val, y prompt inicial que pide los pasos
+# v4: casos de calculo de varios pasos en train y val; prompt inicial con pasos y solo el contexto
 # antes de la respuesta; test no cambia respecto de v2 (historial/sdd.md)
 
 case:
@@ -22,7 +22,7 @@ data:
     - "answer"
 
 prompt:
-  filename: "rag_v4.json"
+  filename: "rag_v4_contexto.json"
 
 optimization:
   max_metric_calls: 120

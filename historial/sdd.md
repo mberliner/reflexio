@@ -213,6 +213,9 @@ Reglas:
   | `rag_v4_contexto.json` | 91.35% (0.9 pp) | 0.57 | 0.50 | 0.60 | 0.98 | 0.66 |
 
 - **El control no alcanza el criterio** (0.66 contra 0.85); ningun otro caso baja mas de 0.10. Mejora `val-10` y `val-17`. En `val-03` y `val-07` el modelo nota que la politica no lo menciona, pero concluye que no esta permitido; en `val-02` supone la categoria del perro.
+- Mismo prompt de control en train (`$0.35`, 93 de 93 respuestas evaluadas): 91.83% (0.8 pp). Hay senal para GEPA en el mismo fallo: `train-21` y `train-22` (0.25, concluyen "no se cobra" y "si te pagan" de lo que la politica no menciona) y `train-26` (0.50, supone la edad). `train-04`, `train-20` y `train-23` salen bien.
+- `train-31` (0.78): el modelo cuenta 20 dias de aviso (del 1 al 20, inclusive) y el gold dice 19; el juez lo penaliza aunque la conclusion es correcta. El gold MUST aceptar los dos computos antes de usar train para GEPA. Hecho: "No: el aviso supera los 15 días que se exigen por tener menos de 2 años."
+- GEPA parte de `rag_v4_contexto.json` (la config v4 lo usa como prompt inicial). Tarea `gpt-4.1-mini`; profesor y juez `claude-sonnet-5-5`.
 
 ## Archivo del log
 
