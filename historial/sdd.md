@@ -52,7 +52,7 @@ Reglas:
 | D-041 | Un 400 de seguridad de Gemini (`INVALID_ARGUMENT`, "blocked due to safety reasons") sale de LiteLLM 1.108.5 como `BadRequestError` y SPEC-104 lo clasifica `configuracion`, que aborta la corrida; la causa real es de entrada. Payload armado con el formato de error de Google, no capturado de la API real | SPEC-125 fase 1 (verificacion sin red, 2026-12-05) | Abierta. Confirmar con un payload real si aparece en SC-003 |
 | D-042 | Un 200 de Gemini con `promptFeedback.blockReason` y sin `usageMetadata` hace fallar el parser de LiteLLM 1.108.5 (`KeyError`) y sale como `APIConnectionError`: SPEC-104 lo clasifica `infraestructura`, reintenta 3 veces y registra la causa equivocada. Con `usageMetadata` el mismo bloqueo sale bien (`filtro_salida`) | SPEC-125 fase 1 (verificacion sin red, 2026-12-05) | Abierta. No se parchea LiteLLM (Alcance de SPEC-125) |
 | D-044 | Vulnerabilidades de `orjson` sin version corregida (PYSEC-2026-4403 a PYSEC-2026-4406), exceptuadas por ID en `pip-audit` (`shared/utils/ci_local.sh` y `.github/workflows/ci.yml`). Es dependencia transitiva (`dspy` 3.5.0 pide `orjson>=3.9.0`); la ultima publicada, 3.13.0, esta afectada por las cuatro, y la 3.11.7 del `.venv` por todas menos 4404. El repo no importa `orjson`; `dspy` lo usa al guardar y cargar programas, en cache (desactivada en `shared/llm/dspy_lm.py`), streaming y algunos optimizadores | Reordenamiento de docs (2026-12-16) | Abierta. Riesgo aceptado por el usuario el 2026-12-16. Mientras tanto, SHOULD NOT cargar programas DSPy de origen no confiable. Al publicarse una version corregida: exigirla en `requirements.txt`, quitar las cuatro excepciones de ambos archivos y cerrar |
-| D-045 | Resultados historicos de `rag_optimization` invalidos: hasta el 2026-12-16 `SimpleRAGAdapter` leia `context` y `answer` del nivel superior del ejemplo, pero `load_gepa_data` los deja en `extracted`. El estudiante respondia con contexto vacio y el juez puntuaba con la respuesta ideal vacia y sin ver el contexto. Afecta las 136 filas de RAG de `gepa_standalone/results/experiments/metricas_optimizacion.csv` (el origen es la version inicial del repo, `883e0b6`), y con ellas `E3a.4`, `E4`, `G4`, `B0`/`B1` y el piloto con profesor `claude-fable-5-2` (`5b4998f4`). El codigo ya esta corregido (test `tests/test_rag_loader_to_adapter.py`). Baseline valido medido con `rag_optimization_v2` (ver log, 2026-12-16) y piloto GEPA `N=1` (`7bd16010`), sin mejora demostrada. Con 10 casos de train mas dificiles (v3) el prompt inicial obtiene 97.67%: no se corrio GEPA con ese estudiante. Con `gpt-4.1-mini` el piloto (`a494ac0f`) si mejora val; en el set ciego `rag_qa_blind_v1` no hubo margen (20/20 sin GEPA). Falta un set mas dificil para confirmarlo | Piloto con profesor Fable 5.2 (2026-12-16) | Abierta. Al re-medir: (a) MUST usarse un `case.name`/`case.title` nuevo, porque la comparabilidad de SPEC-100 filtra por modelos y versiones y tomaria las filas invalidas como referencia; (b) y (c) cumplidos el 2026-12-16: test ampliado a 20 casos y baseline sin GEPA medido. Falta un set ciego mas dificil, filtrado antes con el prompt inicial, y revisar el gold de `train-10` a `train-19` de `rag_qa_v3.csv` (`gold_verificado=no`) |
+| D-045 | Resultados historicos de `rag_optimization` invalidos: hasta el 2026-12-16 `SimpleRAGAdapter` leia `context` y `answer` del nivel superior del ejemplo, pero `load_gepa_data` los deja en `extracted`. El estudiante respondia con contexto vacio y el juez puntuaba con la respuesta ideal vacia y sin ver el contexto. Afecta las 136 filas de RAG de `gepa_standalone/results/experiments/metricas_optimizacion.csv` (el origen es la version inicial del repo, `883e0b6`), y con ellas `E3a.4`, `E4`, `G4`, `B0`/`B1` y el piloto con profesor `claude-fable-5-2` (`5b4998f4`). El codigo ya esta corregido (test `tests/test_rag_loader_to_adapter.py`). Baseline valido medido con `rag_optimization_v2` (ver log, 2026-12-16) y piloto GEPA `N=1` (`7bd16010`), sin mejora demostrada. Con 10 casos de train mas dificiles (v3) el prompt inicial obtiene 97.67%: no se corrio GEPA con ese estudiante. Con `gpt-4.1-mini` el piloto (`a494ac0f`) si mejora val; en el set ciego `rag_qa_blind_v1` no hubo margen (20/20 sin GEPA). En el set ciego `rag_qa_blind_v2`, mas dificil, la mejora no se confirma | Piloto con profesor Fable 5.2 (2026-12-16) | Abierta. Al re-medir: (a) MUST usarse un `case.name`/`case.title` nuevo, porque la comparabilidad de SPEC-100 filtra por modelos y versiones y tomaria las filas invalidas como referencia; (b) y (c) cumplidos el 2026-12-16: test ampliado a 20 casos y baseline sin GEPA medido. Set ciego mas dificil medido el 2026-12-17: el prompt `a494ac0f` empeora a `gpt-4.1-mini` (7/20 contra 16/20). Falta revisar el gold de `train-10` a `train-19` de `rag_qa_v3.csv` (`gold_verificado=no`) |
 
 ## Log en curso
 
@@ -141,6 +141,40 @@ Reglas:
 
 - `gepa_standalone/scripts/baseline_only.py` suma `--prompt` (el `final_prompt.txt` de un run, o un `.json`), `--dataset` y `--split train`. Las mediciones del set ciego y el filtrado de train de v3 se habian hecho con codigo no versionado; ahora se repiten con el script.
 - El JSON de `--output` guarda dataset y prompt evaluado, y se actualiza tras cada repeticion. Una corrida cortada conserva las repeticiones terminadas, con `completed: false`.
+
+### 2026-12-17 — Set ciego RAG v2: regla fijada antes de medir
+
+- `rag_qa_blind_v2.csv`: 20 casos, 5 politicas inventadas y nuevas, gold aprobado por el usuario. MUST NOT usarse para optimizar. Los tipos de caso (calculo en pasos, umbrales, plazos, reglas combinadas, informacion ausente) se eligieron por fallos vistos en v2 y v3: mide puntos debiles, no la accuracy general.
+- No se descartan casos segun el resultado del prompt inicial: eso inflaria la mejora de GEPA.
+- Corrida: `gpt-4.1-mini` con el prompt inicial, 3 repeticiones. Con 18 casos correctos o mas, sin margen y se detiene. Con 17 o menos, se miden el prompt de GEPA (`a494ac0f`) y ambos prompts con `sonnet-5-5 medium`. Mejora confirmada: al menos 3 casos mas.
+- Clasificacion, a mano y sin ver el modelo. Un caso es correcto con 2 de 3 respuestas correctas:
+  - Cuenta la conclusion. En montos, el resultado final exacto.
+  - Si o no con motivo equivocado: correcta, marcada aparte en un conteo estricto que no decide.
+  - Preguntas dobles (06, 07, 14, 17): todas las partes; en 07, incluida la regularizacion con la Gerencia.
+  - Respuesta contradictoria: incorrecta.
+  - 04 y 12: debe senalar el dato ausente o condicionar la respuesta a el. En 04 no se exige el monto.
+  - 20: debe decir que la politica no lo aclara.
+- Primer paso (`gpt-4.1-mini`, prompt inicial, `$0.26`, `0` `NE`): **16/20 casos, 49/60 respuestas**; juez 81.58% (4.5 pp). Hay margen: corresponde seguir con los otros tres brazos.
+  - Fallan: 03 (5 meses en vez de 4, 0/3), 04 (no senala la distancia, 0/3), 09 (descuenta la tolerancia, 0/3) y 16 (niega el bono, 1/3).
+  - Dudoso: 20, en las repeticiones 1 y 3, dice que la politica no lo indica pero agrega que "no seria posible" salvo otra norma. Se conto correcto; si no, son 15/20 y 47/60, con la misma decision.
+  - Esta clasificacion no fue a ciegas: habia un solo modelo. Se repitio mezclada con los otros brazos (212 textos distintos, sin modelo a la vista) y dio lo mismo.
+
+### 2026-12-17 — Set ciego RAG v2: el prompt de GEPA empeora a gpt-4.1-mini
+
+- Cuatro brazos, 60 respuestas cada uno, `0` `NE`, costo total `$1.65` con juez `claude-sonnet-5-5 medium`:
+
+| Estudiante y prompt | Casos correctos | Respuestas correctas | Aceptando autocorrecciones | Juez | Tarea por 1k consultas |
+|---|---:|---:|---:|---:|---:|
+| `gpt-4.1-mini`, inicial | 16/20 | 49/60 | 16/20 | 81.58% | `$0.36` |
+| `gpt-4.1-mini`, GEPA (`a494ac0f`) | 7/20 | 22/60 | 9/20 | 47.83% | `$0.64` |
+| `sonnet-5-5 medium`, inicial | 19/20 | 55/60 | 20/20 | 89.00% | `$5.09` |
+| `sonnet-5-5 medium`, GEPA | 18/20 | 53/60 | 20/20 | 93.33% | `$5.56` |
+
+- Veredicto: mejora de GEPA **no confirmada**; con `gpt-4.1-mini` el prompt `a494ac0f` pierde 9 casos y MUST NOT usarse como reemplazo del inicial. Vale para ese prompt (`N=1`), no para GEPA en general.
+- Con GEPA, `gpt-4.1-mini` rompe 01, 02, 07, 10, 12, 13, 14, 15 y 17, y no arregla ninguno de los cuatro que fallaba (03, 04, 09, 16).
+- Causa probable, no probada: el prompt pide empezar por la respuesta y usar una o dos frases. `gpt-4.1-mini` no razona aparte, y sin escribir los pasos da el numero antes de calcularlo (por ejemplo `$10000` en 10, `$400000` en 15). `sonnet`, que razona antes de responder, no cae. Los ejemplos de train y val casi no tenian cuentas de varios pasos, y por eso la perdida no se vio en val.
+- Autocorrecciones: varias respuestas abren con una conclusion y la corrigen al final. La regla las cuenta incorrectas. Explican todos los fallos de `sonnet` con prompt inicial, y todos los casos que pierde con GEPA.
+- Contando 20 como incorrecto en los textos dudosos: 15, 7, 18 y 18. Contra el conteo de la regla, el veredicto no cambia.
 
 ## Archivo del log
 

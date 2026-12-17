@@ -19,6 +19,7 @@ CONFIGS = Path("gepa_standalone/experiments/configs").resolve()
 CONFIG = CONFIGS / "rag_optimization_v2.yaml"
 CONFIG_V3 = CONFIGS / "rag_optimization_v3.yaml"
 NON_RAG_CONFIG = CONFIGS / "email_urgency.yaml"
+BLIND_SETS = ("rag_qa_blind_v1.csv", "rag_qa_blind_v2.csv")
 BAD_KEY = "bad-key-VALUE"
 
 # Los `main()` llaman a `enable_rate_limit_console()`, que toca un logger global.
@@ -266,10 +267,16 @@ def test_empty_split_is_skipped(judge_scores, tmp_path):
     assert len(data["splits"]["test"]["cases"]) == 20 * 3
 
 
-@pytest.mark.parametrize("other", ["rag_qa.csv", "rag_qa_v2.csv", "rag_qa_v3.csv"])
-def test_blind_set_shares_nothing_with_the_other_datasets(other):
+@pytest.mark.parametrize(
+    ("blind_csv", "other"),
+    [
+        *((b, o) for b in BLIND_SETS for o in ("rag_qa.csv", "rag_qa_v2.csv", "rag_qa_v3.csv")),
+        BLIND_SETS,
+    ],
+)
+def test_blind_set_shares_nothing_with_the_other_datasets(blind_csv, other):
     columns = ["context", "answer"]
-    train, val, blind = load_gepa_data("rag_qa_blind_v1.csv", "question", columns)
+    train, val, blind = load_gepa_data(blind_csv, "question", columns)
     known = [c for split in load_gepa_data(other, "question", columns) for c in split]
 
     assert (len(train), len(val), len(blind)) == (0, 0, 20)
