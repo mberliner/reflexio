@@ -25,6 +25,12 @@ DEFAULT_JUDGE_RETRIES = 2
 DEFAULT_JUDGE_MAX_TOKENS = DEFAULT_RAG_JUDGE_MAX_TOKENS
 
 
+def _positive_int(name: str, value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"{name} debe ser un entero >= 1: {value!r}")
+    return value
+
+
 class SimpleRAGAdapter(BaseAdapter):
     """
     Adaptador GEPA para sistemas RAG.
@@ -45,6 +51,7 @@ class SimpleRAGAdapter(BaseAdapter):
         max_positive_examples: int | None = None,
         judge_retries: int = DEFAULT_JUDGE_RETRIES,
         judge_max_tokens: int | None = None,
+        task_max_tokens: int | None = None,
     ):
         super().__init__(temperature=temperature)
         if (
@@ -56,6 +63,10 @@ class SimpleRAGAdapter(BaseAdapter):
         # Reintentos ante un puntaje ilegible o fuera de rango (SPEC-104 FR-009)
         self.judge_retries = judge_retries
 
+        # Tope de salida de la tarea por llamada (SPEC-130): YAML o default de la clase.
+        if task_max_tokens is not None:
+            self.task_max_tokens = _positive_int("task_max_tokens", task_max_tokens)
+
         # Presupuesto de salida del juez por llamada (tokens).
         # Prioridad: parametro explicito > Config > default (DEFAULT_JUDGE_MAX_TOKENS).
         if judge_max_tokens is not None:
@@ -64,15 +75,7 @@ class SimpleRAGAdapter(BaseAdapter):
             resolved_judge_max_tokens = Config.RAG_JUDGE_MAX_TOKENS
         else:
             resolved_judge_max_tokens = DEFAULT_JUDGE_MAX_TOKENS
-        if (
-            isinstance(resolved_judge_max_tokens, bool)
-            or not isinstance(resolved_judge_max_tokens, int)
-            or resolved_judge_max_tokens < 1
-        ):
-            raise ValueError(
-                f"judge_max_tokens debe ser un entero >= 1: {resolved_judge_max_tokens!r}"
-            )
-        self.judge_max_tokens = resolved_judge_max_tokens
+        self.judge_max_tokens = _positive_int("judge_max_tokens", resolved_judge_max_tokens)
         # Configuracion del juez inyectada por el orquestador (SPEC-106 D8): el adapter
         # no la reconstruye desde el entorno.
         self._judge_config = judge_config

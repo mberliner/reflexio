@@ -12,6 +12,7 @@ adapter:
   type: "rag"
   rag_context_max_length: 1500
   rag_max_positive_examples: 2
+  task_max_tokens: 1000
 
 data:
   csv_filename: "rag_qa_v4.csv"

@@ -251,6 +251,37 @@ class TestJudgeMaxTokens:
         with pytest.raises(ValueError, match="judge_max_tokens"):
             SimpleRAGAdapter(LLMConfig.from_env("reflection"), judge_max_tokens=bad)
 
+    @pytest.mark.parametrize("bad", [0, -1, True, False, 1.5, "600"])
+    def test_invalid_task_max_tokens_is_rejected(self, mock_env, bad):
+        with pytest.raises(ValueError, match="task_max_tokens"):
+            SimpleRAGAdapter(LLMConfig.from_env("reflection"), task_max_tokens=bad)
+
+    @pytest.mark.parametrize("bad", [0, -5, True, False, 1.5, "600", None])
+    def test_config_validator_rejects_invalid_task_max_tokens(self, bad):
+        cfg = {"adapter": {"type": "rag", "task_max_tokens": bad}}
+        errors = ConfigValidator._validate_adapter_specific(cfg)
+        assert len(errors) == 1
+        assert "adapter.task_max_tokens" in errors[0]
+
+    def test_task_max_tokens_is_sent_only_on_the_task_call(self, mock_env, monkeypatch):
+        sent = {}
+
+        def fake_completion(*args, **kwargs):
+            is_judge = "evaluador" in kwargs["messages"][0]["content"]
+            sent["judge" if is_judge else "task"] = kwargs["max_tokens"]
+            return make_completion_response('{"puntaje": 1.0, "razon": "r"}' if is_judge else "R")
+
+        monkeypatch.setattr("litellm.completion", fake_completion)
+        case = {
+            "case_id": "c1",
+            "question": "q",
+            "extracted": {"context": "ctx", "answer": "ans"},
+        }
+        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"), task_max_tokens=900)
+        adapter.evaluate([case], {"system_prompt": "p"})
+
+        assert sent == {"task": 900, "judge": 600}
+
     def test_config_validator_accepts_valid_judge_max_tokens(self):
         cfg = {"adapter": {"type": "rag", "judge_max_tokens": 800}}
         assert ConfigValidator._validate_adapter_specific(cfg) == []

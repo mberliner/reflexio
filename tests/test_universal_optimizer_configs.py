@@ -173,6 +173,21 @@ class TestFailuresSectionWiringGepa:
         assert opt._run_models()["judge"]["max_tokens"] == 850
         assert opt._run_models()["judge"]["max_tokens_requested"] == 850
 
+    @pytest.mark.parametrize(
+        ("adapter_cfg", "expected"), [({}, 400), ({"task_max_tokens": 900}, 900)]
+    )
+    def test_rag_task_max_tokens_from_yaml_or_default(
+        self, mock_env, monkeypatch, adapter_cfg, expected
+    ):
+        """SPEC-130 iteracion 3: lo fija el YAML; `LLM_MAX_TOKENS_TASK` sigue sin efecto."""
+        monkeypatch.setenv("LLM_MAX_TOKENS_TASK", "7000")
+        opt = self._opt(case={"name": "rag"}, adapter={"type": "rag", **adapter_cfg}, models={})
+        opt.build_llm_configs()
+        opt.initialize_adapter()
+
+        assert opt.adapter.task_max_tokens == expected
+        assert opt._run_models()["task"]["max_tokens"] == expected
+
     def test_judge_max_tokens_default_and_thinking_off_in_run_models(self, mock_env, monkeypatch):
         from gepa_standalone.adapters.simple_rag_adapter import DEFAULT_JUDGE_MAX_TOKENS
 

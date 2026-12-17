@@ -471,6 +471,9 @@ class UniversalOptimizer:
             judge_max_tokens = self.config["adapter"].get("judge_max_tokens")
             if judge_max_tokens is not None:
                 rag_kwargs["judge_max_tokens"] = judge_max_tokens
+            task_max_tokens = self.config["adapter"].get("task_max_tokens")
+            if task_max_tokens is not None:
+                rag_kwargs["task_max_tokens"] = task_max_tokens
             judge_retries = (self.config.get("failures") or {}).get("judge_retries")
             if judge_retries is not None:  # FR-009: reintentos del juez desde el YAML
                 rag_kwargs["judge_retries"] = judge_retries

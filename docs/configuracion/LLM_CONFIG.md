@@ -288,8 +288,8 @@ estudiante (por ejemplo, `LLM_MAX_TOKENS_REFLECTION=65536` con un estudiante
   - En `gepa_standalone`, `LLM_MAX_TOKENS_REFLECTION` aplica a todos los casos,
     mientras que `LLM_MAX_TOKENS_TASK` solo tiene efecto en el adapter
     `extractor` (`SimpleExtractorAdapter`); los adapters `classifier` (`50`),
-    `sql` (`200`) y `rag` (`400`) fijan su propio tope por llamada e ignoran
-    `LLM_MAX_TOKENS_TASK`.
+    `sql` (`200`) y `rag` (`400`, o `adapter.task_max_tokens` del YAML) fijan su
+    propio tope por llamada e ignoran `LLM_MAX_TOKENS_TASK`.
   - El tope de salida del juez RAG se configura con `adapter.judge_max_tokens`
     (YAML) o `RAG_JUDGE_MAX_TOKENS` (default `600`, ver
     `docs/configuracion/YAML_CONFIG_REFERENCE.md`): `SimpleRAGAdapter` no consume

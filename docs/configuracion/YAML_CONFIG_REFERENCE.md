@@ -155,7 +155,7 @@ Gobierno de IA): el LLM responde 5 preguntas Si/No + `alto_impacto`, y
 | `classifier` | `valid_classes` (list) | (ninguno) |
 | `extractor` | `required_fields` (list) | `extractor_max_positive_examples` |
 | `sql` | - | (ninguno) |
-| `rag` | - | `max_positive_examples` (prioritario sobre `rag_max_positive_examples`), `judge_max_tokens` |
+| `rag` | - | `max_positive_examples` (prioritario sobre `rag_max_positive_examples`), `judge_max_tokens`, `task_max_tokens` |
 
 Limites de longitud, ejemplos positivos y presupuesto del juez: se fijan en la seccion `adapter` del
 YAML. Los limites de longitud truncan el texto que recibe el Profesor en el dataset de
@@ -165,7 +165,9 @@ defaults del codigo; NO se leen de variables de entorno. Los campos
 ademas se pasan directo al adapter y tienen prioridad. `adapter.judge_max_tokens` fija el tope de
 tokens de salida por llamada del juez RAG (entero >= 1); cuando el modelo del juez mantiene
 razonamiento activo, `apply_constraints` lo eleva al minimo de razonamiento (`16000`, ver
-`specs/SPEC-103-proveedor-anthropic.md` FR-006).
+`specs/SPEC-103-proveedor-anthropic.md` FR-006). `adapter.task_max_tokens` hace lo mismo con la
+respuesta de la tarea en RAG (entero >= 1, default `400`); no pasa por `Config` y conviene subirlo si
+el prompt pide pasos explicitos.
 
 | Campo | Default | Pisa en `Config` |
 |-------|---------|------------------|
@@ -199,7 +201,7 @@ razonamiento activo, `apply_constraints` lo eleva al minimo de razonamiento (`16
 | Campo | Tipo | Descripcion |
 |-------|------|-------------|
 | `models.temperature` | float | Override de temperatura (tarea y reflexion). Sin el campo, la tarea usa 0.0 |
-| `models.max_tokens` | int | Override de max tokens de tarea y reflexion. `classifier`, `sql` y `rag` fijan su propio maximo por llamada (en `rag`, el del juez se configura con `adapter.judge_max_tokens`); `extractor` lo usa como maximo de respuesta. Sin el campo, la reflexion usa el default de `universal_optimizer.py` |
+| `models.max_tokens` | int | Override de max tokens de tarea y reflexion. `classifier`, `sql` y `rag` fijan su propio maximo por llamada (en `rag` se configuran con `adapter.task_max_tokens` y `adapter.judge_max_tokens`); `extractor` lo usa como maximo de respuesta. Sin el campo, la reflexion usa el default de `universal_optimizer.py` |
 | `models.cache` | bool | Sin efecto: se guarda en la config pero la llamada de `gepa_standalone` (`shared/llm/call.py`) no usa cache |
 
 ---

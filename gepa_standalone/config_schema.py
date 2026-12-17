@@ -48,7 +48,7 @@ class ConfigValidator(BaseConfigValidator):
         },
         "rag": {
             "required": [],
-            "optional": ["max_positive_examples", "judge_max_tokens"],
+            "optional": ["max_positive_examples", "judge_max_tokens", "task_max_tokens"],
         },
     }
 
@@ -124,16 +124,11 @@ class ConfigValidator(BaseConfigValidator):
                 errors.append("'adapter.required_fields' cannot be empty")
 
         # Validate rag specific
-        if adapter_type == "rag" and "judge_max_tokens" in adapter_config:
-            judge_max_tokens = adapter_config["judge_max_tokens"]
-            if (
-                isinstance(judge_max_tokens, bool)
-                or not isinstance(judge_max_tokens, int)
-                or judge_max_tokens < 1
-            ):
-                errors.append(
-                    f"'adapter.judge_max_tokens' must be an integer >= 1, got: {judge_max_tokens!r}"
-                )
+        if adapter_type == "rag":
+            for field in ("judge_max_tokens", "task_max_tokens"):
+                value = adapter_config.get(field, 1)
+                if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                    errors.append(f"'adapter.{field}' must be an integer >= 1, got: {value!r}")
 
         return errors
 
