@@ -16,7 +16,10 @@ usada: `$8 / $40` por 1M de tokens (`shared/analysis/roi_calculator.py`).
    ventaja sobre `4-carbon` es menor a una ficha de 24.
 2. **Como profesor en Text-to-SQL** no mostro ventaja (`N=1`) y costo casi 9 veces mas
    que `sonnet-5-5`.
-3. **Como profesor en RAG** no hay dato valido (`D-045`, `historial/sdd.md`).
+3. **Como profesor en RAG** el piloto inicial `P2` (`5b4998f4`) fue invalido por `D-045`;
+   re-medido de forma valida en `v4` (`cefd5629`, `$2.04`, sobre `gpt-4.1-mini`), sube `val`
+   (`90.73% -> 95.83%`) pero no supera en `test` al control manual (`92.17%` vs `93.17%`; ver
+   `docs/experiments/EXPERIMENTOS_RAG_V2_V5.md`).
 4. **Como modelo unico en Fast Gate** iguala el techo de `95.00%` y falla las mismas
    tres fichas que `sonnet-5-5 xhigh`. Es una referencia de techo: SHOULD NOT usarse
    en produccion por costo.
@@ -55,6 +58,8 @@ usada: `$8 / $40` por 1M de tokens (`shared/analysis/roi_calculator.py`).
 ### P2 — `rag_optimization.yaml`, `T=claude-haiku-5-5 low`
 
 Corrida `5b4998f4` (`$0.875`), **invalida** por `D-045`. Sirvio para detectar el error.
+Re-medicion valida posterior en `v4` (`cefd5629`, `$2.04`, `T=azure/gpt-4.1-mini`): ver
+`docs/experiments/EXPERIMENTOS_RAG_V2_V5.md` (seccion 5.2).
 
 ## 3. Fable como modelo unico, sin profesor ni GEPA
 
@@ -141,6 +146,7 @@ done
    con `p5=si`, proponer frente a ejecutar, e influir frente a decidir.
 2. Ampliar el test de triage de factibilidad con fichas dificiles y reevaluar los
    prompts ya guardados de los cuatro profesores, sin reoptimizar.
-3. Volver a medir RAG con las condiciones de `D-045`. Baseline y piloto
-   GEPA hechos con otros modelos (`historial/sdd.md`, 2026-12-16); solo
-   `gpt-4.1-mini` muestra margen para comparar profesores.
+3. ~~Volver a medir RAG con las condiciones de `D-045`.~~ **Cerrado (2026-12-18):**
+   re-medido en `v2`..`v5_rag` (incluido Fable `cefd5629` en `v4`) y consolidado en
+   `docs/experiments/EXPERIMENTOS_RAG_V2_V5.md`; deuda `D-045` cerrada en
+   `historial/deuda_resuelta.md`.

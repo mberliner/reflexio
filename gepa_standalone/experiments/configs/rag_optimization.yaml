@@ -1,9 +1,11 @@
 # GEPA Universal Optimizer Configuration
 # Caso: RAG (Retrieval-Augmented Generation) Optimization
+# Nota (D-045): renombrado a v1 para no mezclar corridas futuras con el nombre historico
+# "RAG Optimization" (136 filas previas invalidas, purgadas el 2026-12-18).
 
 case:
-  name: "rag_optimization"
-  title: "RAG Optimization"
+  name: "rag_optimization_v1"
+  title: "RAG Optimization v1 (rag_qa)"
   description: "Optimización de respuestas basadas en contexto usando LLM-as-a-Judge"
 
 adapter:

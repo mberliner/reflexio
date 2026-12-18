@@ -107,6 +107,7 @@ Cada programa tiene un plan (diseno y `Run IDs`) y un analisis (resultados y dec
 | Plan: experimentos Flujo de Intents 100% Gemini (`3.8-flash` y Gen 4 `4-hydrogen`/`4-neon`/`4-carbon`, Fase 1 + Fase 2 + Fase 3 cerradas, `32` corridas + auditoria + ablacion YAML) | `docs/experiments/PLAN_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md` |
 | Analisis: blueprint 100% Gemini de las 4 etapas de `flujo_intents` (sin Anthropic, config `rule_zs_predict_v1`, estabilidad `N=3` y matriz de decision) | `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md` |
 | Plan y analisis: `claude-fable-5-2` como profesor (`P1`..`P3`) y como modelo unico en `flujo_intents` (`S0`..`S3`) | `docs/experiments/EXPERIMENTOS_FABLE.md` |
+| Plan y analisis: campana RAG `v2`..`v5_rag` tras el fix `D-045` (sets ciegos `blind_v1`/`blind_v2`, diagnostico causal de pasos, 5 profesores en `v4`, plazos y `rag.json` en `v5`) | `docs/experiments/EXPERIMENTOS_RAG_V2_V5.md` |
 
 ### Specs e historial
 
