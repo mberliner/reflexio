@@ -216,6 +216,26 @@ Reglas:
 - Mismo prompt de control en train (`$0.35`, 93 de 93 respuestas evaluadas): 91.83% (0.8 pp). Hay senal para GEPA en el mismo fallo: `train-21` y `train-22` (0.25, concluyen "no se cobra" y "si te pagan" de lo que la politica no menciona) y `train-26` (0.50, supone la edad). `train-04`, `train-20` y `train-23` salen bien.
 - `train-31` (0.78): el modelo cuenta 20 dias de aviso (del 1 al 20, inclusive) y el gold dice 19; el juez lo penaliza aunque la conclusion es correcta. El gold MUST aceptar los dos computos antes de usar train para GEPA. Hecho: "No: el aviso supera los 15 días que se exigen por tener menos de 2 años."
 - GEPA parte de `rag_v4_contexto.json` (la config v4 lo usa como prompt inicial). Tarea `gpt-4.1-mini`; profesor y juez `claude-sonnet-5-5`.
+- Corrida GEPA `5cf28657` (2026-12-17, `$1.32`, 0 fallas, 120 llamadas, 5 reflexiones, 6 candidatos): val 90.83% -> 93.75% (delta pareado +2.9 pp, 16/16; el mejor candidato habia dado 96.9% en la busqueda); test 92.58% (20/20). El prompt final separa "el contexto no lo menciona" de "falta un dato" y prohibe concluir "si" o "no" de la ausencia, pero incluye ejemplos sacados de train (intereses, yoga online, bono por referidos). Falta medir el prompt de control en test para comparar, y confirmar con un set ciego nuevo.
+- Comparacion de profesores (2026-12-17; una corrida por profesor; resto fijo: tarea `gpt-4.1-mini`, juez `claude-sonnet-5-5`, prompt inicial `rag_v4_contexto.json`, 120 llamadas, `task_max_tokens: 1000`, `LLM_EFFORT_REFLECTION=medium`; 0 fallas en todas). Control en test, sin GEPA: 93.17% (1.8 pp, `$0.22`).
+
+  | Profesor | Run | Val inicial -> final (delta) | Test (rango) | Costo |
+  |---|---|---|---|---|
+  | `claude-sonnet-5-5` | `5cf28657` | 90.83 -> 93.75 (+2.9) | 92.58 (1.5) | `$1.32` |
+  | `claude-fable-5-2` | `cefd5629` | 90.73 -> 95.83 (+5.1) | 92.17 (1.5) | `$2.04` |
+  | `gemini-4-hydrogen` | `ca2dbe3d` | 91.77 -> 96.15 (+4.4) | 89.92 (4.0) | `$1.29` |
+  | `gemini-4-neon` | `92f06bb9` | 91.25 -> 97.29 (+6.0) | 93.33 (0.5) | `$1.47` |
+  | `azure/gpt-5.4` | `c38d8103` | 90.94 -> 94.48 (+3.5) | 92.33 (3.5) | `$1.24` |
+
+  - **Ningun profesor mejora test sobre el control.** Todos suben val entre 2.9 y 6.0 pp, y en test quedan entre -3.3 y +0.2 pp del control: la mejora en val es de seleccion (GEPA elige con val), no se generaliza.
+  - El mismo prompt inicial da entre 90.73 y 91.77 en val segun la corrida: hay ~1 pp de ruido entre corridas.
+  - `azure/gpt-5` no existe en el recurso Azure; si `gpt-5.4` y `gpt-5.4-mini`.
+  - Profesor Gemini con tarea Azure: `LLM_API_KEY_REFLECTION` MUST pasarse explicita (no hereda la clave global de Google).
+- Casos de test bajo 0.9 con el control (`rag_v4_test_contexto_1000.json`): solo 3 de 20.
+  - `test-09` (0.07): error real del modelo. Ve que quedan 10 de los 60 dias, pero concluye que puede tomar los 20 dias completos. Explica 4.6 de los 6.8 pp que faltan en test.
+  - `test-04` (0.80): conclusion correcta; el juez descuenta por decir que el reemplazo anticipado es "solo" por rotura (omite el robo) y no nombrar los 6 meses que faltan.
+  - `test-08` (0.85): conclusion correcta; una corrida dice que falta 1 dia en vez de 2 para el segundo examen.
+  - El margen en test esta casi todo en un caso de ventana de tiempo (lo que queda de un plazo frente a lo que se pide). Train tiene uno del mismo tipo (`train-18`, quedan 4 dias habiles y pide 10), pero el control lo resuelve bien (1.0 en las 3 respuestas): GEPA no ve ese error en train y no puede corregirlo.
 
 ## Archivo del log
 
