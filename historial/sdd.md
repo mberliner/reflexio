@@ -243,6 +243,16 @@ Reglas:
 - Medidos antes de agregarlos, con el prompt de control (`$0.08`): `train-32` y `train-34` dan 0.00 (concluyen "si, los dias completos" porque todavia estan en plazo, el mismo error de `test-09`); `train-33` 0.78, `train-35` 0.92, `train-36` y `train-37` 1.00. Se agregan los 6 sin filtrar. El fallo aparece cuando el plazo se cuenta desde un hecho; con una fecha limite fija no.
 - Gold de `train-34` y `train-35` redactado para aceptar contar un dia mas o menos (como `train-31`).
 - Criterio: GEPA aprendio el razonamiento si `test-09` sube de 0.07 a 0.7 o mas. Test ya se uso hoy para comparar prompts: un resultado favorable MUST confirmarse con un set ciego nuevo.
+- Resultados (una corrida por profesor, 0 fallas; "test medido" es el prompt final evaluado aparte con `baseline_only`, que da el detalle por caso):
+
+  | Profesor | Run | Val inicial -> final | Test (GEPA) | Test medido | `test-09` | Costo |
+  |---|---|---|---|---|---|---|
+  | `claude-sonnet-5-5` | `cf893b32` | 91.56 -> 94.90 | 92.50 | 91.50 | 0.25 | `$1.36 + $0.26` |
+  | `gemini-4-neon` | `7f74cfea` | 91.04 -> 96.25 | 93.50 | 94.25 | 0.33 | `$1.35 + $0.24` |
+
+  - **No cumple el criterio:** `test-09` sube de 0.07 a 0.25-0.33 (acierta 1 de 3 respuestas), lejos de 0.7. El control da 93.17 en test; neon queda +0.3 a +1.1 pp, dentro del ruido (el mismo prompt medido dos veces en test difiere 0.75-1.0 pp).
+  - Conclusion: partiendo de un prompt ya bueno (~91% en val) GEPA tiene poco margen en este dataset; lo que gana en val no se traslada a test.
+- **Pendiente (proxima sesion):** `rag_optimization_v5_rag.yaml` = v5 partiendo de `rag.json` (el prompt original, sin pasos y con "conocimiento general"), para medir si GEPA llega solo al nivel del control (~91% val, ~93% test). Profesor `claude-sonnet-5-5`; medir en test el prompt inicial y el final con `baseline_only`. Costo estimado `$1.90`, unos 20 minutos.
 
 ## Archivo del log
 

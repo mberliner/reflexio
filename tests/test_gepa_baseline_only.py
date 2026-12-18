@@ -20,6 +20,7 @@ CONFIG = CONFIGS / "rag_optimization_v2.yaml"
 CONFIG_V3 = CONFIGS / "rag_optimization_v3.yaml"
 CONFIG_V4 = CONFIGS / "rag_optimization_v4.yaml"
 CONFIG_V5 = CONFIGS / "rag_optimization_v5.yaml"
+CONFIG_V5_RAG = CONFIGS / "rag_optimization_v5_rag.yaml"
 OPTIMIZATION_SETS = (
     "rag_qa.csv",
     "rag_qa_v2.csv",
@@ -257,6 +258,7 @@ def test_main_enables_rate_limit_console(monkeypatch, tmp_path, capsys):
         (CONFIG_V3, "rag_optimization_v3", "rag.json", 10),
         (CONFIG_V4, "rag_optimization_v4", "rag_v4_contexto.json", 16),
         (CONFIG_V5, "rag_optimization_v5", "rag_v4_contexto.json", 16),
+        (CONFIG_V5_RAG, "rag_optimization_v5_rag", "rag.json", 16),
     ],
 )
 def test_later_rag_configs_run(judge_scores, tmp_path, config, case, prompt, n_val):
