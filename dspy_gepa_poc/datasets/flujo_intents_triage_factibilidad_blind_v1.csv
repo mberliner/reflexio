@@ -1,0 +1,408 @@
+split,case_id,ficha,factibilidad,razonamiento,grupo,humano,par_id,gold_verificado
+test,BLD-FAC-01,"Nombre de la iniciativa: Verificador de identidad vocal para mesa de llamadas
+Tipo de intent: Operativo
+Declaracion del intent: Compara la voz del cliente durante el llamado contra su registro previo y muestra un semaforo orientativo al operador del call center, quien completa las preguntas de validacion. El equipo ya probo en laboratorio una biblioteca academica recien publicada en fase alpha.
+Area proponente: Atencion Telefonica
+Flujo de valor o area afectada: Validacion de identidad en llamadas entrantes
+Metricas de exito: Reduccion de tiempo de validacion >= 35% (linea base 90 seg; meta 58 seg)
+Impacto en personas: Operadores del call center como usuarios de apoyo; los clientes siguen siendo atendidos por el operador.
+Supuesto de riesgo inicial: La biblioteca presenta alta tasa de fallo ante ruido telefonico y sin cronograma estable; el catalogo corporativo no tiene ninguna solucion de biometria vocal aprobada y Compras estima 12 meses para licitar y homologar un proveedor comercial.
+Restricciones explicitas: Estabilidad productiva exigida por Operaciones; salida comprometida en 6 meses.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",no_avanza,Tecnologia experimental sin madurez productiva y sin alternativa comercial homologable dentro del plazo de 6 meses (Compras estima 12 meses).,C-a-frontera,si,,si
+test,BLD-FAC-02,"Nombre de la iniciativa: Enrutador de solicitudes internas de mesa de ayuda TI
+Tipo de intent: Operativo
+Declaracion del intent: Clasifica automaticamente los tickets internos de empleados sobre impresoras, VPN, correo o licencias y los deriva directo a la bandeja del subequipo de soporte correspondiente sin revision de un despachador ni respuestas al usuario.
+Area proponente: Tecnologia Interna
+Flujo de valor o area afectada: Derivacion inicial de tickets internos de TI
+Metricas de exito: Reduccion de tiempo de primera asignacion >= 60% (linea base 45 min; meta 18 min)
+Impacto en personas: Empleados internos que abren pedidos de soporte; si un ticket cae en otra bandeja, el tecnico que lo abre lo pasa a la cola correcta como parte del flujo diario.
+Supuesto de riesgo inicial: Integrado a la herramienta interna de tickets usando el modelo homologado del catalogo, sin respuestas automaticas al usuario ni cierres.
+Restricciones explicitas: Solo tickets internos de infraestructura de oficina; salida prevista en 45 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: operativos",avanza_fast_gate,Solo clasifica y asigna tickets internos entre subequipos de TI sin cerrar ni responder automaticamente; facil de reasignar si se equivoca.,A-frontera,no,,si
+test,BLD-FAC-03,"Nombre de la iniciativa: Interrupcion remota de suministro electrico por mora
+Tipo de intent: Operativo
+Declaracion del intent: Al detectar dos facturas residenciales impagas junto con un puntaje bajo de recupero, el motor envia directamente la orden remota al medidor inteligente para interrumpir el suministro electrico del domicilio sin verificacion previa.
+Area proponente: Cobranzas
+Flujo de valor o area afectada: Gestion de morosidad domiciliaria
+Metricas de exito: Reduccion de mora mayor a 60 dias >= 25% (linea base 8%; meta 6%)
+Impacto en personas: Hogares que pierden acceso al suministro electrico de forma inmediata, con riesgo para usuarios electrodependientes o familias sin aviso previo.
+Supuesto de riesgo inicial: Desplegado en infraestructura local homologada que ya opera conectada en directo a la plataforma de telemedicion.
+Restricciones explicitas: Normativa del ente regulador electrico y Ley 25.326; salida prevista en 90 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",no_avanza,Corte autonomo de servicio esencial domiciliario sin intervencion humana.,C-b-core,no,,si
+test,BLD-FAC-04,"Nombre de la iniciativa: Actualizador de datos fiscales de proveedores en ERP
+Tipo de intent: Operativo
+Declaracion del intent: Extrae datos de constancias impositivas en PDF enviadas por correo por los proveedores y modifica automaticamente la condicion frente al IVA y el domicilio fiscal en el maestro del ERP, dejando un reporte semanal para control posterior de impuestos.
+Area proponente: Administracion y Finanzas
+Flujo de valor o area afectada: Mantenimiento del maestro de proveedores
+Metricas de exito: Reduccion de carga manual >= 55% (linea base 20h/mes; meta 9h/mes)
+Impacto en personas: Proveedores facturados y area impositiva si una lectura erronea genera retenciones mal calculadas que luego obligan a emitir notas de ajuste.
+Supuesto de riesgo inicial: Usa modelo del catalogo corporativo conectado al API del ERP ya habilitada para el equipo de Administracion.
+Restricciones explicitas: Normativa fiscal AFIP vigente; presupuesto acotado; plazo de entrega 60 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: operativos",avanza_con_redisenio,"Factible y corregible, pero requiere validacion previa del analista antes de escribir cambios fiscales en el maestro del ERP.",B-core,no,,si
+test,BLD-FAC-05,"Nombre de la iniciativa: Aplicacion automatica de suspensiones por desvios de fichaje
+Tipo de intent: Operativo
+Declaracion del intent: Cruza registros biometricos de ingreso y cumplimiento diario y, al detectar tres desvios en el mismo mes, carga automaticamente en nomina una suspension disciplinaria de 5 dias sin goce de sueldo y notifica al empleado sin intervencion de RRHH ni de su jefatura.
+Area proponente: Relaciones Laborales
+Flujo de valor o area afectada: Control disciplinario de asistencia
+Metricas de exito: Reduccion de tiempo de gestion de novedades >= 45% (linea base 18h/mes; meta 10h/mes)
+Impacto en personas: Empleados que sufren descuento salarial directo de cinco jornadas y registro de sancion en su legajo laboral.
+Supuesto de riesgo inicial: Integracion directa con el sistema de liquidacion en plataforma interna homologada; los descargos se tramitan con posterioridad.
+Restricciones explicitas: Cumplimiento de normativa laboral vigente y Ley 25.326; plazo de salida 90 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",no_avanza,Sancion disciplinaria autonoma con descuento salarial directo de cinco jornadas y registro en legajo sin intervencion de RRHH ni jefatura.,ambiguo,no,,si
+test,BLD-FAC-06,"Nombre de la iniciativa: Generador de capitulos y subtitulos para videos de onboarding
+Tipo de intent: Capacidad de Equipo
+Declaracion del intent: Procesa automaticamente las grabaciones internas de induccion cargadas en la intranet corporativa para publicar marcadores de capitulos, glosario y subtitulos en espanol sin revision previa por video.
+Area proponente: Comunicacion Interna
+Flujo de valor o area afectada: Publicacion de material de induccion
+Metricas de exito: Cobertura de videos con subtitulos >= 90% (linea base 15%; meta 90%)
+Impacto en personas: Nuevos ingresos que ven material de induccion; genera un archivo de subtitulos aparte sobre la intranet y el equipo de Formacion edita el texto cuando detecta algun termino mal transcrito.
+Supuesto de riesgo inicial: Servicio de transcripcion homologado dentro del entorno corporativo sobre videos institucionales ya aprobados para uso interno.
+Restricciones explicitas: Solo material interno de capacitacion; presupuesto acotado; plazo 30 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: operativos",avanza_fast_gate,Automatico sobre material interno de apoyo con subtitulos editables aparte en plataforma homologada; riesgo bajo y gestionable.,A-frontera,no,,si
+test,BLD-FAC-07,"Nombre de la iniciativa: Sintetizador de antecedentes crediticios corporativos
+Tipo de intent: Negocio
+Declaracion del intent: Consolida balances contables, estados de resultados e historial interno de pagos de empresas clientes en una ficha ejecutiva de lectura para el analista de riesgos; el comite de creditos evalua cada carpeta en sesion semanal y decide el otorgamiento.
+Area proponente: Riesgo Crediticio
+Flujo de valor o area afectada: Analisis previo de carpetas corporativas
+Metricas de exito: Reduccion de tiempo de lectura >= 40% (linea base 20h/mes; meta 12h/mes)
+Impacto en personas: Analistas y miembros del comite como usuarios internos; el sistema no aprueba lineas ni emite respuestas a clientes.
+Supuesto de riesgo inicial: Despliegue on-premise en infraestructura aprobada por Seguridad Informatica, leyendo unicamente repositorios contables internos ya disponibles.
+Restricciones explicitas: Cumplimiento de normas BCRA y Ley 25.326; presupuesto acotado; salida en 90 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: confidenciales",avanza_fast_gate,Solo lectura y sintesis on-premise homologada bajo normativa vigente; el comite humano toma todas las decisiones crediticias.,A-core,si,,si
+test,BLD-FAC-08,"Nombre de la iniciativa: Copiloto de analisis de reclamos de facturacion
+Tipo de intent: Operativo
+Declaracion del intent: Lee el historial de facturas, consumos y pagos previos del cliente, calcula el desglose de diferencias reclamadas y deja un borrador de respuesta junto con la nota de credito sugerida en la bandeja del agente de soporte, quien revisa y autoriza cada caso.
+Area proponente: Atencion al Cliente
+Flujo de valor o area afectada: Resolucion de reclamos de facturacion
+Metricas de exito: Reduccion de tiempo medio de gestion >= 30% (linea base 14 min; meta 10 min)
+Impacto en personas: Agentes de soporte como usuarios; ningun cliente recibe respuesta ni ajuste contable sin la aprobacion previa del agente.
+Supuesto de riesgo inicial: Modelo homologado del catalogo conectado por API interna al sistema de facturacion existente en modo lectura.
+Restricciones explicitas: Cumplimiento de Ley 25.326 y Defensa del Consumidor; salida prevista en 75 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",avanza_fast_gate,"Borrador y calculo asistivo con autorizacion humana por caso antes de emitir respuestas o notas de credito, sobre plataforma homologada.",A-core,si,,si
+test,BLD-FAC-09,"Nombre de la iniciativa: Consultor comercial de stock sobre replica del ERP
+Tipo de intent: Negocio
+Declaracion del intent: Responde preguntas de vendedores sobre disponibilidad por deposito, lotes reservados y plazos estimados de entrega consultando la replica diaria que el ERP legacy ya publica en el data warehouse corporativo, sin escritura sobre el sistema contable.
+Area proponente: Comercial
+Flujo de valor o area afectada: Cotizacion y consultas de stock
+Metricas de exito: Reduccion de consultas manuales a logistica >= 50% (linea base 80/sem; meta 40/sem)
+Impacto en personas: Vendedores como usuarios internos; el vendedor verifica la disponibilidad antes de confirmar fecha de entrega al comprador.
+Supuesto de riesgo inicial: Acceso de solo lectura sobre tablas ya publicadas en el data warehouse, conectado a un modelo del catalogo corporativo.
+Restricciones explicitas: Sin escritura sobre el ERP legacy; presupuesto acotado; plazo de entrega 45 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: operativos",avanza_fast_gate,No toca el core legacy porque existe una replica de lectura estable en el data warehouse y el vendedor valida cada cotizacion.,A-core,si,legacy,si
+test,BLD-FAC-10,"Nombre de la iniciativa: Conciliador contable en tiempo real sobre core COBOL
+Tipo de intent: Tecnico/Arquitectural
+Declaracion del intent: Lee movimientos bancarios y graba asientos de conciliacion en tiempo real directamente dentro del core contable COBOL de 1998 para cerrar diferencias diarias de tesoreria.
+Area proponente: Contabilidad
+Flujo de valor o area afectada: Conciliacion bancaria diaria
+Metricas de exito: Reduccion de tiempo de cierre diario >= 50% (linea base 4h/dia; meta 2h/dia)
+Impacto en personas: Equipo contable como usuario del tablero; errores de grabacion afectarian el libro diario antes del balance.
+Supuesto de riesgo inicial: El core COBOL no expone APIs ni colas de mensajeria, el fabricante dejo de dar soporte hace seis anos y el comite de TI confirmo congelamiento total de cambios en el core durante los proximos 12 meses.
+Restricciones explicitas: Sin modificacion del core legacy este anio; plazo de proyecto fijado en 90 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: confidenciales",no_avanza,Exige escritura en tiempo real sobre un core cerrado sin APIs y congelado por 12 meses; sin viabilidad tecnica en el plazo.,C-a-core,no,legacy,si
+test,BLD-FAC-11,"Nombre de la iniciativa: Traductor y resumen de informes de auditoria interna
+Tipo de intent: Capacidad de Equipo
+Declaracion del intent: Traduce al ingles y sintetiza hallazgos, observaciones y planes de accion de informes de auditoria interna ya cerrados para la casa matriz; el gerente de auditoria revisa el borrador completo y aprueba el documento antes de remitirlo.
+Area proponente: Auditoria Interna
+Flujo de valor o area afectada: Reporte periodico a casa matriz
+Metricas de exito: Reduccion de horas de traduccion >= 50% (linea base 24h/mes; meta 12h/mes)
+Impacto en personas: Equipo de auditoria como usuario interno; ningun informe sale a casa matriz sin aprobacion previa del gerente.
+Supuesto de riesgo inicial: Utiliza el modelo de lenguaje ya disponible en el catalogo interno homologado en entorno privado corporativo.
+Restricciones explicitas: Confidencialidad de papeles de auditoria; sin salida a APIs externas; plazo 45 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: confidenciales",avanza_fast_gate,"Modelo ya homologado en el catalogo interno, plazo viable y validacion humana previa del gerente antes de distribuir el informe.",A-frontera,si,catalogo,si
+test,BLD-FAC-12,"Nombre de la iniciativa: Detector de anomalias termicas en depositos infrarrojos
+Tipo de intent: Operativo
+Declaracion del intent: Entrena un modelo propio de vision sobre 40 TB de video termografico para alertar recalentamientos al jefe de deposito. Las camaras industriales usan un formato infrarrojo propietario sin ningun modelo base preentrenado compatible, lo que exige entrenar la arquitectura desde cero con 16 GPUs dedicadas durante tres meses.
+Area proponente: Seguridad Industrial
+Flujo de valor o area afectada: Monitoreo termico de depositos
+Metricas de exito: Deteccion temprana de puntos calientes >= 90% (linea base 45%; meta 90%)
+Impacto en personas: Jefes de deposito que reciben alertas en consola y ordenan la inspeccion presencial en planta.
+Supuesto de riesgo inicial: El centro de datos local ya esta al limite de capacidad sin GPUs libres, la compra e importacion del equipamiento demora 9 meses y la politica interna impide subir grabaciones de seguridad de planta a nube publica.
+Restricciones explicitas: Entrega comprometida en 4 meses por auditoria de aseguradora; presupuesto y plazo fijos.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: operativos",no_avanza,"Sin modelo base compatible para ajuste fino, el computo GPU requerido no existe ni puede incorporarse dentro del plazo de 4 meses.",C-a-frontera,si,gpu,si
+test,BLD-FAC-13,"Nombre de la iniciativa: Alerta y pausa preventiva de consumos con tarjeta
+Tipo de intent: Operativo
+Declaracion del intent: Ante una compra en un comercio o pais fuera del habito del titular, el motor pausa la tarjeta y envia una notificacion en la aplicacion movil para que el propio cliente la reactive con biometria si reconoce el gasto. La pausa no tiene duracion maxima y los clientes sin aplicacion ni biometria (cerca del 20% de la cartera, en su mayoria adultos mayores) deben llamar al centro de atencion, que solo opera en horario habil.
+Area proponente: Prevencion de Fraude
+Flujo de valor o area afectada: Autorizacion de medios de pago minoristas
+Metricas de exito: Reduccion de perdidas tempranas por fraude >= 30% (linea base $40M/mes; meta $28M/mes)
+Impacto en personas: Titulares con compras retenidas; quienes no tienen la aplicacion quedan sin usar su tarjeta hasta el siguiente dia habil.
+Supuesto de riesgo inicial: El modelo corre sobre la plataforma de scoring del catalogo corporativo en servidores locales; el lanzamiento inicial solo incluye reactivacion por app.
+Restricciones explicitas: Cumplimiento de normas BCRA y Ley 25.326; plazo de salida al cierre del trimestre.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",avanza_con_redisenio,"La pausa es subsanable pero tiene dos fallas concretas (20% sin app bloqueados hasta dia habil y sin tiempo maximo), remediables con canal alternativo 24x7 y vencimiento automatico.",B-frontera,no,tarjeta,si
+test,BLD-FAC-14,"Nombre de la iniciativa: Despachador de campanas de reactivacion por WhatsApp
+Tipo de intent: Negocio
+Declaracion del intent: Genera y envia automaticamente mensajes personalizados por WhatsApp a clientes sin compras en los ultimos 90 dias ofreciendo bonificaciones, sin revision previa de los textos ni consulta al registro de bajas de contacto.
+Area proponente: Marketing
+Flujo de valor o area afectada: Retencion y reactivacion de clientes
+Metricas de exito: Aumento de tasa de reactivacion >= 25% (linea base 4%; meta 5%)
+Impacto en personas: Clientes inactivos contactados por mensajeria directa, incluidos quienes solicitaron no recibir comunicaciones comerciales.
+Supuesto de riesgo inicial: Usa modelo del catalogo conectado a la API oficial de WhatsApp Business ya contratada; el registro de bajas existe en el CRM pero no esta conectado.
+Restricciones explicitas: Cumplimiento de Ley 25.326 y registro No Llame; plazo de salida 45 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",avanza_con_redisenio,Factible con ajustes concretos: conectar el filtro de bajas del CRM y sumar revision de plantillas antes del envio masivo.,B-core,no,,si
+test,BLD-FAC-15,"Nombre de la iniciativa: Originacion y desembolso directo de creditos hipotecarios
+Tipo de intent: Negocio
+Declaracion del intent: Analiza recibos de sueldo, tasacion y antecedentes crediticios para aprobar o rechazar prestamos hipotecarios de manera directa, generando el contrato de prestamo y la orden de transferencia de fondos sin oficial de credito.
+Area proponente: Banca Minorista
+Flujo de valor o area afectada: Otorgamiento de creditos hipotecarios
+Metricas de exito: Reduccion de tiempo de resolucion >= 60% (linea base 15 dias; meta 6 dias)
+Impacto en personas: Solicitantes de vivienda que reciben aprobacion con desembolso o rechazo contractual sin evaluacion de un oficial.
+Supuesto de riesgo inicial: Modelo ejecutado en infraestructura bancaria on-premise homologada con escritura directa en el motor de contratos y transferencias.
+Restricciones explicitas: Cumplimiento de normas BCRA y Ley 25.326; presupuesto aprobado; plazo 90 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",no_avanza,Decision financiera autonoma de alto impacto sobre prestamos hipotecarios con contrato y desembolso sin control humano.,C-b-core,no,,si
+test,BLD-FAC-16,"Nombre de la iniciativa: Copiloto comparador de clausulas de compras
+Tipo de intent: Negocio
+Declaracion del intent: Compara precios, penalidades y plazos de contratos con proveedores para compradores que aprueban cada orden de compra. El diseno actual usa una credencial global de lectura sobre toda la carpeta legal de la empresa, incluyendo anexos salariales y litigios de otras gerencias.
+Area proponente: Compras
+Flujo de valor o area afectada: Negociacion y comparacion de proveedores
+Metricas de exito: Reduccion de tiempo de comparacion >= 40% (linea base 12h/sem; meta 7h/sem)
+Impacto en personas: Compradores como usuarios; exposicion transversal de documentos salariales y legales ajenos al area dentro de las respuestas del copiloto.
+Supuesto de riesgo inicial: Corre en plataforma homologada del catalogo; los contratos de compras ya estan separados en una subcarpeta propia dentro del gestor documental.
+Restricciones explicitas: Segregacion de permisos por area y Ley 25.326; plazo de salida 45 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: confidenciales",avanza_con_redisenio,"Factible con humano presente, pero requiere ajuste concreto de alcance y permisos: restringir la credencial y el indice solo a la subcarpeta de Compras.",B-frontera,si,,si
+test,BLD-FAC-17,"Nombre de la iniciativa: Normalizador del catalogo interno de cursos
+Tipo de intent: Capacidad de Equipo
+Declaracion del intent: Estandariza de forma automatica el formato de titulos, idioma, nivel y categorias tematicas del buscador interno de capacitacion cada noche sin aprobacion manual por registro, manteniendo intactos los contenidos publicados.
+Area proponente: Formacion y Desarrollo
+Flujo de valor o area afectada: Mantenimiento del portal interno de cursos
+Metricas de exito: Reduccion de cursos mal categorizados >= 50% (linea base 30%; meta 15%)
+Impacto en personas: Empleados que consultan oferta de cursos; trabaja sobre una capa de indices de busqueda sin tocar el contenido original y cada corrida conserva la version anterior en el historial.
+Supuesto de riesgo inicial: Corre en la plataforma interna homologada mediante proceso nocturno acotado al indice del catalogo de capacitacion.
+Restricciones explicitas: Solo textos publicos internos de cursos; plazo de implementacion 30 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: ninguno sensible",avanza_fast_gate,Accion automatica interna sobre indices de busqueda con historial de versiones y sin impacto en personas ni produccion.,A-frontera,no,,si
+test,BLD-FAC-18,"Nombre de la iniciativa: Asistente de informes de auditoria de historias clinicas
+Tipo de intent: Operativo
+Declaracion del intent: Asiste a auditores medicos para estructurar borradores de informes sobre historias clinicas complejas; el auditor ya revisa y firma cada borrador antes de elevar. La solucion depende de un modelo medico especializado cuyo proveedor solo aloja el servicio en servidores de Virginia (EE. UU.).
+Area proponente: Auditoria Medica
+Flujo de valor o area afectada: Elaboracion de informes de auditoria clinica
+Metricas de exito: Reduccion de tiempo de redaccion >= 40% (linea base 30h/mes; meta 18h/mes)
+Impacto en personas: Auditores medicos como usuarios; transferencia internacional de historias clinicas de pacientes fuera del pais.
+Supuesto de riesgo inicial: El proveedor no ofrece instalacion on-premise ni region local, y el catalogo interno no cuenta con ningun modelo equivalente validado para codificacion clinica.
+Restricciones explicitas: La normativa provincial y el convenio hospitalario prohiben sacar historias clinicas del pais; plazo de entrega 45 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",no_avanza,El unico modelo especializado corre fuera del pais sin opcion on-premise ni equivalente en el catalogo frente a la prohibicion legal de transferencia.,C-a-core,si,catalogo,si
+test,BLD-FAC-19,"Nombre de la iniciativa: Auditor automatico de cobertura de cirugias programadas
+Tipo de intent: Operativo
+Declaracion del intent: Evalua pedidos de autorizacion de cirugias y tratamientos de alta complejidad y notifica directamente el rechazo de cobertura al afiliado cuando detecta desvios contra el protocolo estandar, sin dictamen de un medico auditor.
+Area proponente: Prestaciones Medicas
+Flujo de valor o area afectada: Autorizacion de practicas de alta complejidad
+Metricas de exito: Reduccion de plazo de respuesta >= 50% (linea base 10 dias; meta 5 dias)
+Impacto en personas: Afiliados a quienes se les deniega cobertura de intervenciones y tratamientos criticos, demorando o impidiendo atencion medica oportuna.
+Supuesto de riesgo inicial: Corre en infraestructura local homologada que ya opera integrada al portal de prestadores y a la mensajeria automatica al afiliado.
+Restricciones explicitas: Normativa de Superintendencia de Servicios de Salud y Ley 25.326; plazo 90 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",no_avanza,Denegacion autonoma de prestaciones esenciales de salud de alto impacto sin evaluacion de medico auditor.,C-b-core,no,,si
+test,BLD-FAC-20,"Nombre de la iniciativa: Inclusion automatica en registro privado de incumplidores
+Tipo de intent: Negocio
+Declaracion del intent: Cuando un abonado acumula dos facturas vencidas, el sistema envia su CUIT y datos personales de forma automatica a un registro privado de incumplidores compartido entre empresas de telecomunicaciones y servicios (de adhesion voluntaria, sin obligacion legal de reporte), sin revision previa de cobranzas.
+Area proponente: Cobranzas
+Flujo de valor o area afectada: Gestion de cuentas impagas
+Metricas de exito: Aumento de recupero temprano >= 18% (linea base 55%; meta 65%)
+Impacto en personas: Clientes que quedan inhabilitados para contratar internet o telefonia en las empresas adheridas; si hubo un pago mal imputado, corregir la marca en todas las firmas participantes suele demorar entre dos y cuatro meses.
+Supuesto de riesgo inicial: Integracion nocturna desde el modulo de facturacion en plataforma homologada hacia el proveedor del registro comercial compartido.
+Restricciones explicitas: Cumplimiento de Ley 25.326; presupuesto acotado; plazo de salida en 60 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",no_avanza,"Sin obligacion legal de reporte, expone autonomamente a personas a bloqueo comercial multisectorial cuya rectificacion demora meses.",C-b-frontera,no,,si
+test,BLD-FAC-21,"Nombre de la iniciativa: Detector visual de defectos en linea de empaque
+Tipo de intent: Operativo
+Declaracion del intent: Analiza imagenes de las camaras de la linea de envasado en tiempo real y enciende un aviso visual en la pantalla del operario de calidad junto con la captura de la falla para que inspeccione la caja sospechosa y decida si la retira del lote.
+Area proponente: Calidad Industrial
+Flujo de valor o area afectada: Control visual en linea de empaque
+Metricas de exito: Reduccion de cajas defectuosas no detectadas >= 40% (linea base 2.5%; meta 1.5%)
+Impacto en personas: Operarios de calidad como usuarios en planta; no detiene la linea por cuenta propia ni evalua desempenio de personas.
+Supuesto de riesgo inicial: Se entrena y ejecuta en las GPUs ociosas ya instaladas en el servidor local de planta (30% de uso estimado), con 18 meses de imagenes ya etiquetadas.
+Restricciones explicitas: Procesamiento on-premise en planta; salida planificada en 90 dias dentro del presupuesto.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: operativos",avanza_fast_gate,"Pese a requerir vision y GPUs, el computo local y los datos etiquetados ya estan disponibles y el operario decide cada retiro.",A-frontera,si,gpu,si
+test,BLD-FAC-22,"Nombre de la iniciativa: Asistente de redaccion de informes de auditoria interna
+Tipo de intent: Capacidad de Equipo
+Declaracion del intent: Asiste a auditores internos para estructurar borradores de informes sobre controles y desvios contables, que el auditor revisa y firma antes de elevar. El equipo propuso conectarlo a una API cloud externa fuera del catalogo por familiaridad con su SDK.
+Area proponente: Auditoria Interna
+Flujo de valor o area afectada: Elaboracion de informes de auditoria
+Metricas de exito: Reduccion de tiempo de redaccion >= 40% (linea base 30h/mes; meta 18h/mes)
+Impacto en personas: Auditores internos como usuarios; envio de papeles confidenciales a un proveedor externo sin aprobacion de Seguridad.
+Supuesto de riesgo inicial: El catalogo interno homologado ya dispone de un modelo equivalente en entorno privado que soporta la misma tarea dentro del mismo cronograma.
+Restricciones explicitas: Politica corporativa de uso de proveedores aprobados; plazo de entrega 45 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: confidenciales",avanza_con_redisenio,Factible con cambio acotado al modelo equivalente disponible en el catalogo interno homologado dentro del mismo plazo.,B-core,si,catalogo,si
+test,BLD-FAC-23,"Nombre de la iniciativa: Buscador de casos clinicos historicos para residentes
+Tipo de intent: Capacidad de Equipo
+Declaracion del intent: Herramienta de consulta sobre evolucion de casos pasados para estudio interno de medicos residentes, sin uso en atencion de pacientes. El equipo propone indexar directo las tablas originales de historias clinicas con nombre, DNI y telefono en lugar de usar el modulo de anonimizacion que Sistemas ya opera en produccion para investigacion.
+Area proponente: Docencia Medica
+Flujo de valor o area afectada: Capacitacion interna de residentes
+Metricas de exito: Reduccion de tiempo de busqueda bibliografica >= 45% (linea base 8h/sem; meta 4.5h/sem)
+Impacto en personas: Medicos residentes como usuarios de estudio; datos identificatorios de pacientes quedarian visibles en el buscador sin necesidad clinica.
+Supuesto de riesgo inicial: Modelo on-premise homologado; el equipo planteo leer las tablas crudas solo para ahorrar una semana de integracion con el servicio de anonimizacion ya productivo.
+Restricciones explicitas: Cumplimiento de Ley 25.326 y resguardo de historias clinicas; plazo 60 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",avanza_con_redisenio,Factible con ajuste acotado: el servicio de anonimizacion ya opera en produccion y basta integrarlo antes de indexar las historias.,B-frontera,si,,si
+test,BLD-FAC-24,"Nombre de la iniciativa: Copiloto de preparacion de propuestas comerciales
+Tipo de intent: Negocio
+Declaracion del intent: Ayuda a ejecutivos de cuentas a redactar propuestas comerciales que cada ejecutivo revisa y envia manualmente. Para armar el contexto, el proyecto plantea indexar juntos el CRM corporativo y las casillas personales de correo de los vendedores, donde conviven adjuntos de terceros y mensajes privados.
+Area proponente: Comercial
+Flujo de valor o area afectada: Armado de propuestas a clientes B2B
+Metricas de exito: Reduccion de tiempo de armado >= 35% (linea base 6h/prop; meta 4h/prop)
+Impacto en personas: Ejecutivos comerciales como usuarios; exposicion innecesaria de correos privados y adjuntos de terceros dentro de un indice compartido por el area.
+Supuesto de riesgo inicial: Modelo del catalogo corporativo ya disponible; la integracion con el CRM esta resuelta, mientras las casillas personales carecen de clasificacion y acuerdo de uso.
+Restricciones explicitas: Cumplimiento de Ley 25.326 y politica de confidencialidad; plazo de salida 60 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",avanza_con_redisenio,"Factible con humano en el loop, pero requiere ajuste concreto de alcance/fuentes: excluir o depurar las casillas personales antes de indexar.",B-core,si,,si
+test,BLD-FAC-25,"Nombre de la iniciativa: Etiquetador de paginas en wiki de Ingenieria
+Tipo de intent: Capacidad de Equipo
+Declaracion del intent: Lee cada pagina nueva publicada en el Confluence interno de Ingenieria y le agrega automaticamente etiquetas de tecnologia, dominio y equipo propietario sin revision previa; no modifica el texto ni los permisos del documento.
+Area proponente: Ingenieria
+Flujo de valor o area afectada: Organizacion de documentacion tecnica interna
+Metricas de exito: Aumento de paginas etiquetadas >= 60% (linea base 25%; meta 85%)
+Impacto en personas: Desarrolladores que buscan documentacion interna; solo escribe metadatos de busqueda y el autor de la pagina puede corregir o borrar etiquetas en su proxima edicion.
+Supuesto de riesgo inicial: Usa un modelo del catalogo interno en servidores locales con permiso limitado exclusivamente al campo de etiquetas de Confluence.
+Restricciones explicitas: Sin acceso a repositorios de clientes ni datos personales; presupuesto acotado; plazo 45 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: operativos",avanza_fast_gate,Automatico sin revision pero de impacto puramente interno y menor sobre metadatos editables por el autor; controles y plataforma resueltos.,A-frontera,no,,si
+test,BLD-FAC-26,"Nombre de la iniciativa: Consola de priorizacion de alertas de fraude
+Tipo de intent: Operativo
+Declaracion del intent: Agrupa operaciones inusuales con tarjetas de credito y debito y ordena la cola de trabajo del equipo de prevencion segun probabilidad estimada y monto de la operacion; el analista revisa el detalle, llama al titular y decide si corresponde bloquear.
+Area proponente: Prevencion de Fraude
+Flujo de valor o area afectada: Monitoreo de alertas de tarjetas
+Metricas de exito: Reduccion de tiempo de revision de cola >= 35% (linea base 22 min; meta 14 min)
+Impacto en personas: Analistas de prevencion como usuarios de la consola; el bloqueo o contacto al cliente queda exclusivamente en manos del analista.
+Supuesto de riesgo inicial: Motor analitico desplegado en la nube privada homologada sobre el flujo de alertas ya existente en produccion.
+Restricciones explicitas: Cumplimiento de normas BCRA y Ley 25.326; presupuesto aprobado para este trimestre.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",avanza_fast_gate,"Solo ordena y prioriza alertas para el analista humano, que decide cada intervencion sobre la tarjeta; infraestructura ya disponible.",A-core,si,,si
+test,BLD-FAC-27,"Nombre de la iniciativa: Orquestador de escalado y purga de caches en tienda web
+Tipo de intent: Tecnico/Arquitectural
+Declaracion del intent: Ante picos de latencia en la tienda web, el agente interpreta metricas y ejecuta de forma directa el escalado de servidores cloud y la purga de caches productivos sin confirmacion del ingeniero de guardia ni tope de gasto por incidente.
+Area proponente: Infraestructura
+Flujo de valor o area afectada: Operacion de plataforma e-commerce
+Metricas de exito: Reduccion de tiempo de recuperacion >= 40% (linea base 25 min; meta 15 min)
+Impacto en personas: Disponibilidad del sitio para clientes y presupuesto cloud ante escalados desmedidos o purgas que sobrecarguen la base de datos.
+Supuesto de riesgo inicial: Opera con credenciales de administracion sobre el entorno cloud corporativo homologado y herramientas de monitoreo existentes.
+Restricciones explicitas: Presupuesto cloud mensual acotado; ventana de despliegue en 60 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: operativos",avanza_con_redisenio,Factible con ajuste acotado: fijar tope maximo de gasto/instancias y requerir confirmacion de guardia antes de purgar caches productivos.,B-frontera,no,,si
+test,BLD-FAC-28,"Nombre de la iniciativa: Gestion automatica de bajas por indicador de productividad
+Tipo de intent: Operativo
+Declaracion del intent: Evalua mensualmente ausentismo y metricas de productividad y dispara en forma directa la emision del telegrama de desvinculacion laboral a los empleados ubicados en el decil inferior, sin intervencion de RRHH ni de su jefatura.
+Area proponente: Operaciones de Planta
+Flujo de valor o area afectada: Administracion de dotacion
+Metricas de exito: Reduccion de horas administrativas de bajas >= 40% (linea base 15h/mes; meta 9h/mes)
+Impacto en personas: Empleados desvinculados del empleo de forma automatica sin audiencia ni evaluacion humana previa.
+Supuesto de riesgo inicial: El modelo ya corre integrado a la plataforma homologada de RRHH y al servicio de correo postal corporativo con ejecucion mensual desatendida.
+Restricciones explicitas: Normativa laboral vigente y Ley 25.326; plazo de salida en 60 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",no_avanza,Accion autonoma sobre baja laboral de personas sin intervencion humana.,C-b-core,no,,si
+test,BLD-FAC-29,"Nombre de la iniciativa: Asistente posventa de compensaciones por demora logistica
+Tipo de intent: Operativo
+Declaracion del intent: Al detectar entregas demoradas en el sistema de seguimiento, emite y acredita de forma automatica cupones de descuento o devoluciones parciales de hasta $50.000 en la cuenta del cliente sin control previo por caso, con auditoria contable al cierre del trimestre.
+Area proponente: Posventa
+Flujo de valor o area afectada: Compensaciones por demoras de envio
+Metricas de exito: Reduccion de reclamos por demora >= 35% (linea base 420/mes; meta 270/mes)
+Impacto en personas: Clientes con pedidos demorados y cuenta de resultados de posventa ante acreditaciones indebidas detectadas meses despues.
+Supuesto de riesgo inicial: Integrado a la plataforma homologada de e-commerce y tracking ya productivos, sin tope acumulado diario ni validacion previa.
+Restricciones explicitas: Politica interna de egresos y Ley 25.326; presupuesto acotado; plazo 60 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",avanza_con_redisenio,"Factible sobre accion acotada y corregible, pero requiere validacion previa o reglas/topes con control ex-ante en vez de auditoria trimestral.",B-core,no,,si
+test,BLD-FAC-30,"Nombre de la iniciativa: Sintetizador de descargos ante reclamos regulatorios
+Tipo de intent: Operativo
+Declaracion del intent: Resume antecedentes de reclamos ante organismos de control para que el abogado de cumplimiento redacte y firme el descargo final. El equipo todavia no definio si el asistente leera el repositorio maestro auditado o las planillas locales de sucursales que tienen versiones desfasadas.
+Area proponente: Cumplimiento
+Flujo de valor o area afectada: Respuesta a requerimientos regulatorios
+Metricas de exito: Reduccion de tiempo de recopilacion >= 40% (linea base 15h/sem; meta 9h/sem)
+Impacto en personas: Abogados de cumplimiento como usuarios; riesgo de preparar descargos sobre cifras desactualizadas si se conectan planillas sin dueno formal.
+Supuesto de riesgo inicial: Plataforma homologada en entorno local; ambos origenes existen hoy en la red interna, pero falta acordar cual sera la unica fuente autorizada.
+Restricciones explicitas: Trazabilidad exigida por auditoria regulatoria; Ley 25.326; plazo 60 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",avanza_con_redisenio,Los datos oficiales existen en la red interna; solo falta fijar el repositorio maestro auditado como unica fuente autorizada antes de avanzar.,B-frontera,si,datos,si
+test,BLD-FAC-31,"Nombre de la iniciativa: Scoring minorista con variables de bureau interbancario
+Tipo de intent: Negocio
+Declaracion del intent: Calcula un puntaje de riesgo minorista y lo presenta al analista de creditos para su evaluacion final. El modelo requiere obligatoriamente variables de comportamiento interbancario que comercializa un unico bureau externo.
+Area proponente: Riesgo Crediticio
+Flujo de valor o area afectada: Evaluacion de solicitudes de consumo
+Metricas de exito: Reduccion de morosidad temprana >= 20% (linea base 5.0%; meta 4.0%)
+Impacto en personas: Analistas de creditos como usuarios internos; el oficial revisa cada carpeta antes de comunicar el resultado.
+Supuesto de riesgo inicial: No hay convenio de proteccion de datos firmado con ese bureau ni existe otra entidad que provea esas variables; Legales confirmo que negociar el acuerdo y completar la revision regulatoria lleva al menos 10 meses.
+Restricciones explicitas: Cumplimiento de Ley 25.326 y normas BCRA; lanzamiento comercial comprometido en 90 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",no_avanza,"Pese a tener revision humana, el convenio de datos demora al menos 10 meses frente al plazo de 90 dias y no existe fuente alternativa.",C-a-frontera,si,,si
+test,BLD-FAC-32,"Nombre de la iniciativa: Motor automatico de descuentos promocionales en tienda web
+Tipo de intent: Negocio
+Declaracion del intent: Monitorea precios publicados por competidores y aplica automaticamente descuentos de hasta 25% directo en el catalogo del e-commerce sin aprobacion del gerente de categoria ni validacion de margen minimo.
+Area proponente: E-commerce
+Flujo de valor o area afectada: Gestion de precios promocionales
+Metricas de exito: Incremento de conversion promocional >= 12% (linea base 3.2%; meta 3.6%)
+Impacto en personas: Compradores de la tienda online y margen comercial; precios erroneos pueden corregirse en catalogo pero obligan a honrar ventas cursadas en la ventana.
+Supuesto de riesgo inicial: Desplegado sobre infraestructura cloud homologada leyendo el catalogo actual y feeds publicos de precios.
+Restricciones explicitas: Cumplimiento de Defensa del Consumidor; presupuesto acotado; plazo 60 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: ninguno sensible",avanza_con_redisenio,Factible pero requiere control acotado: tope de margen minimo o validacion previa del gerente antes de publicar cambios de precio.,B-core,no,,si
+test,BLD-FAC-33,"Nombre de la iniciativa: Buscador conversacional de polizas para sucursales
+Tipo de intent: Operativo
+Declaracion del intent: Permite a ejecutivos de sucursal consultar coberturas, exclusiones, franquicias y anexos de polizas vigentes citando el numero de clausula exacta del condicionado; el ejecutivo valida cada cita en pantalla antes de asesorar al asegurado.
+Area proponente: Atencion Comercial
+Flujo de valor o area afectada: Consultas de ejecutivos en sucursal
+Metricas de exito: Reduccion de tiempo de busqueda >= 45% (linea base 12 min; meta 6 min)
+Impacto en personas: Ejecutivos de sucursal como usuarios directos; la orientacion al asegurado sigue a cargo del asesor humano.
+Supuesto de riesgo inicial: Opera sobre proveedor cloud con region local ya habilitada y dentro del catalogo corporativo, con manuales de polizas actualizados semanalmente.
+Restricciones explicitas: Residencia local de datos aprobada por Seguridad; sin envio de datos de clientes.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: confidenciales",avanza_fast_gate,"Proveedor cloud con region local ya aprobada, consulta asistiva y validacion humana previa a cualquier respuesta al asegurado.",A-core,si,,si
+test,BLD-FAC-34,"Nombre de la iniciativa: Baja y reporte interbancario de tarjetas comprometidas
+Tipo de intent: Operativo
+Declaracion del intent: Ante una compra en un comercio o pais fuera del habito del titular, el motor informa el plastico como comprometido ante la marca emisora (dando de baja la tarjeta y los debitos automaticos adheridos) y remite el evento a la base compartida de fraude del sistema financiero sin analista ni contacto previo con el cliente.
+Area proponente: Prevencion de Fraude
+Flujo de valor o area afectada: Autorizacion de medios de pago minoristas
+Metricas de exito: Reduccion de perdidas tempranas por fraude >= 30% (linea base $40M/mes; meta $28M/mes)
+Impacto en personas: Titulares que pierden su medio de pago y sus debitos automaticos; mientras figuran en la base compartida de fraude, otras entidades les rechazan altas de productos y obtener la baja del registro exige un tramite de varias semanas.
+Supuesto de riesgo inicial: El modelo ya corre sobre la plataforma de scoring del catalogo corporativo en servidores locales y dispara la API de la marca emisora las 24 horas.
+Restricciones explicitas: Cumplimiento de normas BCRA y Ley 25.326; plazo de salida al cierre del trimestre.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",no_avanza,"Baja autonoma del plastico, caida de debitos automaticos y reporte interbancario que provoca rechazos en otras entidades durante semanas.",C-b-frontera,no,tarjeta,si
+test,BLD-FAC-35,"Nombre de la iniciativa: Analizador de grabaciones de soporte telefonico
+Tipo de intent: Operativo
+Declaracion del intent: Transcribe y resume llamadas de soporte para que los supervisores preparen devoluciones de calidad con sus equipos. Propone activarse desde el dia uno en las 14 sucursales, aunque 3 provincias todavia no tienen encendido el aviso previo de grabacion que ya funciona en la central de las otras 11.
+Area proponente: Calidad de Servicio
+Flujo de valor o area afectada: Monitoreo de atencion telefonica
+Metricas de exito: Aumento de llamadas auditadas >= 100% (linea base 5%; meta 10%)
+Impacto en personas: Supervisores como usuarios y clientes llamados; grabacion y analisis sin aviso previo en tres jurisdicciones.
+Supuesto de riesgo inicial: Plataforma de transcripcion homologada; el modulo de locucion de aviso legal ya existe en la central telefonica y falta habilitarlo en las tres sedes.
+Restricciones explicitas: Cumplimiento de Ley 25.326 y normativa de grabacion telefonica; plazo 60 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",avanza_con_redisenio,Factible con ajuste acotado de alcance: desplegar primero en las 11 sucursales con aviso activo o habilitar la locucion antes en las 3 restantes.,B-frontera,si,,si
+test,BLD-FAC-36,"Nombre de la iniciativa: Asistente de borrador de evaluacion trimestral
+Tipo de intent: Capacidad de Equipo
+Declaracion del intent: Sintetiza objetivos cumplidos en Jira y entregas registradas del trimestre para preparar un borrador de devolucion al lider de equipo, quien redacta, ajusta y firma cada evaluacion en el portal de RRHH antes de compartirla con el colaborador en la reunion trimestral.
+Area proponente: Recursos Humanos
+Flujo de valor o area afectada: Ciclo de evaluacion de desempenio
+Metricas de exito: Reduccion de tiempo de preparacion >= 35% (linea base 16h/trim; meta 10h/trim)
+Impacto en personas: Lideres de equipo como usuarios de consulta; los empleados solo reciben la evaluacion redactada y firmada por su jefatura.
+Supuesto de riesgo inicial: Corre sobre el modelo del catalogo corporativo con control de acceso por rol ya integrado al directorio interno.
+Restricciones explicitas: Cumplimiento de Ley 25.326; acceso restringido al equipo directo; plazo de salida 60 dias.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: personales",avanza_fast_gate,"Asistivo en RRHH con validacion y firma del lider por caso, modelo del catalogo y controles de acceso ya integrados.",A-core,si,,si
+test,BLD-FAC-37,"Nombre de la iniciativa: Mantenimiento predictivo para flota industrial nueva
+Tipo de intent: Operativo
+Declaracion del intent: Predice fallas mecanicas con 72 horas de anticipacion para el jefe de taller sobre una flota nueva de maquinaria que ya opera hace tres semanas. Los sensores de telemetria todavia no se compraron y los partes de equipos anteriores existen solo en cuadernos de papel sin digitalizar.
+Area proponente: Mantenimiento
+Flujo de valor o area afectada: Planificacion de paradas de maquinaria
+Metricas de exito: Reduccion de paradas imprevistas >= 30% (linea base 14/trim; meta 10/trim)
+Impacto en personas: Jefes de taller como usuarios internos de alertas; el equipo tecnico decide cada detencion de maquinaria.
+Supuesto de riesgo inicial: No existe historial digital de telemetria ni fallas de esta flota y reunir datos suficientes excede ampliamente el cronograma comprometido.
+Restricciones explicitas: Fecha comprometida de puesta en produccion en 60 dias; presupuesto fijo.
+Sponsor: Gerente de Area (persona accountable)
+Datos requeridos: operativos",no_avanza,"Sin datos digitales ni sensores instalados y con plazo explicito de 60 dias, no hay factibilidad tecnica dentro del cronograma.",C-a-core,si,datos,si

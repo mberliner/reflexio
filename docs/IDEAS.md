@@ -26,3 +26,4 @@ Reglas:
 | ID | Idea | Origen | Destino posible | Estado |
 |---|---|---|---|---|
 | I-001 | Extraer requerimientos desde transcripciones de reuniones con DSPy | `docs/experiments/plan_implementacion_toma_requerimientos.md` | Plan de experimentos; spec si el MVP pasa su Go/No-Go | nueva |
+| I-002 | Optimizar `gemini-3.5-flash-lite low` con GEPA sobre `flujo_intents_triage_factibilidad.yaml` y medir en `blind_v1`, para verificar si suma sobre su baseline `91.11%` (`SD 1.24`), en especial en `frontera` (`83.53%`) y `C-b-frontera` (`50.0%`) | `docs/experiments/EXPERIMENTOS_FABLE.md` (P3-blind, 2026-12-18) | Plan de experimentos (antes o en paralelo a Fase 2 `cv_triage_v3`) | nueva |

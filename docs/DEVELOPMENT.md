@@ -83,7 +83,8 @@ raiz del repo. Esto evita hacks de `sys.path` y mantiene `dspy_gepa_poc/` y
 python -m gepa_standalone.universal_optimizer --config gepa_standalone/experiments/configs/<caso>.yaml
 python -m dspy_gepa_poc.reflexio_declarativa  --config dspy_gepa_poc/configs/<caso>.yaml
 python -m dspy_gepa_poc.scripts.dryrun_config --config <yaml>
-python -m dspy_gepa_poc.scripts.baseline_only --config <yaml>   # opcional: --split val|test, --output <json>
+python -m dspy_gepa_poc.scripts.baseline_only --config <yaml>   # opcional: --split train|val|test, --output <json>, --program <json>, --dataset <csv>
+python -m dspy_gepa_poc.scripts.analyze_factibilidad_blind      # analisis reproducible del set ciego triage_factibilidad (bootstrap pareado)
 python -m gepa_standalone.scripts.baseline_only --config <yaml>   # idem para gepa_standalone; ademas --split train, --prompt <txt|json>, --dataset <csv>
 python -m shared.utils.check_deployments
 ```
