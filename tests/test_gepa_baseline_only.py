@@ -19,7 +19,14 @@ CONFIGS = Path("gepa_standalone/experiments/configs").resolve()
 CONFIG = CONFIGS / "rag_optimization_v2.yaml"
 CONFIG_V3 = CONFIGS / "rag_optimization_v3.yaml"
 CONFIG_V4 = CONFIGS / "rag_optimization_v4.yaml"
-OPTIMIZATION_SETS = ("rag_qa.csv", "rag_qa_v2.csv", "rag_qa_v3.csv", "rag_qa_v4.csv")
+CONFIG_V5 = CONFIGS / "rag_optimization_v5.yaml"
+OPTIMIZATION_SETS = (
+    "rag_qa.csv",
+    "rag_qa_v2.csv",
+    "rag_qa_v3.csv",
+    "rag_qa_v4.csv",
+    "rag_qa_v5.csv",
+)
 NON_RAG_CONFIG = CONFIGS / "email_urgency.yaml"
 BLIND_SETS = ("rag_qa_blind_v1.csv", "rag_qa_blind_v2.csv")
 BAD_KEY = "bad-key-VALUE"
@@ -249,6 +256,7 @@ def test_main_enables_rate_limit_console(monkeypatch, tmp_path, capsys):
     [
         (CONFIG_V3, "rag_optimization_v3", "rag.json", 10),
         (CONFIG_V4, "rag_optimization_v4", "rag_v4_contexto.json", 16),
+        (CONFIG_V5, "rag_optimization_v5", "rag_v4_contexto.json", 16),
     ],
 )
 def test_later_rag_configs_run(judge_scores, tmp_path, config, case, prompt, n_val):
@@ -261,18 +269,25 @@ def test_later_rag_configs_run(judge_scores, tmp_path, config, case, prompt, n_v
     assert len(data["splits"]["val"]["cases"]) == n_val * 3
 
 
-def test_v4_only_adds_cases_with_new_policies():
+@pytest.mark.parametrize(
+    ("previous", "current", "sizes"),
+    [
+        ("rag_qa_v3.csv", "rag_qa_v4.csv", [31, 16, 20]),
+        ("rag_qa_v4.csv", "rag_qa_v5.csv", [37, 16, 20]),
+    ],
+)
+def test_new_version_only_adds_cases_with_new_policies(previous, current, sizes):
     columns = ["context", "answer"]
-    v3 = load_gepa_data("rag_qa_v3.csv", "question", columns)
-    v4 = load_gepa_data("rag_qa_v4.csv", "question", columns)
-    known = {c["extracted"]["context"] for split in v3 for c in split}
+    old_splits = load_gepa_data(previous, "question", columns)
+    new_splits = load_gepa_data(current, "question", columns)
+    known = {c["extracted"]["context"] for split in old_splits for c in split}
     added = [
         {c["extracted"]["context"] for c in new[len(old) :]}
-        for old, new in zip(v3, v4, strict=True)
+        for old, new in zip(old_splits, new_splits, strict=True)
     ]
 
-    assert [len(split) for split in v4] == [31, 16, 20]
-    assert all(new[: len(old)] == old for old, new in zip(v3, v4, strict=True))
+    assert [len(split) for split in new_splits] == sizes
+    assert all(new[: len(old)] == old for old, new in zip(old_splits, new_splits, strict=True))
     assert not (added[0] | added[1]) & known
     assert not added[0] & added[1]
 

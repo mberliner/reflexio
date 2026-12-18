@@ -1,0 +1,31 @@
+# GEPA Universal Optimizer Configuration
+# Caso: RAG (Retrieval-Augmented Generation) Optimization
+# v5: v4 mas 6 casos de train sobre plazos que se cuentan desde un hecho (cuanto queda frente
+# a lo que se pide); val y test no cambian (historial/sdd.md)
+
+case:
+  name: "rag_optimization_v5"
+  title: "RAG Optimization v5"
+  description: "Optimización de respuestas basadas en contexto usando LLM-as-a-Judge"
+
+adapter:
+  type: "rag"
+  rag_context_max_length: 1500
+  rag_max_positive_examples: 2
+  task_max_tokens: 1000
+
+data:
+  csv_filename: "rag_qa_v5.csv"
+  input_column: "question"
+  output_columns:
+    - "context"
+    - "answer"
+
+prompt:
+  filename: "rag_v4_contexto.json"
+
+optimization:
+  max_metric_calls: 120
+  eval_repeats: 3
+  skip_perfect_score: true
+  display_progress_bar: true

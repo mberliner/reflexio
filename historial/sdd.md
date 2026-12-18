@@ -237,6 +237,13 @@ Reglas:
   - `test-08` (0.85): conclusion correcta; una corrida dice que falta 1 dia en vez de 2 para el segundo examen.
   - El margen en test esta casi todo en un caso de ventana de tiempo (lo que queda de un plazo frente a lo que se pide). Train tiene uno del mismo tipo (`train-18`, quedan 4 dias habiles y pide 10), pero el control lo resuelve bien (1.0 en las 3 respuestas): GEPA no ve ese error en train y no puede corregirlo.
 
+### 2026-12-17 — RAG v5: casos de plazos en train
+
+- `rag_qa_v5.csv` = v4 + 6 casos de train (`train-32` a `train-37`) con 3 politicas nuevas (31.2, 32.4, 33.1): en cada una, un caso donde lo pedido no entra en lo que queda del plazo y otro donde si entra. Val y test no cambian (37/16/20). Config `rag_optimization_v5.yaml`, mismo prompt inicial y presupuesto que v4.
+- Medidos antes de agregarlos, con el prompt de control (`$0.08`): `train-32` y `train-34` dan 0.00 (concluyen "si, los dias completos" porque todavia estan en plazo, el mismo error de `test-09`); `train-33` 0.78, `train-35` 0.92, `train-36` y `train-37` 1.00. Se agregan los 6 sin filtrar. El fallo aparece cuando el plazo se cuenta desde un hecho; con una fecha limite fija no.
+- Gold de `train-34` y `train-35` redactado para aceptar contar un dia mas o menos (como `train-31`).
+- Criterio: GEPA aprendio el razonamiento si `test-09` sube de 0.07 a 0.7 o mas. Test ya se uso hoy para comparar prompts: un resultado favorable MUST confirmarse con un set ciego nuevo.
+
 ## Archivo del log
 
 | Mes | Temas principales |
