@@ -27,7 +27,7 @@ por el README (que es la puerta para humanos).
 | `shared/logging/` | Logger CSV compartido (BaseCSVLogger) y MetadataManager |
 | `shared/validation/` | Validacion de configuracion y datasets |
 | `shared/analysis/` | Utilidades de analisis compartidas |
-| `shared/utils/` | Utilidades operativas: `ci_local.sh` (replica local del CI: lint, security, tests), `check_deployments.py`, `seed_protocol.py`, `build_cv_v2_datasets.py` (generador de datasets), `keep_awake.sh`/`keep_awake.ps1` (anti-suspension), `python_env.sh` (python del `.venv` + chequeo de entorno para los runners), `batch_control.sh` (codigo 75 y pausa `BATCH_COOLDOWN` de los runners) |
+| `shared/utils/` | Utilidades operativas: `ci_local.sh` (replica local del CI: lint, security, tests), `check_deployments.py`, `seed_protocol.py`, `analyze_helium_campaign.py` (analisis reproducible de la campana `gemini-helium`), `build_cv_v2_datasets.py` (generador de datasets), `keep_awake.sh`/`keep_awake.ps1` (anti-suspension), `python_env.sh` (python del `.venv` + chequeo de entorno para los runners), `batch_control.sh` (codigo 75 y pausa `BATCH_COOLDOWN` de los runners) |
 | `shared/cv_synth/` | Generador modular y reproducible de CVs sinteticos extensos. `reference_modelos_cv.txt` es el corpus de referencia estilistico |
 | `dspy_gepa_poc/` | Integracion DSPy + GEPA (configs, datasets, entry points) |
 | `gepa_standalone/` | GEPA puro sin DSPy (configs, datasets, prompts) |
@@ -108,7 +108,8 @@ Cada programa tiene un plan (diseno y `Run IDs`) y un analisis (resultados y dec
 | Analisis: blueprint 100% Gemini de las 4 etapas de `flujo_intents` (sin Anthropic, config `rule_zs_predict_v1`, estabilidad `N=3` y matriz de decision) | `docs/experiments/ANALISIS_EXPERIMENTOS_FLUJO_INTENTS_GEMINI_ONLY.md` |
 | Plan y analisis: `claude-fable-5-2` como profesor (`P1`..`P3`) y como modelo unico en `flujo_intents` (`S0`..`S3`) | `docs/experiments/EXPERIMENTOS_FABLE.md` |
 | Plan y analisis: campana RAG `v2`..`v5_rag` tras el fix `D-045` (sets ciegos `blind_v1`/`blind_v2`, diagnostico causal de pasos, 5 profesores en `v4`, plazos y `rag.json` en `v5`) | `docs/experiments/EXPERIMENTOS_RAG_V2_V5.md` |
-| Plan: caracterizacion de `gemini-helium` como `TASK` (`baseline_only`, `low`/`high`) y profesor (`H1`..`H6` + control simultaneo de tokens vs `4-hydrogen`) | `docs/experiments/PLAN_EXPERIMENTOS_HELIUM.md` |
+| Plan: caracterizacion de `gemini-helium` como `TASK` (`baseline_only`, `low`/`high`) y profesor (`H1`..`H6` + control simultaneo de tokens vs `4-hydrogen`, cerrado `$11.31 USD`) | `docs/experiments/PLAN_EXPERIMENTOS_HELIUM.md` |
+| Analisis: resultados descriptivos, desglose pensamiento/latencia (`FR-020`), control simultaneo vs `4-hydrogen` y recomendaciones de `gemini-helium` | `docs/experiments/ANALISIS_EXPERIMENTOS_HELIUM.md` |
 
 ### Specs e historial
 
