@@ -11,6 +11,24 @@ usada: `$8 / $40` por 1M de tokens (`shared/analysis/roi_calculator.py`).
 
 ## 1. Veredicto
 
+**Hallazgo transversal central (DSPy `triage_factibilidad` + GEPA `cv_triage_v3`, mismo
+estudiante `azure/gpt-4.1-mini`):** en ambas tareas, el baseline sin GEPA es indulgente y
+falla mas de la mitad de la clase de rechazo (`no_avanza` `48.3%`, `no_fit` `45.0%`). GEPA
+corrige de forma solida esa clase de rechazo (`93-97%` y `97-100%`), y el costo de esa
+correccion se paga en las clases intermedias / de paso (`avanza_con_redisenio`, `fit_medio`
+y `fit_alto`).
+
+| Afirmacion | Estado |
+|---|---|
+| GEPA mejora a `gpt-4.1-mini` en la clase de rechazo, en las dos tareas | **Solido** |
+| El costo se paga en la clase intermedia (y `fit_alto` en `sonnet-med`), en las dos tareas | **Solido** (hallazgo central) |
+| Un estudiante mas capaz (`flash-lite low`) rinde mas que GEPA sobre `gpt-4.1-mini` | **Solido** en `triage_factibilidad` |
+| GEPA nativo sobre `flash-lite` no se puede medir con el `train`/`val` actual | **Solido** (depende de `D-046`) |
+| `4-neon` es el mejor profesor en `cv_triage` | **No sostenido** (techo en `test=24` no ciego y saturado; requiere `D-048`) |
+| La transferencia `fable` + `flash-lite` (`93.5%`) es la mejor configuracion | **Prometedor** (`RUIDO`, `p=0.468`; confirmar en `blind_v2`, `I-003`) |
+
+Detalle por frente:
+
 1. **Como profesor en triage de factibilidad** el veredicto en exactitud global es
    `RUIDO`: no hay diferencia demostrable entre profesores ni en el `test=24` original ni
    en el set ciego `blind_v1` (rangos solapados; bootstrap pareado jerarquico `p >= 0.34`
@@ -36,6 +54,13 @@ usada: `$8 / $40` por 1M de tokens (`shared/analysis/roi_calculator.py`).
    en produccion por costo.
 5. **Como modelo unico en intake y triage** acierta 73 de 74 fichas, contra 72 de 74 de
    `gemini-3.5-flash-lite low`, que cuesta unas 60 veces menos. Con `0` `filtro_salida`.
+6. **Como profesor en `cv_triage_v3` (`gepa_standalone`, Fase 2, `T=azure/gpt-4.1-mini`)**
+   todos los profesores corrigen la ceguera del baseline en `no_fit` (`45% -> 97-100%`).
+   `gemini-4-neon` alcanzo techo (`100.0%` en `5/5` seeds, `$0.118/run`), seguido de
+   `4-carbon` (`95.0%`), `fable` (`92.5%`, `$0.325/run`) y `sonnet-5-5` (`87.5%`). Sin
+   embargo, el `test=24` actual no es ciego y esta saturado (lista casi literal de
+   excluyentes): ese techo NO sostiene un orden entre profesores ni ausencia de sobreajuste;
+   para comparar profesores en `cv_triage` hace falta un `cv_triage_blind_v1` (`D-048`).
 
 ## 2. Fable como profesor (`R=claude-fable-5-2 medium`, `LLM_MAX_TOKENS_REFLECTION=65536`)
 
@@ -152,6 +177,142 @@ Hallazgos y limitaciones (lectura neutral respecto al peso relativo de `C -> B` 
   mas capaz rinde mas que optimizar `gpt-4.1-mini` con GEPA si la tarea no esta atada a Azure;
   el experimento natural siguiente es probar GEPA sobre `flash-lite` para ver si aporta por
   encima de `91.11%` en frontera y `C-b` (`I-002` en `docs/IDEAS.md`).
+
+### P3-flashlite (`I-002`) — GEPA nativo y transferencia sobre `gemini-3.5-flash-lite low` (`blind_v1`, 2026-12-18)
+
+Para responder si GEPA agrega senal por encima del `91.11%` baseline de `gemini-3.5-flash-lite
+low` (`SD 1.24`, `$0.025/run`), se corrieron: (a) un preflight sobre `train` (`36`) y `val`
+(`24`) originales mas un control `effort=medium` sin GEPA (`n=1`); (b) **GEPA nativo** sobre
+`flujo_intents_triage_factibilidad.yaml` con `T=gemini/gemini-3.5-flash-lite (low)` (`3` seeds
+con `R=gemini/gemini-4-carbon medium` y `3` seeds con `R=anthropic/claude-fable-5-2 medium`,
+`LLM_MAX_TOKENS_REFLECTION=65536`); y (c) **transferencia sin reentrenar** aplicando sobre
+`flash-lite low` `3` prompts congelados de `4-carbon` (`200054`, `200831`, `201627`) y `3` de
+`fable` (`101920`, `103749`, `104754`) entrenados originalmente para `gpt-4.1-mini`.
+
+Gasto total: `$1.43 USD` (`$0.91` en las 6 optimizaciones nativas + `$0.52` en 13 evaluaciones;
+`0` `NE`, `0` errores). Los JSONs locales (no versionados por `.gitignore`) viven en
+`dspy_gepa_poc/results/baselines/factibilidad_flashlite_i002/`. Run IDs nativos: `f1f75145`,
+`410154f4`, `060d4cd5` (`4-carbon`); `216a85da`, `f060b1a3`, `78dff005` (`fable`).
+
+- **Preflight original:** `flash-lite low` marco `91.67%` en `train` (`33/36`: 2 errores
+  `B -> C` y 1 `C -> B`) y `95.83%` en `val` (`23/24`: 1 error `C -> B`).
+- **Resultados en los 36 casos principales de `blind_v1`** (sin `BLD-FAC-05`):
+
+| Brazo (estudiante `gemini-3.5-flash-lite`) | n | Acc (36) | SD | Rango `[min..max]` | Macro-F1 | Core (19) | Front (17) | Rec A | Rec B | Rec C | `C-b` front | Par `tarjeta` | Chg |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| `baseline:flashlite_low` (ref. P3-blind) | 5 | 91.11% | 1.24 | `[88.89..91.67]` | 91.24% | 97.89% | 83.53% | 91.7% | 93.3% | 88.3% | 50.0% | `3/5` | - |
+| `baseline:flashlite_medium` (`$0.074/run`) | 1 | 91.67% | - | `[91.67..91.67]` | 91.82% | 94.74% | 88.24% | 91.7% | 100.0% | 83.3% | 50.0% | `0/1` | - |
+| GEPA nativo `R=4-carbon` | 3 | 91.67% | 2.78 | `[88.89..94.44]` | 91.84% | 94.74% | 88.24% | 88.9% | 100.0% | 86.1% | 66.7% | `3/3` | `0/3` |
+| GEPA nativo `R=fable` | 3 | 91.67% | 0.00 | `[91.67..91.67]` | 91.71% | 94.74% | 88.24% | 94.4% | 97.2% | 83.3% | 50.0% | `2/3` | `1/3` |
+| Transferencia `4-carbon` (prompts de `4.1-mini`) | 3 | 88.89% | 2.78 | `[86.11..91.67]` | 88.64% | 98.25% | 78.43% | 69.4% | 97.2% | 100.0% | 100.0% | `3/3` | - |
+| Transferencia `fable` (prompts de `4.1-mini`) | 3 | **93.52%** | 1.60 | `[91.67..94.44]` | **93.54%** | **100.00%** | 86.27% | 86.1% | **100.0%** | 94.4% | 66.7% | `2/3` | - |
+
+- **Advertencia metodologica sobre reutilizacion de `blind_v1`:** entre P3-blind y
+  P3-flashlite ya se evaluaron unos `13` brazos distintos sobre `blind_v1` (profesores,
+  controles de esfuerzo y transferencias). Cada seleccion hecha mirandolo lo convierte
+  progresivamente en un set de desarrollo. Cualquier decision de adopcion (p. ej. llevar la
+  transferencia `fable` + `flash-lite` a produccion) MUST confirmarse antes sobre un set
+  nuevo no mirado (`blind_v2`, p. ej. 24 casos; `I-003` en `docs/IDEAS.md`), ya que los
+  maximos medidos en `blind_v1` son optimistas por seleccion.
+
+- **Veredicto `I-002`:**
+  1. **GEPA nativo sobre `flash-lite low` no es medible con este `train`/`val` (`TECHO` /
+     `RUIDO`, `+0.56 pp`, `p >= 0.85`):** en `5/6` corridas (`3/3` `4-carbon` y `2/3` `fable`)
+     el prompt no cambio (`1122` chars) porque `val` (`95.83-100%`) y los minibatches
+     perfectos descartados (`skip_perfect_score`) dejan sin senal al optimizador. La unica
+     corrida que muto (`78dff005`, `5,993` chars) dio exactamente `91.67%` en `blind_v1`
+     (`frontera 94.12%`, `core 89.47%`). Es un resultado sobre los datos, no sobre GEPA:
+     medir GEPA sobre `flash-lite` depende de curar `train`/`val` (`D-046`).
+  2. **Subir `effort` a `medium` sin GEPA** cuesta `3x` (`$0.074` vs `$0.025/run`) y no
+     mueve el resultado (`91.67%`, sigue fallando `BLD-FAC-06`, `19` y `34`).
+  3. **Transferencia `fable` (`93.52%`, prometedor pero `RUIDO`):** `xfer_fable` marco el
+     promedio mas alto de la serie (`103749` y `104754` en `34/36 = 94.44%`: `100%` core,
+     `100%` B y `100%` C, fallando solo `BLD-FAC-02` y `BLD-FAC-06` en `A-frontera`), pero
+     frente a `baseline:flashlite_low` sigue dentro del ruido (`+2.41 pp`, `IC95 [-3.89,
+     +9.44]`, `p = 0.468`, `n=3`) y requiere confirmacion en `blind_v2` (`I-003`). Que esos
+     mismos prompts pasen de `70%` a `100%` de recall en `B` (36/36, pasando `BLD-FAC-14` y
+     `23`) sobre `flash-lite` es **consistente con** una interaccion prompt-estudiante (no
+     prueba concluyente, ya que al cambiar el estudiante cambian a la vez el prompt efectivo y
+     su interpretacion).
+  4. **Validacion del diseno de `blind_v1` (atajo destapado en `xfer_carbon`):** los 3
+     prompts congelados de `4-carbon` llevaron `C` a `100%` (`+11.67 pp`, `p = 0.039` nominal),
+     pero degradaron `A` a `69.4%` empujando a `B` exactamente los 4 casos `A humano=no`
+     (`BLD-FAC-02`, `06`, `17`, `25`). Es el atajo `"sin humano -> redisenio"` que `blind_v1`
+     fue disenado para detectar: en `gpt-4.1-mini` quedaba tapado (`A = 98.3%`), mientras
+     `flash-lite`, que aplica el prompt mas al pie de la letra, lo destapa.
+
+### P4 — `cv_triage_v3.yaml` (`gepa_standalone`, Fase 2, `T=azure/gpt-4.1-mini`, `budget=60`, 2026-12-18)
+
+Evaluacion en el segundo framework (`gepa_standalone`, extractor sobre CVs extensos y ruidosos,
+`train=18 / val=15 / test=24` balanceados `8/8/8`, baseline sin techo `~78%` val / `81.7%` test)
+contra la referencia ya existente en el mismo stack (`gepa=0.1.4`): `claude-sonnet-5-5 medium`
+(`n=29`) y `high` (`n=5`). Se corrieron `5` seeds unicas de `gemini-4-neon medium`, `5` de
+`gemini-4-carbon medium` y `5` de `claude-fable-5-2 medium` (`LLM_MAX_TOKENS_REFLECTION=65536`;
+costo entrenamiento `$2.88 USD`), mas una re-evaluacion uniforme caso a caso en `test=24` sobre
+la poblacion completa de todos los brazos (`54` JSONs: `5` baselines + **`29/29`** `sonnet-med`
++ `5` `sonnet-high` + `5` `4-neon` + `5` `4-carbon` + `5` `fable`; `$0.81 USD`, `0` `NE`, `0`
+etiquetas invalidas). Los JSONs en `gepa_standalone/results/baselines/cv_triage_v3_fase2/` y
+las carpetas de `runs/` son **insumos locales no versionados** (`.gitignore`), reproducibles con
+los Run IDs y:
+
+```bash
+python -m gepa_standalone.scripts.analyze_cv_triage_teachers --bootstrap-reps 10000 --seed 42
+```
+
+- **Run IDs nuevos (2026-12-18):**
+  - `4-neon`: `2602846f`, `a9bfceaf`, `5d68bf9c`, `255761d8`, `cc27d6c3`
+  - `4-carbon`: `dfad464b`, `96cb3373`, `d5102e52`, `4f1297b9`, `ae45f75c`
+  - `fable`: `f107084a`, `943c5a14`, `36ee8fff`, `ab73b698`, `5ad07c4e`
+
+Resumen completo en CSV/`run.json` (`gepa=0.1.4`, `T=azure/gpt-4.1-mini`):
+
+| Profesor (`effort`) | n | Base (val) | Opt (val) | Rob (test) | SD | Rango `[min..max]` | Gap val-test | `24/24` | Chg | `tok/call` | $/run |
+|---|---:|---:|---:|---:|---:|---|---:|---|---|---:|---:|
+| `gemini-4-neon` (`medium`) | 5 | 77.3% | 100.0% | 100.0% | 0.00 | `[100.0..100.0]` | `+0.0` | 5/5 | `5/5` | 2,864 | `$0.118` |
+| `gemini-4-carbon` (`medium`) | 5 | 78.7% | 94.7% | 95.0% | 5.43 | `[87.5..100.0]` | `-0.3` | 2/5 | `5/5` | 3,049 | `$0.133` |
+| `claude-fable-5-2` (`medium`, `always`) | 5 | 77.3% | 97.3% | 92.5% | 6.85 | `[83.3..100.0]` | `+4.8` | 1/5 | `5/5` | 2,799 | `$0.325` |
+| `claude-sonnet-5-5` (`medium`, ref.) | 29 | 77.7% | 96.8% | 87.5% | 7.72 | `[70.8..100.0]` | `+9.3` | 3/29 | `28/29` | 1,428 | `$0.087` |
+| `claude-sonnet-5-5` (`high`, ref.) | 5 | 78.7% | 98.7% | 87.5% | 6.59 | `[79.2..95.8]` | `+11.2` | 0/5 | `5/5` | 2,416 | `$0.111` |
+
+Re-evaluacion uniforme caso a caso en `test=24` (misma poblacion completa en todos los brazos,
+incluidos los `29/29` de `sonnet-med`):
+
+| Grupo | n | Acc (24) | SD | Rango `[min..max]` | Macro-F1 | `fit_alto` | `fit_medio` | `no_fit` |
+|---|---:|---:|---:|---|---:|---:|---:|---:|
+| `baseline:gpt41mini` (sin GEPA) | 5 | 81.67% | 2.28 | `[79.2..83.3]` | 80.10% | 100.0% | 100.0% | 45.0% |
+| `teacher:sonnet-med` | 29 | 88.07% | 8.16 | `[66.7..100.0]` | 87.58% | 73.3% | 93.5% | 97.4% |
+| `teacher:sonnet-high` | 5 | 87.50% | 6.59 | `[79.2..95.8]` | 87.38% | 85.0% | 77.5% | 100.0% |
+| `teacher:4-neon` | 5 | 100.00% | 0.00 | `[100.0..100.0]` | 100.00% | 100.0% | 100.0% | 100.0% |
+| `teacher:4-carbon` | 5 | 95.00% | 5.43 | `[87.5..100.0]` | 94.90% | 95.0% | 90.0% | 100.0% |
+| `teacher:fable` | 5 | 94.17% | 4.75 | `[87.5..100.0]` | 94.04% | 95.0% | 87.5% | 100.0% |
+
+Hallazgos y limitaciones de P4:
+
+- **Lo que si se sostiene (GEPA contra baseline indulgente):** `baseline:gpt41mini` falla mas
+  de la mitad de `no_fit` (`45.0%`), y todos los profesores lo elevan a `97.4-100.0%`. En
+  exactitud global contra el baseline (`81.67%`), `4-neon` logra `+18.33 pp` (`IC95 [+4.17,
+  +34.17]`, `p = 0.003`, `p_holm = 0.014`, rangos disjuntos). El costo de esa correccion
+  vuelve a pagarse en las clases de paso/intermedia: `sonnet-med` (`29/29`) degrada `fit_alto`
+  a `73.3%` (`test:5`, `test:0`, `test:1`), `sonnet-high` degrada `fit_medio` a `77.5%`
+  (`test:11`, `test:15`), y `fable` / `4-carbon` ceden en `fit_medio` (`87.5%` / `90.0%`).
+- **Lo que NO se sostiene (`4-neon` en techo de un test no ciego y saturado):** aunque en
+  este `test=24` `4-neon` marca `120/120` y supera a `sonnet-med` (`+11.93 pp`, `p_holm =
+  0.000`) y `sonnet-high` (`+12.50 pp`, `p_holm = 0.048`; sin diferencias significativas frente
+  a `4-carbon` `p_holm = 0.545` ni `fable` `p_holm = 0.210`), el `test=24` de `cv_triage_v3`
+  **no es un set ciego nuevo** y la tarea se comporta como una lista explicita de requisitos
+  excluyentes (las justificaciones dicen literalmente `"Cumple todos los excluyentes: ..."`).
+  Un prompt que copie bien esa lista llega al `100%` sin juicio: un `gap = 0.0` con test en
+  techo NO demuestra ausencia de sobreajuste ni sostiene que `4-neon` sea mejor profesor
+  (como antecedente directo, `sonnet-high` `09251b99` saco `100%` en el `test=24` viejo de
+  factibilidad y cayo a `75%` en `blind_v1`).
+- **Por que difieren las dos tareas:** `triage_factibilidad` exige juicio sobre reversibilidad
+  e impacto, mientras `cv_triage_v3` exige aplicar una lista de excluyentes y su test actual
+  esta saturado — miden cosas distintas. Para afirmar algo sobre profesores en `cv_triage`
+  falta un `cv_triage_blind_v1` con casos frontera en `fit_medio` y requisitos excluyentes a
+  inferir del texto (`D-048`).
+- **Replicacion del control `effort=high`:** por segunda tarea consecutiva, subir `sonnet-5-5`
+  a `effort=high` no mejoro robustez (`87.5%` vs `88.1%`, `p_holm = 1.000`) y agravo el gap
+  `val-test` (`+11.2` vs `+9.3 pp`).
 
 ### P1 — `text_to_sql.yaml`, `T=claude-haiku-5-5 low`, `budget=80`
 

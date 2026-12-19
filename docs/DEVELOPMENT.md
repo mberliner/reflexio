@@ -86,6 +86,7 @@ python -m dspy_gepa_poc.scripts.dryrun_config --config <yaml>
 python -m dspy_gepa_poc.scripts.baseline_only --config <yaml>   # opcional: --split train|val|test, --output <json>, --program <json>, --dataset <csv>
 python -m dspy_gepa_poc.scripts.analyze_factibilidad_blind      # analisis reproducible del set ciego triage_factibilidad (bootstrap pareado)
 python -m gepa_standalone.scripts.baseline_only --config <yaml>   # idem para gepa_standalone; ademas --split train, --prompt <txt|json>, --dataset <csv>
+python -m gepa_standalone.scripts.analyze_cv_triage_teachers      # analisis reproducible de profesores en cv_triage_v3 (bootstrap + Holm)
 python -m shared.utils.check_deployments
 ```
 

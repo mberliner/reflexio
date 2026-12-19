@@ -287,7 +287,8 @@ def hierarchical_paired_bootstrap(
     wins_a = sum(1 for i in range(nc) if mean_a[i] > mean_b[i])
     ties = nc - wins_b - wins_a
 
-    rng = random.Random(seed)  # nosec B311 - remuestreo estadistico determinista
+    # Remuestreo estadistico determinista (no criptografico).
+    rng = random.Random(seed)  # nosec B311
     diffs_case: list[float] = []
     diffs_hier: list[float] = []
     for _ in range(n_reps):
