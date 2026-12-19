@@ -105,6 +105,7 @@ def _write_output(
     fields = [o["name"] for o in outputs]
     model = orchestrator.task_config.model
     usage = get_tracker().snapshot()
+    telemetry = get_tracker().telemetry_snapshot()
     payload = {
         "case": orchestrator.config.raw_config["case"]["name"],
         "dataset": orchestrator.config.raw_config.get("data", {}).get("csv_filename", ""),
@@ -112,6 +113,7 @@ def _write_output(
         "task_model": model,
         "task_params": orchestrator.task_config.effective_params(),
         "usage": usage,
+        "telemetry": telemetry,
         # Solo corre la tarea: los demas roles no tienen tokens que costear.
         "cost_usd": cost_from_usage(usage, model, model),
         "splits": {

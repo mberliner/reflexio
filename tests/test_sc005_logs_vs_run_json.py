@@ -445,6 +445,7 @@ TOP_LEVEL_KEYS = {
     "metrics",
     "paired_delta",
     "frameworks",
+    "telemetry",  # SPEC-125 FR-020
 }
 
 

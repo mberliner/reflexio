@@ -176,6 +176,7 @@ class UniversalOptimizer:
             usage=usage,
             status="aborted",
             failures=get_failure_tracker().snapshot(),
+            telemetry=get_tracker().telemetry_snapshot(),
         )
 
     def build_llm_configs(self):
@@ -747,6 +748,7 @@ class UniversalOptimizer:
             failures=get_failure_tracker().snapshot(),
             metrics=metrics_coverage(self.metric_summaries),
             paired_delta=delta.to_dict() if delta is not None else None,
+            telemetry=get_tracker().telemetry_snapshot(),
         )
 
         # Log to master CSV (real tokens + cost; European comma decimal)

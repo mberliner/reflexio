@@ -185,6 +185,16 @@ resto; forma parte de la clave de comparabilidad (`docs/PROTOCOLO_N_SEEDS.md`).
 `max_tokens` reportan el valor efectivo de sus llamadas. `run.json` de corridas
 anteriores conserva el formato de 3 claves. `metricas_optimizacion.csv` no cambia.
 
+**Telemetria aditiva por llamada (SPEC-125 FR-020):** `run.json` (y los JSON de
+`baseline_only.py` en ambos subproyectos) incluyen la clave aditiva `telemetry`
+por rol (`task`, `reflection`, `judge`) sin alterar `usage` ni `cost_usd`:
+`calls`, `reasoning_tokens` (de `completion_tokens_details.reasoning_tokens` si
+el proveedor/LiteLLM lo expone), `reasoning_zero_calls` (llamadas con `0` o
+`null`), `retries` (reintentos separados de la latencia), `latencies_s`
+(duracion de cada intento HTTP exitoso, excluyendo `BATCH_COOLDOWN` y backoffs),
+`latency_mean_s`, `latency_p50_s` y `latency_p95_s`. `run.json` anteriores no
+la tienen.
+
 **Versiones de librerias (SPEC-100 FR-009):** `run.json` guarda en `frameworks`
 las versiones de `dspy`, `gepa`, `litellm` y `openai` de esa corrida (Nivel 1 solo
 guarda las actuales y se sobrescribe). La misma informacion va a la columna

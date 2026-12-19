@@ -17,8 +17,9 @@ the shared instance. Entry points are expected to ``reset()`` at the
 start of a run and ``snapshot()`` at the end.
 """
 
+import math
 import threading
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 _BUCKETS = ("task", "reflection", "judge")
 
@@ -34,6 +35,34 @@ class UsageBucket:
     @property
     def total_tokens(self) -> int:
         return self.prompt_tokens + self.completion_tokens
+
+
+@dataclass
+class TelemetryBucket:
+    """Additive per-call telemetry for a single role (SPEC-125 FR-020)."""
+
+    calls: int = 0
+    reasoning_tokens: int = 0
+    reasoning_zero_calls: int = 0
+    retries: int = 0
+    latencies_s: list[float] = field(default_factory=list)
+
+
+def _percentile(sorted_values: list[float], pct: float) -> float | None:
+    """Linear-interpolated percentile over a pre-sorted non-empty list."""
+    if not sorted_values:
+        return None
+    if len(sorted_values) == 1:
+        return round(sorted_values[0], 4)
+    pos = (len(sorted_values) - 1) * pct / 100.0
+    lo = math.floor(pos)
+    hi = math.ceil(pos)
+    val = sorted_values[lo] + (sorted_values[hi] - sorted_values[lo]) * (pos - lo)
+    return round(val, 4)
+
+
+def _new_telemetry_buckets() -> dict[str, TelemetryBucket]:
+    return {name: TelemetryBucket() for name in _BUCKETS}
 
 
 def _normalize_role(role: str) -> str:
@@ -56,11 +85,13 @@ class UsageTracker:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._buckets = _new_buckets()
+        self._telemetry = _new_telemetry_buckets()
 
     def reset(self) -> None:
         """Clear all accumulated usage (call at the start of a run)."""
         with self._lock:
             self._buckets = _new_buckets()
+            self._telemetry = _new_telemetry_buckets()
 
     def record(self, role: str, prompt_tokens: int, completion_tokens: int) -> None:
         """Add a single call's token counts to the appropriate bucket."""
@@ -70,6 +101,27 @@ class UsageTracker:
             bucket.calls += 1
             bucket.prompt_tokens += int(prompt_tokens or 0)
             bucket.completion_tokens += int(completion_tokens or 0)
+
+    def record_telemetry(
+        self,
+        role: str,
+        reasoning_tokens: int | None,
+        *,
+        latency_s: float | None = None,
+        retries: int = 0,
+    ) -> None:
+        """Add per-call reasoning tokens, successful attempt latency and retry count."""
+        bucket_name = _normalize_role(role)
+        with self._lock:
+            bucket = self._telemetry[bucket_name]
+            bucket.calls += 1
+            if reasoning_tokens is not None and int(reasoning_tokens) > 0:
+                bucket.reasoning_tokens += int(reasoning_tokens)
+            else:
+                bucket.reasoning_zero_calls += 1
+            if latency_s is not None:
+                bucket.latencies_s.append(round(float(latency_s), 4))
+            bucket.retries += max(0, int(retries))
 
     def snapshot(self) -> dict:
         """Return a serializable snapshot of accumulated usage.
@@ -87,6 +139,27 @@ class UsageTracker:
             snap = {name: asdict(self._buckets[name]) for name in _BUCKETS}
             total = sum(self._buckets[name].total_tokens for name in _BUCKETS)
         snap["total_tokens"] = total
+        return snap
+
+    def telemetry_snapshot(self) -> dict:
+        """Return additive per-role reasoning and pure-call latency telemetry."""
+        with self._lock:
+            snap = {}
+            for name in _BUCKETS:
+                b = self._telemetry[name]
+                lats = list(b.latencies_s)
+                sorted_lats = sorted(lats)
+                mean_s = round(sum(sorted_lats) / len(sorted_lats), 4) if sorted_lats else None
+                snap[name] = {
+                    "calls": b.calls,
+                    "reasoning_tokens": b.reasoning_tokens,
+                    "reasoning_zero_calls": b.reasoning_zero_calls,
+                    "retries": b.retries,
+                    "latencies_s": lats,
+                    "latency_mean_s": mean_s,
+                    "latency_p50_s": _percentile(sorted_lats, 50.0),
+                    "latency_p95_s": _percentile(sorted_lats, 95.0),
+                }
         return snap
 
 
@@ -128,7 +201,43 @@ def extract_usage(response) -> tuple[int, int]:
     return int(_get(usage, "prompt_tokens") or 0), int(_get(usage, "completion_tokens") or 0)
 
 
+def extract_reasoning_tokens(response) -> int | None:
+    """Extract `completion_tokens_details.reasoning_tokens` when exposed by LiteLLM."""
+    usage = getattr(response, "usage", None)
+    if usage is None and isinstance(response, dict):
+        usage = response.get("usage")
+    if usage is None:
+        return None
+    details = (
+        usage.get("completion_tokens_details")
+        if isinstance(usage, dict)
+        else getattr(usage, "completion_tokens_details", None)
+    )
+    if details is None:
+        return None
+    value = (
+        details.get("reasoning_tokens")
+        if isinstance(details, dict)
+        else getattr(details, "reasoning_tokens", None)
+    )
+    if value is None:
+        return None
+    return int(value)
+
+
 def record_usage(role: str, response) -> None:
     """Extract usage from a response and record it under the given role."""
     prompt_tokens, completion_tokens = extract_usage(response)
     _tracker.record(role, prompt_tokens, completion_tokens)
+
+
+def record_telemetry(
+    role: str,
+    response,
+    *,
+    latency_s: float | None = None,
+    retries: int = 0,
+) -> None:
+    """Extract reasoning tokens and record call telemetry under the given role."""
+    reasoning_tokens = extract_reasoning_tokens(response)
+    _tracker.record_telemetry(role, reasoning_tokens, latency_s=latency_s, retries=retries)

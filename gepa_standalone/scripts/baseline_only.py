@@ -128,6 +128,7 @@ def _write_output(
 ) -> float:
     """Escribe modelos, prompt, uso, costo y respuestas por caso; devuelve el costo."""
     usage = {k: v for k, v in get_tracker().snapshot().items() if k != "reflection"}
+    telemetry = {k: v for k, v in get_tracker().telemetry_snapshot().items() if k != "reflection"}
     task, judge = optimizer.task_config, optimizer.judge_config
     adapter = optimizer.adapter
     models = {"task": task.effective_params(adapter.task_max_tokens)}
@@ -145,6 +146,7 @@ def _write_output(
         "eval_repeats": repeats,
         "completed": completed,
         "usage": usage,
+        "telemetry": telemetry,
         "cost_usd": cost,
         "splits": splits,
     }

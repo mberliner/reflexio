@@ -993,6 +993,7 @@ _GEMINI_PRICES = {
     "gemini-4-hydrogen": (1.50, 7.50),
     "gemini-4-neon": (3.00, 15.00),
     "gemini-4-carbon": (4.00, 20.00),
+    "gemini-helium": (1.50, 7.50),
 }
 
 

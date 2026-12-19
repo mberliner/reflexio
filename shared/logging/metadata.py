@@ -316,6 +316,7 @@ class MetadataManager:
         failures: dict[str, Any] | None = None,
         metrics: dict[str, Any] | None = None,
         paired_delta: dict[str, Any] | None = None,
+        telemetry: dict[str, Any] | None = None,
     ) -> Path:
         """
         Write run-level metadata (run.json) to the run directory.
@@ -368,6 +369,8 @@ class MetadataManager:
             data["paired_delta"] = paired_delta
         if usage is not None:
             data["usage"] = usage
+        if telemetry is not None:
+            data["telemetry"] = telemetry
 
         payload = json.dumps(data, indent=2)
         run_dir.mkdir(parents=True, exist_ok=True)

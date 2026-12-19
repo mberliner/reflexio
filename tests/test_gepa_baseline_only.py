@@ -70,6 +70,12 @@ def test_both_splits_with_repeats_and_output(judge_scores, tmp_path):
     assert len(data["splits"]["val"]["cases"]) == 10 * 3
     assert len(data["splits"]["test"]["cases"]) == 20 * 3
     assert data["usage"]["judge"]["calls"] == 90
+    assert "telemetry" in data
+    assert "reflection" not in data["telemetry"]
+    assert data["telemetry"]["task"]["calls"] == 90
+    assert data["telemetry"]["judge"]["calls"] == 90
+    assert len(data["telemetry"]["task"]["latencies_s"]) == 90
+    assert data["telemetry"]["task"]["latency_p95_s"] is not None
     assert data["cost_usd"] > 0
     assert set(data["models"]) == {"task", "judge"}
     assert "reflection" not in data["usage"]

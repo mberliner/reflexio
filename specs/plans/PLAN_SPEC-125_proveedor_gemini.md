@@ -107,8 +107,12 @@ SPEC-115 `active`.
   y `FRAMEWORK_PACKAGES` de `shared/logging/metadata.py` no es comparacion. El
   test MUST pasar sobre el codigo al terminar la fase 2 (no se escribe para
   fallar con lecturas legitimas).
-- D4 Regla de generacion: una sola expresion regular privada en `gemini.py`; las
-  excepciones de la spec son un dict privado por ID exacto.
+- D4 Regla de generacion y modelos nombrados (enmendado 2026-12-19, iteracion 6):
+  una sola expresion regular privada en `gemini.py` para generaciones numeradas;
+  `_NAMED_MODELS` es un dict privado por ID exacto para modelos sin numero de
+  generacion (p. ej. `gemini-helium`), consultado antes de la regex y despues de
+  descartar `-latest` y variantes excluidas; `_EXCEPTIONS` es un dict privado
+  por ID exacto que corrige solo desviaciones dentro de una generacion numerada.
 
 - D5 Pedido final del engine de DSPy (FR-003, FR-004, FR-008 en todos los
   caminos). `dspy.Predict` con `n > 1` fija `temperature=0.7` por llamada
@@ -129,11 +133,12 @@ SPEC-115 `active`.
     `_REGISTERED` (`normalize_model_id` quita tambien `gemini/`).
   - Clasificacion del ID sin prefijo, en este orden: termina en `-latest` ->
     fuera de las reglas, alias movil; variante excluida (`-live`, `-image`,
-    `-tts`, `-audio` al final, o `-live-` en el medio) -> fuera; la regex de D4
-    `^gemini-(?P<major>\d+)(?:\.(?P<minor>\d+))?-(?P<variant>.+)$` con 2.5 ->
-    "2.5", con `major >= 3` -> "3+"; todo lo demas (1.x, 2.0, `gemini-pro`,
-    mayusculas) -> fuera. Despues, la excepcion por ID exacto pisa los campos que
-    difieren.
+    `-tts`, `-audio` al final, o `-live-` en el medio) -> fuera; coincidencia
+    exacta en `_NAMED_MODELS` (p. ej. `gemini-helium`) -> sus reglas; la regex
+    de D4 `^gemini-(?P<major>\d+)(?:\.(?P<minor>\d+))?-(?P<variant>.+)$` con
+    2.5 -> "2.5", con `major >= 3` -> "3+"; todo lo demas (1.x, 2.0,
+    `gemini-pro`, mayusculas) -> fuera. Despues, la excepcion por ID exacto
+    (`_EXCEPTIONS`) pisa los campos que difieren dentro de la generacion.
   - Reglas como dataclass privada congelada: `sends_temperature`, `efforts`
     (tupla en orden canonico), traduccion (2.5: `thinkingBudget` low 1024, medium
     4096, high 8192; 3+: `thinkingLevel` con el nombre), `default_on` (True salvo

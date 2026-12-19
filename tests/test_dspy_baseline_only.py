@@ -90,6 +90,17 @@ def test_run_baseline_loads_saved_program_and_custom_dataset(monkeypatch, tmp_pa
     payload = json.loads(out_path.read_text(encoding="utf-8"))
     assert payload["dataset"] == BLIND_CSV
     assert payload["program"] == str(prog_path)
+    assert "telemetry" in payload
+    assert set(payload["telemetry"]["task"]) >= {
+        "calls",
+        "reasoning_tokens",
+        "reasoning_zero_calls",
+        "retries",
+        "latencies_s",
+        "latency_mean_s",
+        "latency_p50_s",
+        "latency_p95_s",
+    }
     assert payload["splits"]["test"]["ratio"] == "37/37"
     cases = payload["splits"]["test"]["cases"]
     assert len(cases) == 37

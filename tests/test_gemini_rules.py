@@ -32,22 +32,30 @@ GEN_3_PREVIEW = ("gemini-3.1-pro-preview", False, ("low", "medium", "high"))
 GEN_4 = ("gemini-4-carbon", False, ("low", "medium", "high"))
 NEON = ("gemini-4-neon", False, ("low", "medium", "high", "xhigh"))
 HYDROGEN = ("gemini-4-hydrogen", False, ("low", "medium", "high", "xhigh"))
+HELIUM = ("gemini-helium", False, ("low", "medium", "high", "xhigh"))
 FLASH_25 = ("gemini-2.5-flash", True, ("low", "medium", "high"))
 LITE_25 = ("gemini-2.5-flash-lite", True, ("low", "medium", "high"))
 
-ACTIVE_BY_DEFAULT = [GEN_2_5, GEN_3, GEN_3_PREVIEW, GEN_4, NEON, HYDROGEN, FLASH_25]
+ACTIVE_BY_DEFAULT = [GEN_2_5, GEN_3, GEN_3_PREVIEW, GEN_4, NEON, HYDROGEN, HELIUM, FLASH_25]
 ALL_RULE_MODELS = [*ACTIVE_BY_DEFAULT, LITE_25]
 OUTSIDE_RULES = [
     "gemini-flash-latest",
+    "gemini-helium-latest",
     "gemini-2.0-flash",
     "gemini-1.5-pro",
     "gemini-pro",
     "gemini-3.1-flash-lite-image",
+    "gemini-helium-image",
     "gemini-2.5-flash-live",
     "gemini-3-flash-live-preview",
+    "gemini-helium-live",
+    "gemini-helium-live-preview",
     "gemini-2.5-flash-preview-tts",
+    "gemini-helium-tts",
     "gemini-3-flash-audio",
+    "gemini-helium-audio",
     "Gemini-3.8-Flash",
+    "Gemini-Helium",
 ]
 
 
@@ -203,7 +211,7 @@ class TestGetLmFunction:
 
 
 class TestCallLlm:
-    @pytest.mark.parametrize(("model", "sends_temp", "efforts"), [GEN_2_5, GEN_3, NEON])
+    @pytest.mark.parametrize(("model", "sends_temp", "efforts"), [GEN_2_5, GEN_3, NEON, HELIUM])
     def test_overrides_then_constraints(
         self, capture_gemini_send, gemini_env, model, sends_temp, efforts
     ):
@@ -286,7 +294,7 @@ def _predict(capture, config: LLMConfig, n: int | None = None) -> None:
 
 
 class TestDspyPredict:
-    @pytest.mark.parametrize(("model", "sends_temp", "efforts"), [GEN_2_5, GEN_3, HYDROGEN])
+    @pytest.mark.parametrize(("model", "sends_temp", "efforts"), [GEN_2_5, GEN_3, HYDROGEN, HELIUM])
     def test_predict_follows_rules(self, capture_gemini_send, model, sends_temp, efforts):
         _predict(capture_gemini_send, _cfg(model))
 
@@ -413,8 +421,36 @@ class TestStructuredOutput:
             assert dspy.Predict(_QA)(question="q").answer == "x"
 
         generation = _generation_config(capture_gemini_send)
+        assert "temperature" not in generation
         assert generation["response_mime_type"] == "application/json"
         assert generation["response_json_schema"]["required"] == ["answer"]
+
+    def test_json_adapter_named_model_builds_valid_request_without_litellm_queries(
+        self, capture_gemini_send, monkeypatch
+    ):
+        """En LiteLLM 1.108.5, `supports_response_json_schema` exige digito de
+        generacion (D-049): para `gemini-helium` envia `response_mime_type=application/json`
+        e inyecta el esquema en `contents` (o `response_json_schema` si LiteLLM se actualiza),
+        sin consultar el mapa remoto y sin enviar `temperature`."""
+
+        def _fail(*args, **kwargs):
+            raise AssertionError("las capacidades salen del perfil, no de LiteLLM")
+
+        monkeypatch.setattr(litellm, "supports_response_schema", _fail)
+        monkeypatch.setattr(litellm, "supports_reasoning", _fail)
+        capture_gemini_send.response_body = _ok_body('{"answer": "x"}')
+        lm = _cfg("gemini-helium", temperature=0.1, effort="low").get_dspy_lm()
+        with dspy.context(lm=lm, adapter=dspy.JSONAdapter()):
+            assert dspy.Predict(_QA)(question="q").answer == "x"
+
+        sent_body = capture_gemini_send.requests[-1]["body"]
+        generation = sent_body["generationConfig"]
+        assert "temperature" not in generation
+        assert generation["response_mime_type"] == "application/json"
+        assert generation["thinkingConfig"] == _level("low")
+        has_native = generation.get("response_json_schema", {}).get("required") == ["answer"]
+        has_prompt_schema = "Use this JSON schema:" in json.dumps(sent_body["contents"])
+        assert has_native or has_prompt_schema
 
     def test_capabilities_by_generation(self):
         from shared.llm.providers import profile_for
@@ -465,13 +501,14 @@ class TestInvalidCombinations:
             ("gemini-3.1-pro-preview", "max"),
             ("gemini-4-neon", "max"),
             ("gemini-4-hydrogen", "max"),
+            ("gemini-helium", "max"),
             ("gemini-2.5-flash", "max"),
         ],
     )
     def test_effort_not_accepted(self, model, effort) -> None:
         accepted = (
             ["low", "medium", "high", "xhigh"]
-            if model in ("gemini-4-neon", "gemini-4-hydrogen")
+            if model in ("gemini-4-neon", "gemini-4-hydrogen", "gemini-helium")
             else ["low", "medium", "high"]
         )
         _assert_invalid(
@@ -482,7 +519,9 @@ class TestInvalidCombinations:
             accepted=accepted,
         )
 
-    @pytest.mark.parametrize("model", ["gemini-2.5-pro", "gemini-3.8-flash", "gemini-4-neon"])
+    @pytest.mark.parametrize(
+        "model", ["gemini-2.5-pro", "gemini-3.8-flash", "gemini-4-neon", "gemini-helium"]
+    )
     def test_off_not_supported(self, model) -> None:
         _assert_invalid(
             _cfg(model, thinking="off"),
@@ -728,3 +767,105 @@ class TestProfileProperties:
         from shared.llm.providers import profile_for
 
         assert profile_for("gemini/gemini-3.8-flash").dspy_max_tokens_param("x") == "max_tokens"
+
+
+# ================== SPEC-125 iteracion 6: modelos nombrados (`gemini-helium`) ==================
+
+
+class TestGeminiHeliumNamedModel:
+    """Blindaje de `gemini-helium` en `_NAMED_MODELS` (FR-003, D4, hallazgo S1b)."""
+
+    def test_temperature_never_sent_across_all_four_http_paths(
+        self, capture_gemini_send, gemini_env, monkeypatch
+    ):
+        """Ningun camino HTTP envia `temperature` aunque la config o DSPy la fijen."""
+        from gepa_standalone.adapters.simple_rag_adapter import SimpleRAGAdapter
+        from gepa_standalone.core.llm_factory import call_llm
+
+        # 1) get_lm_function
+        _cfg("gemini-helium", temperature=0.1, effort="low").get_lm_function(role="task")("hi")
+        g1 = _assert_wire(capture_gemini_send, "gemini-helium")
+        assert "temperature" not in g1
+        assert g1["thinkingConfig"] == _level("low")
+        assert g1["max_output_tokens"] >= 16000
+
+        # 2) call_llm con override explicito de temperature
+        gemini_env("gemini-helium")
+        monkeypatch.setenv("LLM_EFFORT_TASK", "xhigh")
+        call_llm("hi", temperature=0.3, max_tokens=50)
+        g2 = _assert_wire(capture_gemini_send, "gemini-helium")
+        assert "temperature" not in g2
+        assert g2["thinkingConfig"] == _level("xhigh")
+        assert g2["max_output_tokens"] >= 16000
+
+        # 3) SimpleRAGAdapter._complete (task y judge) con temperature en el adapter
+        gemini_env("gemini-helium", reflection="gemini-helium")
+        monkeypatch.setenv("LLM_EFFORT_TASK", "low")
+        monkeypatch.setenv("LLM_EFFORT_REFLECTION", "medium")
+        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"), temperature=0.2)
+        adapter._complete([{"role": "user", "content": "hi"}], max_tokens=400)
+        g3_task = _assert_wire(capture_gemini_send, "gemini-helium")
+        assert "temperature" not in g3_task
+        assert g3_task["thinkingConfig"] == _level("low")
+        adapter._complete([{"role": "user", "content": "hi"}], max_tokens=200, is_judge=True)
+        g3_judge = _assert_wire(capture_gemini_send, "gemini-helium")
+        assert "temperature" not in g3_judge
+        assert g3_judge["thinkingConfig"] == _level("medium")
+
+        # 4) DSPy Predict con n=2 (fija temperature=0.7 por llamada) y JSONAdapter
+        before_predict = len(capture_gemini_send.requests)
+        _predict(capture_gemini_send, _cfg("gemini-helium", temperature=0.1, effort="high"), n=2)
+        predict_reqs = capture_gemini_send.requests[before_predict:]
+        assert predict_reqs
+        for req in predict_reqs:
+            assert "temperature" not in req["body"]["generationConfig"]
+            assert req["body"]["generationConfig"]["thinkingConfig"] == _level("high")
+
+        capture_gemini_send.response_body = _ok_body('{"answer": "x"}')
+        lm = _cfg("gemini-helium", temperature=0.1, effort="low").get_dspy_lm()
+        with dspy.context(lm=lm, adapter=dspy.JSONAdapter()):
+            assert dspy.Predict(_QA)(question="q").answer == "x"
+        g4_json = _generation_config(capture_gemini_send)
+        assert "temperature" not in g4_json
+        assert g4_json["response_mime_type"] == "application/json"
+
+    def test_max_rejected_by_validate_params_even_if_server_accepts_enum(self):
+        """`max` no esta documentado por Google para `gemini-helium`: debe rechazarse."""
+        from shared.llm.providers import profile_for
+
+        profile = profile_for("gemini/gemini-helium")
+        with pytest.raises(LLMConfigError) as exc:
+            profile.validate_params(
+                "gemini/gemini-helium",
+                "task",
+                "max",
+                "default",
+                "LLM_EFFORT_TASK",
+                "LLM_THINKING_TASK",
+            )
+        assert exc.value.parameter == "LLM_EFFORT_TASK"
+        assert list(exc.value.accepted) == ["low", "medium", "high", "xhigh"]
+
+    def test_helium_latest_and_excluded_variants_stay_outside_rules(
+        self, capture_gemini_send, caplog
+    ):
+        from shared.llm.providers import profile_for
+
+        latest_cfg = _cfg("gemini-helium-latest")
+        warnings = _gemini_warnings(caplog, latest_cfg)
+        assert "not reproducible" in warnings[0]
+        assert (
+            profile_for("gemini/gemini-helium-latest").engine_capabilities(
+                "gemini/gemini-helium-latest"
+            )
+            is None
+        )
+
+        for variant in (
+            "gemini-helium-live",
+            "gemini-helium-live-preview",
+            "gemini-helium-image",
+            "gemini-helium-tts",
+            "gemini-helium-audio",
+        ):
+            assert profile_for(f"gemini/{variant}").accepts_effort(f"gemini/{variant}") is False

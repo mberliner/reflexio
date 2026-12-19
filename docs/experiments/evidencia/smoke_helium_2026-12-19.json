@@ -1,0 +1,356 @@
+{
+  "date": "2026-12-19",
+  "endpoint": "https://generativelanguage.googleapis.com/v1alpha/models/gemini-helium:generateContent",
+  "pricing_source": "https://ai.google.dev/gemini-api/docs/pricing (Standard Paid Tier: $1.50 input / $7.50 output per 1M tokens, verified 2026-12-19)",
+  "litellm_version": "1.108.5",
+  "s4_prompt_chars": 7110,
+  "total_cost_usd": 0.056884,
+  "smoke_results": [
+    {
+      "name": "S1_task_low",
+      "ok": true,
+      "elapsed_s": 4.204,
+      "finish_reason": "stop",
+      "content_len": 8,
+      "content_preview": "Negativo",
+      "has_code_block": false,
+      "usage": {
+        "prompt_tokens": 62,
+        "completion_tokens": 109,
+        "total_tokens": 171,
+        "reasoning_tokens": 106,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": null,
+          "audio_tokens": null,
+          "reasoning_tokens": 106,
+          "rejected_prediction_tokens": null,
+          "text_tokens": 3,
+          "image_tokens": null,
+          "video_tokens": null
+        },
+        "raw_usage_keys": [
+          "cache_creation_input_tokens",
+          "cache_read_input_tokens",
+          "completion_tokens",
+          "completion_tokens_details",
+          "prompt_tokens",
+          "prompt_tokens_details",
+          "total_tokens"
+        ]
+      },
+      "cost_usd": 0.00091
+    },
+    {
+      "name": "S1b_task_low_with_temperature",
+      "ok": true,
+      "elapsed_s": 2.307,
+      "finish_reason": "stop",
+      "content_len": 8,
+      "content_preview": "Negativo",
+      "has_code_block": false,
+      "usage": {
+        "prompt_tokens": 62,
+        "completion_tokens": 3,
+        "total_tokens": 65,
+        "reasoning_tokens": null,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": null,
+          "audio_tokens": null,
+          "reasoning_tokens": null,
+          "rejected_prediction_tokens": null,
+          "text_tokens": 3,
+          "image_tokens": null,
+          "video_tokens": null
+        },
+        "raw_usage_keys": [
+          "cache_creation_input_tokens",
+          "cache_read_input_tokens",
+          "completion_tokens",
+          "completion_tokens_details",
+          "prompt_tokens",
+          "prompt_tokens_details",
+          "total_tokens"
+        ]
+      },
+      "cost_usd": 0.000116
+    },
+    {
+      "name": "S2a_thinking_off_budget_0",
+      "ok": true,
+      "elapsed_s": 1.19,
+      "finish_reason": "stop",
+      "content_len": 8,
+      "content_preview": "Negativo",
+      "has_code_block": false,
+      "usage": {
+        "prompt_tokens": 62,
+        "completion_tokens": 3,
+        "total_tokens": 65,
+        "reasoning_tokens": null,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": null,
+          "audio_tokens": null,
+          "reasoning_tokens": null,
+          "rejected_prediction_tokens": null,
+          "text_tokens": 3,
+          "image_tokens": null,
+          "video_tokens": null
+        },
+        "raw_usage_keys": [
+          "cache_creation_input_tokens",
+          "cache_read_input_tokens",
+          "completion_tokens",
+          "completion_tokens_details",
+          "prompt_tokens",
+          "prompt_tokens_details",
+          "total_tokens"
+        ]
+      },
+      "cost_usd": 0.000116
+    },
+    {
+      "name": "S2b_thinking_level_max",
+      "ok": true,
+      "elapsed_s": 1.474,
+      "finish_reason": "stop",
+      "content_len": 8,
+      "content_preview": "Negativo",
+      "has_code_block": false,
+      "usage": {
+        "prompt_tokens": 62,
+        "completion_tokens": 142,
+        "total_tokens": 204,
+        "reasoning_tokens": 139,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": null,
+          "audio_tokens": null,
+          "reasoning_tokens": 139,
+          "rejected_prediction_tokens": null,
+          "text_tokens": 3,
+          "image_tokens": null,
+          "video_tokens": null
+        },
+        "raw_usage_keys": [
+          "cache_creation_input_tokens",
+          "cache_read_input_tokens",
+          "completion_tokens",
+          "completion_tokens_details",
+          "prompt_tokens",
+          "prompt_tokens_details",
+          "total_tokens"
+        ]
+      },
+      "cost_usd": 0.001158
+    },
+    {
+      "name": "S3_thinking_level_xhigh",
+      "ok": true,
+      "elapsed_s": 1.522,
+      "finish_reason": "stop",
+      "content_len": 8,
+      "content_preview": "Negativo",
+      "has_code_block": false,
+      "usage": {
+        "prompt_tokens": 62,
+        "completion_tokens": 184,
+        "total_tokens": 246,
+        "reasoning_tokens": 181,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": null,
+          "audio_tokens": null,
+          "reasoning_tokens": 181,
+          "rejected_prediction_tokens": null,
+          "text_tokens": 3,
+          "image_tokens": null,
+          "video_tokens": null
+        },
+        "raw_usage_keys": [
+          "cache_creation_input_tokens",
+          "cache_read_input_tokens",
+          "completion_tokens",
+          "completion_tokens_details",
+          "prompt_tokens",
+          "prompt_tokens_details",
+          "total_tokens"
+        ]
+      },
+      "cost_usd": 0.001473
+    },
+    {
+      "name": "S4_reflection_medium_32k",
+      "ok": true,
+      "elapsed_s": 15.323,
+      "finish_reason": "stop",
+      "content_len": 3711,
+      "content_preview": "```\nLa ficha del caso ya pasó el triage (`avanza_fast_gate`). El texto de entrada incluye campos estructurados del caso (por ejemplo: Tipo de intent, Área proponente, Flujo de valor, Declaración del i",
+      "has_code_block": true,
+      "usage": {
+        "prompt_tokens": 1785,
+        "completion_tokens": 3802,
+        "total_tokens": 5587,
+        "reasoning_tokens": 2782,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": null,
+          "audio_tokens": null,
+          "reasoning_tokens": 2782,
+          "rejected_prediction_tokens": null,
+          "text_tokens": 1020,
+          "image_tokens": null,
+          "video_tokens": null
+        },
+        "raw_usage_keys": [
+          "cache_creation_input_tokens",
+          "cache_read_input_tokens",
+          "completion_tokens",
+          "completion_tokens_details",
+          "prompt_tokens",
+          "prompt_tokens_details",
+          "total_tokens"
+        ]
+      },
+      "cost_usd": 0.031192
+    },
+    {
+      "name": "S5a_azure_task_probe",
+      "ok": true,
+      "elapsed_s": 1.847,
+      "finish_reason": "stop",
+      "content_len": 2,
+      "content_preview": "OK",
+      "has_code_block": false,
+      "usage": {
+        "prompt_tokens": 10,
+        "completion_tokens": 1,
+        "total_tokens": 11,
+        "reasoning_tokens": 0,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0,
+          "text_tokens": null,
+          "image_tokens": null,
+          "video_tokens": null
+        },
+        "raw_usage_keys": [
+          "completion_tokens",
+          "completion_tokens_details",
+          "prompt_tokens",
+          "prompt_tokens_details",
+          "total_tokens"
+        ]
+      },
+      "cost_usd": 6e-06
+    },
+    {
+      "name": "S5b_gemini_reflection_probe",
+      "ok": true,
+      "elapsed_s": 1.004,
+      "finish_reason": "stop",
+      "content_len": 2,
+      "content_preview": "OK",
+      "has_code_block": false,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 13,
+        "total_tokens": 50,
+        "reasoning_tokens": 11,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": null,
+          "audio_tokens": null,
+          "reasoning_tokens": 11,
+          "rejected_prediction_tokens": null,
+          "text_tokens": 2,
+          "image_tokens": null,
+          "video_tokens": null
+        },
+        "raw_usage_keys": [
+          "cache_creation_input_tokens",
+          "cache_read_input_tokens",
+          "completion_tokens",
+          "completion_tokens_details",
+          "prompt_tokens",
+          "prompt_tokens_details",
+          "total_tokens"
+        ]
+      },
+      "cost_usd": 0.000153
+    }
+  ],
+  "disambiguation_results": [
+    {
+      "name": "D1_budget_0",
+      "ok": true,
+      "elapsed_s": 2.23,
+      "answer": "243",
+      "usage": {
+        "prompt_tokens": 85,
+        "completion_tokens": 4,
+        "reasoning_tokens": null,
+        "text_tokens": 4
+      },
+      "cost_usd": 0.00016
+    },
+    {
+      "name": "D2_level_low",
+      "ok": true,
+      "elapsed_s": 1.56,
+      "answer": "243",
+      "usage": {
+        "prompt_tokens": 85,
+        "completion_tokens": 142,
+        "reasoning_tokens": 138,
+        "text_tokens": 4
+      },
+      "cost_usd": 0.00119
+    },
+    {
+      "name": "D3_level_high",
+      "ok": true,
+      "elapsed_s": 3.45,
+      "answer": "243",
+      "usage": {
+        "prompt_tokens": 85,
+        "completion_tokens": 679,
+        "reasoning_tokens": 675,
+        "text_tokens": 4
+      },
+      "cost_usd": 0.00522
+    },
+    {
+      "name": "D4_level_xhigh",
+      "ok": true,
+      "elapsed_s": 6.43,
+      "answer": "243",
+      "usage": {
+        "prompt_tokens": 85,
+        "completion_tokens": 1489,
+        "reasoning_tokens": 1485,
+        "text_tokens": 4
+      },
+      "cost_usd": 0.01129
+    },
+    {
+      "name": "D5_level_max",
+      "ok": true,
+      "elapsed_s": 2.74,
+      "answer": "243",
+      "usage": {
+        "prompt_tokens": 85,
+        "completion_tokens": 503,
+        "reasoning_tokens": 500,
+        "text_tokens": 3
+      },
+      "cost_usd": 0.0039
+    },
+    {
+      "name": "D6_level_bogus",
+      "ok": false,
+      "elapsed_s": 0.21,
+      "error_type": "BadRequestError",
+      "status_code": 400,
+      "error_message": "Invalid value at generation_config.thinking_config.thinking_level",
+      "cost_usd": 0.0
+    }
+  ]
+}

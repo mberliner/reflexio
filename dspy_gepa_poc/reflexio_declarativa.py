@@ -192,6 +192,7 @@ class ReflexioDeclarativa:
             usage=usage,
             status="aborted",
             failures=get_failure_tracker().snapshot(),
+            telemetry=get_tracker().telemetry_snapshot(),
         )
 
     def setup_models(self, roles: tuple[str, ...] = ("task", "reflection")):
@@ -826,6 +827,7 @@ class ReflexioDeclarativa:
             failures=get_failure_tracker().snapshot(),
             metrics=metrics_coverage(getattr(self, "metric_summaries", {})),
             paired_delta=delta.to_dict() if delta is not None else None,
+            telemetry=tracker.telemetry_snapshot(),
         )
 
         # Log to master CSV

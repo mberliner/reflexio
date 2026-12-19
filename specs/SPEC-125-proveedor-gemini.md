@@ -1,7 +1,7 @@
 # SPEC-125-proveedor-gemini — Gemini como proveedor verificado sobre perfiles de proveedor
 
 Estado: active
-Iteracion: 5 (rev. 2026-12-05: cierre; Contexto reemplazado por los hechos de las librerias y enmiendas aplicadas)
+Iteracion: 6 (rev. 2026-12-19: cierre enmienda modelos nombrados `_NAMED_MODELS` para `gemini-helium` y telemetria aditiva `FR-020`)
 Depende de: [[SPEC-103-proveedor-anthropic]] (matriz de soporte y parametros efectivos), [[SPEC-104-fallas-tecnicas-justas]] (taxonomia de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico y contratos de libreria), [[SPEC-106-roles-intercambiables]] (conexion por rol)
 Enmienda: [[SPEC-103-proveedor-anthropic]] FR-002, FR-007 y FR-011 (FR-014 de esta spec), [[SPEC-106-roles-intercambiables]] FR-003 (FR-015), [[SPEC-111-parametros-efectivos-registrados]] FR-002 a FR-006 y FR-008 (FR-016)
 Relacionada con: [[SPEC-115-limite-de-tasa-proveedor]], [[SPEC-120-costo-real-por-resolucion]], [[SPEC-100-veredicto-senal-ruido]], docs/ARCHITECTURE.md, docs/configuracion/LLM_CONFIG.md
@@ -37,9 +37,14 @@ corridas de SC-003 (fase 6, 2026-12-05).
   `litellm.gemini_include_thoughts_default = True`. `thinking={"type":
   "enabled"}` no fija `thinkingLevel` en 3+.
 - Parametros (FR-004, FR-008, FR-009, FR-011). `temperature` se envia tal cual
-  (en 3+ LiteLLM la marca como deprecada y recomienda `1.0`); `max_tokens` sale
-  como `max_output_tokens`; `api_version` se descarta; la clave va en el header
-  `x-goog-api-key`; `response_format` se traduce a `response_json_schema`.
+  (en 3+ LiteLLM la marca como deprecada y recomienda `1.0`; en `gemini-helium`
+  enviar `temperature=0.1` apago el pensamiento en API real `S1b`, 2026-12-19);
+  `max_tokens` sale como `max_output_tokens`; `api_version` se descarta; la
+  clave va en el header `x-goog-api-key`; `response_format` se traduce a
+  `response_json_schema` en modelos con digito de generacion (`>= 2`), y para
+  modelos nombrados sin digito como `gemini-helium` LiteLLM 1.108.5
+  (`supports_response_json_schema`) envia `response_mime_type: application/json`
+  e inyecta el esquema en `contents` (D-049).
 - Pedido de DSPy (FR-004, FR-008). `dspy.Predict` con `n > 1` fija
   `temperature=0.7` por llamada, y los campos del `Request` pisan a los `params`
   de la config en `CheckedEngine.request_kwargs`. Por eso el perfil reaplica sus
@@ -88,20 +93,30 @@ Anthropic, Gemini se define por generacion: un modelo nuevo de una generacion
 conocida recibe sus reglas sin cambiar codigo, y la tabla de excepciones solo
 registra lo que difiere dentro de una generacion.
 
-Generacion: se lee del ID sin prefijo. `gemini-2.5-<variante>` es 2.5;
-`gemini-<N>[.<m>]-<variante>` con `N >= 3` es "3+" (incluye la generacion 4). Un
-ID cuya variante termina en `-live`, `-image`, `-tts` o `-audio`, o que contiene
-`-live-`, queda fuera de las reglas aunque su prefijo coincida (son capacidades
-excluidas del Alcance y Google les asigna otros niveles; p. ej.
-`gemini-3.1-flash-lite-image` acepta solo `minimal` y `high`). Todo otro ID
-`gemini/` queda fuera de las reglas.
+Generacion y modelos nombrados: primero se descartan los alias moviles
+(`*-latest`) y las variantes excluidas (terminan en `-live`, `-image`, `-tts` o
+`-audio`, o contienen `-live-`), que quedan siempre fuera de las reglas aunque
+su prefijo coincida (son capacidades excluidas del Alcance y Google les asigna
+otros niveles; p. ej. `gemini-3.1-flash-lite-image` acepta solo `minimal` y
+`high`). Despues se consulta el registro explicito de **modelos nombrados**
+(modelos sin numero de generacion en su ID, como `gemini-helium`). Si no figura
+ahi, se lee la generacion del ID sin prefijo: `gemini-2.5-<variante>` es 2.5;
+`gemini-<N>[.<m>]-<variante>` con `N >= 3` es "3+" (incluye la generacion 4), y
+la tabla de excepciones corrige solo desviaciones dentro de una generacion
+numerada. Todo otro ID `gemini/` queda fuera de las reglas.
 
 | Generacion | `temperature` | Effort aceptado | Traduccion del effort | Razonamiento si no se configura | Apagar razonamiento |
 |---|---|---|---|---|---|
 | 2.5 | se envia | low, medium, high | `thinkingBudget`: low 1024, medium 4096, high 8192 | activo, se envia `medium` | no permitido |
 | 3+ | no se envia | low, medium, high | `thinkingLevel` con el mismo nombre | activo, se envia `medium` | no permitido |
 
-Excepciones:
+Modelos nombrados (sin numero de generacion, registro `_NAMED_MODELS`):
+
+| Modelo | `temperature` | Effort aceptado | Traduccion del effort | Razonamiento si no se configura | Apagar razonamiento | Verificacion |
+|---|---|---|---|---|---|---|
+| `gemini-helium` | no se envia | low, medium, high, xhigh | `thinkingLevel` con el mismo nombre | activo, se envia `medium` | no permitido | API real (`docs/experiments/evidencia/smoke_helium_2026-12-19.json`) y `ai.google.dev/gemini-api/docs/pricing` (2026-12-19). `temperature=0.1` apago el pensamiento en `S1b` (0 vs 106 tokens); `max` no esta documentado (se rechaza en validacion aunque el servidor lo acepte sin especificar traduccion); `thinkingBudget: 0` funciona hoy en `/v1alpha` pero esta deprecado por Google y queda fuera (`off=None`). |
+
+Excepciones (desviaciones dentro de una generacion numerada, `_EXCEPTIONS`):
 
 | Modelo | Difiere en | Valor | Verificacion |
 |---|---|---|---|
@@ -170,10 +185,13 @@ Gemini (P2):
 
 - FR-003 El sistema MUST aceptar `gemini/<id>` en cualquier `LLM_MODEL_<ROL>`, en
   todos los caminos de llamada (incluido el juez RAG, `SimpleRAGAdapter._complete`)
-  y MUST aplicar las reglas de su generacion y sus excepciones. Un ID fuera de las
-  reglas MUST enviarse sin restricciones y sin `thinkingConfig`, con un aviso al
-  arrancar que lo nombre. Un alias movil (`*-latest`) MUST quedar fuera de las
-  reglas y su aviso MUST decir que no es reproducible.
+  y MUST aplicar las reglas de su modelo nombrado (`_NAMED_MODELS`) o de su
+  generacion y sus excepciones (`_EXCEPTIONS`). Los alias moviles (`*-latest`) y
+  las variantes excluidas (`-live`, `-image`, `-tts`, `-audio`, `-live-`) MUST
+  quedar fuera de las reglas incluso si comparten prefijo con un modelo nombrado
+  o una generacion conocida. Un ID fuera de las reglas MUST enviarse sin
+  restricciones y sin `thinkingConfig`, con un aviso al arrancar que lo nombre.
+  El aviso de un alias movil (`*-latest`) MUST decir que no es reproducible.
 - FR-004 `temperature` MUST omitirse (quitando la clave) en la generacion 3+,
   venga de donde venga, igual que SPEC-103 FR-003.
 - FR-005 Effort por rol con `LLM_EFFORT_<ROL>` (valores y parseo de SPEC-103
@@ -246,9 +264,23 @@ Capacidades reproducibles (descubierto en la verificacion, 2026-12-05):
   MUST resolverse primero en el perfil del proveedor y, solo si el perfil no las
   define para ese modelo, en LiteLLM. El perfil Gemini MUST definirlas para todo
   ID dentro de las reglas (esquema de respuesta y razonamiento soportados), de
-  modo que `JSONAdapter` arme el mismo pedido para 3.x y 4 con o sin red. Los
-  perfiles `anthropic`, `azure`, `openai` y por defecto MUST NOT definirlas
-  (FR-002).
+  modo que `JSONAdapter` arme el mismo pedido para 3.x, 4 y modelos nombrados
+  con o sin red. Los perfiles `anthropic`, `azure`, `openai` y por defecto MUST
+  NOT definirlas (FR-002).
+- FR-020 Telemetria aditiva de pensamiento y latencia por llamada (enmienda
+  2026-12-19). `UsageTracker.snapshot()` MUST mantener intactos sus campos
+  (`calls`, `prompt_tokens`, `completion_tokens`, `total_tokens`; FR-002). Un
+  metodo aditivo (`telemetry_snapshot()`) MUST registrar por rol: (i)
+  `reasoning_tokens` (suma de `usage.completion_tokens_details.reasoning_tokens`
+  cuando la respuesta lo expone) y `reasoning_zero_calls` (llamadas donde llego
+  `0` o `None`, para detectar supresion silenciosa del pensamiento); (ii)
+  `latencies_s` de cada intento HTTP exitoso medido alrededor de
+  `_raw_completion` (excluyendo `BATCH_COOLDOWN`, backoffs y tiempo de intentos
+  fallidos), junto con `latency_mean_s`, `latency_p50_s` y `latency_p95_s`; y
+  (iii) `retries` (reintentos ocurridos antes de obtener respuesta, separados de
+  la latencia). Los scripts `baseline_only.py` de ambos subproyectos y `run.json`
+  (`MetadataManager.create_run`) MUST incluir esa clave aditiva (`telemetry`) sin
+  modificar `usage` ni `cost_usd`.
 
 Enmiendas (aplicadas al cierre, 2026-12-05):
 
@@ -394,7 +426,7 @@ Enmiendas (aplicadas al cierre, 2026-12-05):
 |---|---|
 | FR-001 | `shared/llm/providers/` (`base.py`, `default.py`, `anthropic.py`, registro en `__init__.py`), `shared/llm/config.py`, `shared/display/formatting.py`, `shared/analysis/roi_calculator.py`, `shared/utils/seed_protocol.py`, `shared/utils/seed_triage.py` (fase 2, `c59f149`); `tests/test_provider_profiles.py::TestRegistry`; perfil Gemini `shared/llm/providers/gemini.py` (fase 3, `1ebb908`) |
 | FR-002 | suites vigentes, ver SC-006 (fase 2, `c59f149`) |
-| FR-003 | `shared/llm/providers/gemini.py`; `tests/test_gemini_rules.py::TestOutsideRules` (fase 3, `1ebb908`) |
+| FR-003 | `shared/llm/providers/gemini.py` (`_NAMED_MODELS`, `_GENERATION`, `_EXCEPTIONS`); `tests/test_gemini_rules.py::TestOutsideRules`, `TestGeminiHeliumNamedModel` (fase 3, `1ebb908`; iter 6, 2026-12-19) |
 | FR-004 | idem FR-003; `tests/test_gemini_rules.py` (`TestGetLmFunction`, `TestEngineRequest`, `TestDspyPredict`; fase 3, `1ebb908`) |
 | FR-005 | idem FR-003; `tests/test_gemini_rules.py::TestGetLmFunction`, `TestInvalidCombinations` (fase 3, `1ebb908`) |
 | FR-006 | idem FR-003; `tests/test_gemini_rules.py::TestGetLmFunction`, `TestInvalidCombinations` (fase 3, `1ebb908`) |
@@ -411,6 +443,7 @@ Enmiendas (aplicadas al cierre, 2026-12-05):
 | FR-017 | `docs/configuracion/LLM_CONFIG.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOLO_N_SEEDS.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md`, `dspy_gepa_poc/.env.example`, `gepa_standalone/.env.example` (fase 5, `387f2ea`) |
 | FR-018 | `shared/__init__.py` (fijacion previa al import de `litellm`), `tests/conftest.py`; `tests/test_lib_contracts.py::TestLocalModelMapContracts` y superficie `litellm.local_model_map` con su mutacion (fase 2, `c59f149`) |
 | FR-019 | gancho: `shared/llm/providers/base.py` (`engine_capabilities`), `shared/llm/dspy_lm.py` (`CheckedEngine`); `tests/test_dspy_engine.py::TestEngineCapabilitiesFromProfile`, `tests/test_provider_profiles.py::TestRegistry` (fase 2, `c59f149`); `shared/llm/providers/gemini.py` (`engine_capabilities`); `tests/test_gemini_rules.py::TestStructuredOutput` (fase 3, `1ebb908`) |
+| FR-020 | `shared/llm/usage.py` (`extract_reasoning_tokens`, `record_telemetry`, `telemetry_snapshot`), `shared/llm/call.py` (`checked_response`), `shared/logging/metadata.py` (`create_run`), `dspy_gepa_poc/reflexio_declarativa.py`, `gepa_standalone/universal_optimizer.py`, `dspy_gepa_poc/scripts/baseline_only.py`, `gepa_standalone/scripts/baseline_only.py`; `tests/test_shared_usage.py::TestAdditiveTelemetry`, `tests/test_dspy_baseline_only.py`, `tests/test_gepa_baseline_only.py`, `tests/test_sc005_logs_vs_run_json.py`, `tests/test_sc006_no_failure_regression.py` (iter 6, 2026-12-19) |
 | SC-001 | `tests/test_gemini_rules.py`, `tests/test_litellm_regression.py` (fase 3, `1ebb908`) |
 | SC-002 | `tests/test_gemini_rules.py::TestInvalidCombinations` (fase 3, `1ebb908`) |
 | SC-003 | seis corridas con API real (A, B, C en ambos subproyectos), USD 1.09, registradas en `historial/sdd.md` (2026-12-05) |

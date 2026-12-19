@@ -7,8 +7,10 @@ import pytest
 from shared.llm.call import checked_response
 from shared.llm.usage import (
     UsageTracker,
+    extract_reasoning_tokens,
     extract_usage,
     get_tracker,
+    record_telemetry,
     record_usage,
     reflection_tokens_for_csv,
 )
@@ -193,3 +195,127 @@ class TestGeminiThinkingTokens:
         snapshot = tracker.snapshot()["task"]
         assert snapshot["prompt_tokens"] == 10
         assert snapshot["completion_tokens"] == 105
+        telemetry = tracker.telemetry_snapshot()["task"]
+        assert telemetry["calls"] == 1
+        assert telemetry["reasoning_tokens"] == 100
+        assert telemetry["reasoning_zero_calls"] == 0
+        assert telemetry["retries"] == 0
+        assert len(telemetry["latencies_s"]) == 1
+        assert telemetry["latency_mean_s"] is not None
+
+
+class TestAdditiveTelemetry:
+    """SPEC-125 FR-020: telemetria aditiva de pensamiento y latencia pura por llamada."""
+
+    def test_extract_reasoning_tokens_variants(self):
+        obj_resp = SimpleNamespace(
+            usage=SimpleNamespace(
+                prompt_tokens=10,
+                completion_tokens=40,
+                completion_tokens_details=SimpleNamespace(reasoning_tokens=30),
+            )
+        )
+        dict_resp = {
+            "usage": {
+                "prompt_tokens": 10,
+                "completion_tokens": 40,
+                "completion_tokens_details": {"reasoning_tokens": 25},
+            }
+        }
+        none_resp = SimpleNamespace(
+            usage=SimpleNamespace(
+                prompt_tokens=10,
+                completion_tokens=3,
+                completion_tokens_details=SimpleNamespace(reasoning_tokens=None),
+            )
+        )
+        assert extract_reasoning_tokens(obj_resp) == 30
+        assert extract_reasoning_tokens(dict_resp) == 25
+        assert extract_reasoning_tokens(none_resp) is None
+        assert extract_reasoning_tokens(SimpleNamespace()) is None
+        assert extract_reasoning_tokens({}) is None
+
+    def test_telemetry_snapshot_keeps_usage_snapshot_unchanged(self, tracker):
+        tracker.record("task", 100, 120)
+        tracker.record_telemetry("task", 100, latency_s=1.0, retries=0)
+        tracker.record("task", 100, 10)
+        tracker.record_telemetry("task", None, latency_s=3.0, retries=1)
+        tracker.record("task", 100, 80)
+        tracker.record_telemetry("task", 70, latency_s=2.0, retries=0)
+
+        # usage.snapshot() conserva exactamente su esquema historico.
+        assert tracker.snapshot()["task"] == {
+            "calls": 3,
+            "prompt_tokens": 300,
+            "completion_tokens": 210,
+        }
+        tel = tracker.telemetry_snapshot()["task"]
+        assert tel["calls"] == 3
+        assert tel["reasoning_tokens"] == 170
+        assert tel["reasoning_zero_calls"] == 1
+        assert tel["retries"] == 1
+        assert tel["latencies_s"] == [1.0, 3.0, 2.0]
+        assert tel["latency_mean_s"] == 2.0
+        assert tel["latency_p50_s"] == 2.0
+        assert tel["latency_p95_s"] == 2.9
+
+        tracker.reset()
+        empty = tracker.telemetry_snapshot()["task"]
+        assert empty["calls"] == 0
+        assert empty["latencies_s"] == []
+        assert empty["latency_mean_s"] is None
+        assert empty["latency_p95_s"] is None
+
+    def test_checked_response_excludes_retry_backoff_from_call_latency(self, tracker, monkeypatch):
+        """La latencia mide solo el intento HTTP exitoso; el reintento se cuenta aparte."""
+        import litellm
+
+        sleeps: list[float] = []
+        monkeypatch.setattr("shared.llm.call.time.sleep", lambda s: sleeps.append(s))
+
+        # Reloj deterministico para perf_counter: intento 1 falla, intento 2 tarda 0.25s.
+        ticks = iter([10.0, 50.0, 50.25])
+        monkeypatch.setattr("shared.llm.call.time.perf_counter", lambda: next(ticks))
+
+        calls = {"n": 0}
+
+        def fake_completion(request, num_retries):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise litellm.APIConnectionError(
+                    message="transient", llm_provider="openai", model="openai/gpt-4o"
+                )
+            resp = make_completion_response("ok", prompt_tokens=20, completion_tokens=50)
+            resp.usage.completion_tokens_details = SimpleNamespace(reasoning_tokens=45)
+            return resp
+
+        patch_litellm_completion(monkeypatch, fake_completion)
+
+        checked_response(
+            {"model": "openai/gpt-4o"},
+            [{"role": "user", "content": "hi"}],
+            "task",
+            infra_retries=2,
+            backoff_base=1.0,
+        )
+
+        assert sleeps == [1.0]
+        tel = tracker.telemetry_snapshot()["task"]
+        assert tel["calls"] == 1
+        assert tel["retries"] == 1
+        assert tel["reasoning_tokens"] == 45
+        assert tel["reasoning_zero_calls"] == 0
+        assert tel["latencies_s"] == [0.25]
+        assert tel["latency_p50_s"] == 0.25
+        assert tel["latency_p95_s"] == 0.25
+
+    def test_record_telemetry_helper_counts_zero_and_none_reasoning(self, tracker):
+        zero_resp = {
+            "usage": {"completion_tokens_details": {"reasoning_tokens": 0}},
+        }
+        record_telemetry("reflection", zero_resp, latency_s=1.5, retries=0)
+        tel = tracker.telemetry_snapshot()["reflection"]
+        assert tel["calls"] == 1
+        assert tel["reasoning_tokens"] == 0
+        assert tel["reasoning_zero_calls"] == 1
+        assert tel["latencies_s"] == [1.5]

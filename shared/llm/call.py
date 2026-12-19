@@ -48,7 +48,7 @@ from .rate_limit import (
     is_rate_limit,
     quota_summary,
 )
-from .usage import record_usage
+from .usage import record_telemetry, record_usage
 
 logger = logging.getLogger(__name__)
 rate_limit_logger = logging.getLogger(RATE_LIMIT_LOGGER)
@@ -460,8 +460,16 @@ def checked_response(
     `tool_calls` no se revisa como texto (la usa el LM de DSPy).
     """
 
+    attempt_count = 0
+    last_latency_s: float | None = None
+
     def _call() -> Any:
-        return _raw_completion(kwargs, messages)
+        nonlocal attempt_count, last_latency_s
+        attempt_count += 1
+        t0 = time.perf_counter()
+        resp = _raw_completion(kwargs, messages)
+        last_latency_s = time.perf_counter() - t0
+        return resp
 
     response = call_with_infra_retry(
         _call,
@@ -472,6 +480,12 @@ def checked_response(
     )
     if response is not None:
         record_usage(role, response)
+        record_telemetry(
+            role,
+            response,
+            latency_s=last_latency_s,
+            retries=max(0, attempt_count - 1),
+        )
     if not (allow_tool_calls and _has_tool_calls(response)):
         raise_for_response(response, role)
     finish_reason = getattr(response.choices[0], "finish_reason", None)

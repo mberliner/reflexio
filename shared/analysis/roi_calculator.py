@@ -86,6 +86,10 @@ DEFAULT_PRICING = {
     "gemini-4-hydrogen": ModelPricing("Gemini 4 Hydrogen", 1.50, 7.50),
     "gemini-4-neon": ModelPricing("Gemini 4 Neon", 3.00, 15.00),
     "gemini-4-carbon": ModelPricing("Gemini 4 Carbon", 4.00, 20.00),
+    # Verificado en https://ai.google.dev/gemini-api/docs/pricing el 2026-12-19
+    # (Standard Paid Tier, sin cache ni batch, sin tramos por largo de prompt;
+    # salida incluye tokens de pensamiento).
+    "gemini-helium": ModelPricing("Gemini Helium", 1.50, 7.50),
 }
 
 # Rough token estimates per use-case family, keyed by a substring that appears

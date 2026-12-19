@@ -47,6 +47,8 @@ PRE_SPEC104_RUN_KEYS = {"experiment_name", "seed", "models", "created_at", "usag
 SPEC104_RUN_KEYS = {"status", "abort", "failures", "metrics", "paired_delta"}
 # SPEC-100 FR-009: versiones de librerias de la corrida (comparabilidad).
 FR009_RUN_KEYS = {"frameworks"}
+# SPEC-125 FR-020: telemetria aditiva de pensamiento y latencia por llamada.
+FR020_RUN_KEYS = {"telemetry"}
 
 # Esquema del CSV maestro (SPEC-100 FR-007): no cambia con SPEC-104. Unica
 # columna agregada despues: `Versiones Librerias` (SPEC-100 FR-009).
@@ -104,7 +106,9 @@ def _dspy_rule(model, system, user):
 
 
 def _assert_spec104_fields_without_failures(run_json, attempts_task):
-    assert set(run_json) == PRE_SPEC104_RUN_KEYS | SPEC104_RUN_KEYS | FR009_RUN_KEYS
+    assert (
+        set(run_json) == PRE_SPEC104_RUN_KEYS | SPEC104_RUN_KEYS | FR009_RUN_KEYS | FR020_RUN_KEYS
+    )
     assert run_json["frameworks"] == collect_framework_versions()
     assert run_json["status"] == "completed"
     assert run_json["abort"] is None

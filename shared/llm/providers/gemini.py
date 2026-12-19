@@ -78,7 +78,13 @@ class _Rules:
 _RULES_2_5 = _Rules(False, True, _EFFORTS_LOW_HIGH, True, None)
 _RULES_3_PLUS = _Rules(True, False, _EFFORTS_LOW_HIGH, True, None)
 
-# Excepciones por ID exacto (sin prefijo): pisan los campos que difieren.
+# Modelos nombrados sin numero de generacion (SPEC-125 iteracion 6, FR-003, D4).
+# Se consultan tras descartar `-latest` y sufijos excluidos, y antes de `_GENERATION`.
+_NAMED_MODELS: dict[str, _Rules] = {
+    "gemini-helium": _Rules(True, False, _EFFORTS_WITH_XHIGH, True, None),
+}
+
+# Excepciones por ID exacto dentro de una generacion numerada: pisan los campos que difieren.
 _EXCEPTIONS: dict[str, _Rules] = {
     "gemini-2.5-flash": _Rules(False, True, _EFFORTS_LOW_HIGH, True, {"thinkingBudget": 0}),
     "gemini-2.5-flash-lite": _Rules(False, True, _EFFORTS_LOW_HIGH, False, _NOOP),
@@ -103,6 +109,9 @@ def _rules_for(model: str) -> _Rules | None:
         return None
     if bare.endswith(_EXCLUDED_SUFFIXES) or "-live-" in bare:
         return None
+    named = _NAMED_MODELS.get(bare)
+    if named is not None:
+        return named
     match = _GENERATION.match(bare)
     if match is None:
         return None
