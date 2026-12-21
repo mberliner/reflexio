@@ -90,21 +90,21 @@ def _shared_modules() -> list[Path]:
         for path in SHARED.rglob("*.py")
         if "__pycache__" not in path.parts
         and PROVIDERS_DIR not in path.parents
-        and str(path.relative_to(REPO)) not in ALLOWED_FILES
+        and path.relative_to(REPO).as_posix() not in ALLOWED_FILES
     )
 
 
 class TestNoProviderLogicOutsideProfiles:
     def test_shared_has_no_provider_logic_outside_profiles(self) -> None:
         findings = {
-            str(path.relative_to(REPO)): hits
+            path.relative_to(REPO).as_posix(): hits
             for path in _shared_modules()
             if (hits := provider_logic(path.read_text(encoding="utf-8")))
         }
         assert findings == {}
 
     def test_scan_covers_shared_but_not_profiles(self) -> None:
-        scanned = {str(p.relative_to(REPO)) for p in _shared_modules()}
+        scanned = {p.relative_to(REPO).as_posix() for p in _shared_modules()}
         assert "shared/llm/config.py" in scanned
         assert "shared/utils/seed_protocol.py" in scanned
         assert not any(p.startswith("shared/llm/providers/") for p in scanned)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,7 @@ def test_classify_eval_file_and_holm_adjust():
     assert adj[3] == pytest.approx(0.072)
 
 
-def test_macro_f1_and_summarize_skips_latest_symlink(tmp_path: Path):
+def test_macro_f1_and_summarize_skips_latest_symlink(tmp_path: Path, monkeypatch):
     runs_dir = tmp_path / "runs"
     real_run = runs_dir / "2026-12-18_190000_abcd1234"
     real_run.mkdir(parents=True)
@@ -88,8 +89,24 @@ def test_macro_f1_and_summarize_skips_latest_symlink(tmp_path: Path):
         encoding="utf-8",
     )
     (real_run / "final_prompt.txt").write_text("Prompt optimizado", encoding="utf-8")
-    # Symlink `latest` MUST be skipped to avoid double counting.
-    (runs_dir / "latest").symlink_to(real_run)
+    # `latest` MUST be skipped to avoid double counting (symlink when the OS
+    # permits it; copied directory fallback on Windows without symlink privilege).
+    latest = runs_dir / "latest"
+    try:
+        latest.symlink_to(real_run, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        shutil.copytree(real_run, latest)
+
+    # Any symlinked run directory MUST also be skipped via `is_symlink()`,
+    # verified OS-agnostically without requiring Windows symlink privileges.
+    symlink_alias = runs_dir / "2026-12-18_190001_alias"
+    shutil.copytree(real_run, symlink_alias)
+    orig_is_symlink = Path.is_symlink
+    monkeypatch.setattr(
+        Path,
+        "is_symlink",
+        lambda self: self == symlink_alias or orig_is_symlink(self),
+    )
 
     csv_path = tmp_path / "metricas.csv"
     csv_path.write_text(
