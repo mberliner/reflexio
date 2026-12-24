@@ -49,9 +49,12 @@ SPEC104_RUN_KEYS = {"status", "abort", "failures", "metrics", "paired_delta"}
 FR009_RUN_KEYS = {"frameworks"}
 # SPEC-125 FR-020: telemetria aditiva de pensamiento y latencia por llamada.
 FR020_RUN_KEYS = {"telemetry"}
+# SPEC-120 FR-006: costos medidos por fase.
+SPEC120_RUN_KEYS = {"costs"}
 
-# Esquema del CSV maestro (SPEC-100 FR-007): no cambia con SPEC-104. Unica
-# columna agregada despues: `Versiones Librerias` (SPEC-100 FR-009).
+# Esquema del CSV maestro (SPEC-100 FR-007): no cambia con SPEC-104. Agregadas
+# despues: `Versiones Librerias` (SPEC-100 FR-009), `Modelo Juez` (SPEC-106
+# FR-006) y los tres costos medidos (SPEC-120 FR-006).
 CSV_COLUMNS = [
     "Run ID",
     "Fecha",
@@ -68,6 +71,9 @@ CSV_COLUMNS = [
     "Tokens Task",
     "Tokens Reflection",
     "Costo Real USD",
+    "Costo Optimizacion USD",
+    "Costo Caso Test USD",
+    "Costo Resolucion USD",
     "Versiones Librerias",
     "Notas",
 ]
@@ -106,8 +112,8 @@ def _dspy_rule(model, system, user):
 
 
 def _assert_spec104_fields_without_failures(run_json, attempts_task):
-    assert (
-        set(run_json) == PRE_SPEC104_RUN_KEYS | SPEC104_RUN_KEYS | FR009_RUN_KEYS | FR020_RUN_KEYS
+    assert set(run_json) == (
+        PRE_SPEC104_RUN_KEYS | SPEC104_RUN_KEYS | FR009_RUN_KEYS | FR020_RUN_KEYS | SPEC120_RUN_KEYS
     )
     assert run_json["frameworks"] == collect_framework_versions()
     assert run_json["status"] == "completed"
@@ -176,6 +182,12 @@ def _assert_csv_row(rows, *, case_title, scores, task_calls, reflection_calls, n
     assert row["Tokens Reflection"] == str(TOKENS_PER_CALL * reflection_calls)
     cost = _expected_cost(task_calls, reflection_calls)
     assert row["Costo Real USD"] == f"{cost:.6f}".replace(".", ",")
+    # SPEC-120: optimizacion = todo menos test; en test, 1 llamada por caso y todos bien.
+    per_case = _expected_cost(1, 0)
+    optimization = _expected_cost(task_calls - TEST, reflection_calls)
+    assert row["Costo Optimizacion USD"] == f"{optimization:.10f}".replace(".", ",")
+    assert row["Costo Caso Test USD"] == f"{per_case:.10f}".replace(".", ",")
+    assert row["Costo Resolucion USD"] == row["Costo Caso Test USD"]
     assert row["Versiones Librerias"] == format_framework_versions(collect_framework_versions())
     assert row["Notas"] == notes
 

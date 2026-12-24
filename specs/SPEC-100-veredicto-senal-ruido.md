@@ -60,8 +60,8 @@ Prioridad: P1
   un upgrade), en cuyo caso MUST conservarse y advertirse que el veredicto mide
   el cambio de librerias. Las filas sin versiones registradas (anteriores a
   FR-009) MUST conservarse con `[WARN]` (comparabilidad no verificable), nunca
-  completarse con un valor inferido. Esta columna es una excepcion a FR-007 (la otra
-  es `Modelo Juez`, SPEC-106 FR-006): la agrega el logger del CSV, no el veredicto.
+  completarse con un valor inferido. Esta columna es una excepcion a FR-007 (las
+  otras: `Modelo Juez`, SPEC-106 FR-006, y los costos, SPEC-120 FR-006): la agrega el logger del CSV, no el veredicto.
 
 ## Criterios de exito (medibles, agnosticos a tecnologia)
 

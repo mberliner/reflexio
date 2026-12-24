@@ -41,12 +41,23 @@ STANDARD_COLUMN_MAPPING = {
     "tokens_task": "Tokens Task",
     "tokens_reflection": "Tokens Reflection",
     "cost_real_usd": "Costo Real USD",
+    "cost_optimization_usd": "Costo Optimizacion USD",
+    "cost_per_test_case_usd": "Costo Caso Test USD",
+    "cost_per_resolution_usd": "Costo Resolucion USD",
     "lib_versions": "Versiones Librerias",
     "notes": "Notas",
 }
 
 # The judge exists only in RAG: empty (not "N/A") elsewhere (SPEC-106 FR-006).
-_EMPTY_WHEN_MISSING = frozenset({"judge_model"})
+# Measured costs (SPEC-120 FR-006): empty = not measured, "N/A" = not computable.
+_EMPTY_WHEN_MISSING = frozenset(
+    {
+        "judge_model",
+        "cost_optimization_usd",
+        "cost_per_test_case_usd",
+        "cost_per_resolution_usd",
+    }
+)
 
 
 class BaseCSVLogger:
@@ -141,8 +152,8 @@ class BaseCSVLogger:
         does not know; each missing column goes right after the nearest preceding
         mapping column present in the file, and is empty in existing rows. The
         rewrite is atomic (temporary file and replace). A new column is never
-        dropped silently: a WARN asks to run ``migrate_metrics_csv`` to backfill
-        ``Modelo Juez`` in earlier RAG rows.
+        dropped silently: a WARN lists them and, only for ``Modelo Juez``, asks to
+        run ``migrate_metrics_csv`` to backfill earlier RAG rows.
         """
         with open(self.csv_path, newline="", encoding="utf-8-sig") as f:
             rows = list(csv.reader(f, **EUROPEAN_CSV_CONFIG))
@@ -173,12 +184,17 @@ class BaseCSVLogger:
             csv.writer(f, **EUROPEAN_CSV_CONFIG).writerows(out_rows)
         os.replace(tmp_path, self.csv_path)
 
+        hint = ""
+        if STANDARD_COLUMN_MAPPING["judge_model"] in missing:
+            hint = (
+                " Run `python -m shared.utils.migrate_metrics_csv` to fill 'Modelo Juez' "
+                "in earlier RAG rows."
+            )
         logger.warning(
-            "[WARN] CSV %s lacked columns %s; added them (empty in earlier rows). "
-            "Run `python -m shared.utils.migrate_metrics_csv` to fill 'Modelo Juez' "
-            "in earlier RAG rows.",
+            "[WARN] CSV %s lacked columns %s; added them (empty in earlier rows).%s",
             self.csv_path,
             missing,
+            hint,
         )
         return new_header
 

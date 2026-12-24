@@ -69,6 +69,19 @@ def attribute_failure(failure: LLMFailure, outcome: BaselineOutcome) -> LLMFailu
     )
 
 
+def task_responded(failure: dict[str, Any] | None) -> bool:
+    """
+    True si la tarea recibio una respuesta en el caso (SPEC-120 FR-002).
+
+    `failure` es la salida de `failure_to_dict`. Sin falla, o con una falla del juez o
+    de `formato`, hubo respuesta; en las demas, solo si quedo su `finish_reason` (p. ej.
+    `length`): un 429 agotado o una entrada rechazada no traen respuesta ni tokens.
+    """
+    if not failure or failure["rol"] != "task":
+        return True
+    return failure["clase"] == FailureClass.formato.value or failure["finish_reason"] is not None
+
+
 class BaselineProbe:
     """
     Ejecuta el baseline sobre un caso y atribuye fallas de la tarea.

@@ -122,11 +122,39 @@ def _counts(failure_lines):
     return counts
 
 
+def assert_phases_match_usage(run_json):
+    """SPEC-120 SC-005: las fases suman el uso total y sus costos, `cost_usd`."""
+    costs, usage = run_json["costs"], run_json["usage"]
+    for bucket in ("task", "reflection", "judge"):
+        for key in ("calls", "prompt_tokens", "completion_tokens"):
+            total = sum(phase[bucket][key] for phase in costs["uso_por_fase"].values())
+            assert total == usage[bucket][key], (bucket, key)
+    if costs["costo_optimizacion"] is not None:
+        total = (
+            costs["costo_optimizacion"]
+            + costs["test"]["costo_tarea"]
+            + sum(costs["medicion"].values())
+        )
+        assert total == pytest.approx(usage["cost_usd"])
+
+
+def assert_probe_and_responses(outcome, optimized_test_calls):
+    """x1 dispara un probe durante test y x3 agota su 429 sin respuesta (SPEC-120)."""
+    costs = outcome.run_json["costs"]
+    phases = costs["uso_por_fase"]
+    assert phases["atribucion"]["task"]["calls"] == 1
+    assert phases["test"]["task"]["calls"] == optimized_test_calls == 3
+    # FR-002: el caso sin respuesta no diluye el costo por caso.
+    assert (costs["test"]["casos"], costs["test"]["respuestas"]) == (4, 3)
+    assert costs["costo_por_caso_test"] == pytest.approx(costs["test"]["costo_tarea"] / 3)
+
+
 def assert_log_matches_run_json(outcome):
     """SC-005: conteos de `run.json` == fallas registradas a WARNING o superior."""
     failure_lines, abort_lines, others = _split_log(outcome)
     run_json = outcome.run_json
 
+    assert_phases_match_usage(run_json)
     assert others == []
     assert _counts(failure_lines) == run_json["failures"]["counts"]
     for line in failure_lines:
@@ -181,12 +209,37 @@ class TestGepaStandalone:
         # Cada clase inyectada quedo registrada (el test no es vacuo).
         assert counts["infraestructura"]["task"] >= 2  # baseline y optimizado en val
         assert counts["entrada_dato"] == {"task": 1}  # repeticiones del caso a DEBUG
+        # SPEC-120 SC-004: el probe de x1 (durante test) queda en su propia fase.
+        phases = outcome.run_json["costs"]["uso_por_fase"]
+        assert phases["atribucion"]["task"]["calls"] == 1
+        test_calls = [c for c in outcome.calls_to(TASK_MODEL) if c[2].startswith("x")]
+        assert phases["test"]["task"]["calls"] == len(test_calls) - 1
         assert counts["presupuesto_candidato"] == {"task": 1}
         assert counts["formato"]["task"] == 1
         assert counts["formato"]["reflection"] == 1
         assert outcome.run_json["failures"]["entrada_dato"] == ["val:3"]
         reflection_ids = {f["case_id"] for f in failure_lines if f["rol"] == "reflection"}
         assert all(cid.startswith("iteracion:") for cid in reflection_ids)
+
+    def test_probe_and_unanswered_case_during_test(self, tmp_path, monkeypatch):
+        reflection = _Reflection(GEPA_OPT, bad=0)
+
+        def rule(model, system, user):
+            if model == REFLECTION_MODEL:
+                return reflection()
+            if user == "x3":
+                return _rate_limit()
+            if GEPA_OPT not in system:
+                return "greeting"
+            if user == "x1":
+                return _length()
+            return "farewell" if int(user[1:]) % 2 else "greeting"
+
+        outcome = run_gepa_standalone(tmp_path, monkeypatch, rule, failures=RELAXED)
+
+        assert outcome.error is None
+        assert_log_matches_run_json(outcome)
+        assert_probe_and_responses(outcome, 3)
 
     def test_completed_rag_run_with_judge_failures(self, tmp_path, monkeypatch, caplog):
         reflection = _Reflection(GEPA_OPT)
@@ -228,6 +281,13 @@ class TestGepaStandalone:
         assert counts["formato"]["reflection"] == 1
         judge_ids = {f["case_id"] for f in failure_lines if f["rol"] == "judge"}
         assert judge_ids == {"val:1", "val:2"}
+        # SPEC-120 FR-003: el juez de test es costo de medicion.
+        costs = outcome.run_json["costs"]
+        assert costs["uso_por_fase"]["test"]["judge"]["calls"] > 0
+        assert costs["medicion"]["juez_test"] > 0
+        assert costs["test"]["costo_tarea"] == pytest.approx(
+            costs["costo_por_caso_test"] * costs["test"]["casos"]
+        )
 
         # FR-007 / FR-009 en el juez: una falla por caso evaluado, no por llamada. El
         # puntaje ilegible se pide 1 + judge_retries (2) veces por evaluacion; los
@@ -296,6 +356,33 @@ class TestGepaStandalone:
         assert set(outcome.run_json["failures"]["counts"]) == {"formato"}
         assert abort_lines[0]["rol"] == "reflection"
         assert outcome.csv_rows == []
+
+    def test_abort_during_test_keeps_the_optimization_cost(self, tmp_path, monkeypatch):
+        """SPEC-120 FR-004: se informan las fases completas; el resto, N/A con motivo."""
+        reflection = _Reflection(GEPA_OPT, bad=0)
+
+        def rule(model, system, user):
+            if model == REFLECTION_MODEL:
+                return reflection()
+            if user == "x2":
+                return _auth_error()
+            return (
+                ("farewell" if int(user[1:]) % 2 else "greeting")
+                if GEPA_OPT in system
+                else "greeting"
+            )
+
+        outcome = run_gepa_standalone(tmp_path, monkeypatch, rule)
+
+        assert isinstance(outcome.error, RunAborted)
+        assert_log_matches_run_json(outcome)
+        costs = outcome.run_json["costs"]
+        assert costs["costo_optimizacion"] > 0
+        assert costs["costo_por_resolucion"] is None
+        assert costs["motivos"] == {
+            "costo_por_caso_test": "la corrida no completo la fase test",
+            "costo_por_resolucion": "la corrida no completo la fase test",
+        }
 
 
 # ==================== dspy_gepa_poc ====================
@@ -407,6 +494,51 @@ class TestDspyGepaPoc:
         assert len(outcome.calls) == 1
         assert outcome.csv_rows == []
 
+    @pytest.mark.parametrize("num_threads", [1, 4])
+    def test_probe_and_unanswered_case_during_test(self, tmp_path, monkeypatch, num_threads):
+        reflection = _Reflection(DSPY_OPT, bad=0)
+
+        def rule(model, system, user):
+            if model == REFLECTION_MODEL:
+                return reflection()
+            question = dspy_question(user)
+            if question == "x3":
+                return _rate_limit()
+            if DSPY_OPT not in system:
+                return dspy_answer("si")
+            return _length() if question == "x1" else dspy_answer(dspy_gold(question))
+
+        outcome = run_dspy_gepa_poc(
+            tmp_path, monkeypatch, rule, failures=RELAXED, num_threads=num_threads
+        )
+
+        assert outcome.error is None
+        assert_log_matches_run_json(outcome)
+        assert_probe_and_responses(outcome, 3)
+
+    def test_abort_during_test_keeps_the_optimization_cost(self, tmp_path, monkeypatch):
+        """SPEC-120 FR-004: se informan las fases completas; el resto, N/A con motivo."""
+        reflection = _Reflection(DSPY_OPT, bad=0)
+
+        def rule(model, system, user):
+            if model == REFLECTION_MODEL:
+                return reflection()
+            question = dspy_question(user)
+            if question == "x2":
+                return _auth_error()
+            return dspy_answer(dspy_gold(question) if DSPY_OPT in system else "si")
+
+        outcome = run_dspy_gepa_poc(tmp_path, monkeypatch, rule)
+
+        assert isinstance(outcome.error, RunAborted)
+        assert_log_matches_run_json(outcome)
+        costs = outcome.run_json["costs"]
+        assert costs["costo_optimizacion"] > 0
+        assert costs["motivos"] == {
+            "costo_por_caso_test": "la corrida no completo la fase test",
+            "costo_por_resolucion": "la corrida no completo la fase test",
+        }
+
     def test_configuracion_abort_multithreaded_above_max_errors_matches_log(
         self, tmp_path, monkeypatch
     ):
@@ -446,6 +578,7 @@ TOP_LEVEL_KEYS = {
     "paired_delta",
     "frameworks",
     "telemetry",  # SPEC-125 FR-020
+    "costs",  # SPEC-120 FR-006
 }
 
 

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import csv
 import logging
 
 import pytest
 
 from shared.analysis.roi_calculator import ModelPricing, cost_from_usage, find_model_pricing
-from shared.analysis.run_costs import compute_run_costs
+from shared.analysis.run_costs import compute_run_costs, csv_cost_fields
 from shared.llm.usage import UsageTracker
+from shared.logging.csv_writer import STANDARD_COLUMN_MAPPING, BaseCSVLogger
 from shared.scoring import summarize
 
 PRICING = {
@@ -60,7 +62,9 @@ def test_three_costs_by_hand():
         "suma_scores": pytest.approx(2.0),
         "casos": 4,
         "repeticiones": 1,
+        "respuestas": 4,
     }
+    assert costs["llamadas_sin_tokens"] == 0
     assert costs["precios"]["task"] == {
         "modelo": "estudiante",
         "input_usd_1m": 1.0,
@@ -150,6 +154,51 @@ def test_cases_without_any_recorded_call_are_not_free():
     assert costs["motivos"]["costo_por_caso_test"] == "sin uso de la tarea medido en test"
 
 
+def test_unanswered_cases_do_not_dilute_the_cost_per_case():
+    """FR-002: 2 casos, 1 respondido; el costo por caso es el de esa respuesta."""
+    test = summarize([_repeat([1.0, 0.0], [True, False])], n_respuestas=1)
+    costs = _costs(_usage(cases=1), test)
+    assert costs["costo_por_caso_test"] == pytest.approx(0.002)
+    assert costs["costo_por_resolucion"] == pytest.approx(0.002)
+
+    none = summarize([_repeat([0.0, 0.0], [False, False])], n_respuestas=0)
+    assert _costs(_usage(cases=1), none)["motivos"]["costo_por_caso_test"] == (
+        "ningun caso con respuesta"
+    )
+
+
+def test_provider_without_usage_is_not_free():
+    """FR-004: llamadas sin tokens informados dan N/A, tambien con un modelo sin precio."""
+    tracker = UsageTracker()
+    tracker.record("task", 0, 0)
+    tracker.set_phase("test")
+    tracker.record("task", 0, 0)
+    costs = _costs(tracker, summarize([_repeat([1.0])]), models={"task": "nuevo"})
+
+    for key in ("costo_optimizacion", "costo_por_caso_test", "costo_por_resolucion"):
+        assert costs[key] is None
+        assert costs["motivos"][key] == "sin tokens informados: task"
+    assert costs["llamadas_sin_tokens"] == 2
+
+
+def test_partial_missing_usage_is_counted():
+    tracker = _usage()
+    tracker.record("task", 0, 0)
+    costs = _costs(tracker, summarize([_repeat([1.0, 1.0, 0.0, 0.0])]))
+    assert costs["costo_por_caso_test"] == pytest.approx(0.002)
+    assert costs["llamadas_sin_tokens"] == 1
+
+
+def test_completed_optimization_without_calls_is_not_free():
+    costs = _costs(UsageTracker(), None)
+    assert costs["motivos"]["costo_optimizacion"] == "sin uso medido en optimizacion"
+
+
+def test_nan_score_has_no_resolution_cost():
+    costs = _costs(_usage(cases=1), summarize([_repeat([float("nan")])]))
+    assert costs["costo_por_resolucion"] is None
+
+
 def test_aborted_optimization_has_no_optimization_cost():
     costs = _costs(_usage(cases=0), None, optimization_completed=False)
     assert costs["costo_optimizacion"] is None
@@ -182,3 +231,44 @@ def test_find_model_pricing_never_guesses():
     assert find_model_pricing("nuevo", PRICING) is None
     assert find_model_pricing(None, PRICING) is None
     assert find_model_pricing("azure/gpt-4o-mini") is not None
+
+
+NEW_COLUMNS = ("Costo Optimizacion USD", "Costo Caso Test USD", "Costo Resolucion USD")
+
+
+def _rows(path):
+    with open(path, encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f, delimiter=";"))
+
+
+def test_csv_fields_keep_small_costs_and_mark_missing_ones():
+    costs = {
+        "costo_optimizacion": 0.5,
+        "costo_por_caso_test": 0.0000123456,
+        "costo_por_resolucion": None,
+    }
+    assert csv_cost_fields(costs) == {
+        "cost_optimization_usd": "0,5000000000",
+        "cost_per_test_case_usd": "0,0000123456",
+        "cost_per_resolution_usd": "N/A",
+    }
+
+
+def test_existing_csv_gains_the_columns_without_touching_its_values(tmp_path, caplog):
+    """FR-006: vacio = sin medicion; `N/A` = no calculable. Sin pedir migracion."""
+    path = tmp_path / "metricas.csv"
+    old = [h for h in STANDARD_COLUMN_MAPPING.values() if h not in NEW_COLUMNS]
+    before = {h: f"v{i}" for i, h in enumerate(old)}
+    path.write_text(";".join(old) + "\n" + ";".join(before.values()) + "\n", encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING):
+        csv_logger = BaseCSVLogger(path)
+    csv_logger.append_row({"case_name": "nuevo", "cost_per_resolution_usd": "N/A"})
+
+    legacy, new = _rows(path)
+    assert {h: legacy[h] for h in old} == before
+    assert [legacy[h] for h in NEW_COLUMNS] == ["", "", ""]
+    assert [new[h] for h in NEW_COLUMNS] == ["", "", "N/A"]
+    assert list(legacy) == list(STANDARD_COLUMN_MAPPING.values())
+    assert "Costo Resolucion USD" in caplog.text
+    assert "migrate_metrics_csv" not in caplog.text

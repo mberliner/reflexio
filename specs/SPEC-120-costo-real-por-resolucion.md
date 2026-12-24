@@ -71,8 +71,10 @@ recomendacion automatica de combinacion; cambiar la semantica de
 - FR-002 Por corrida completada MUST reportarse, con tokens reales y el precio
   del modelo de cada bucket:
   - `costo_optimizacion`: todos los buckets de la fase `optimizacion`;
-  - `costo_por_caso_test`: costo del bucket `task` en `test` / (k x casos de
-    test). Se mide por caso inferido, no por llamada HTTP, asi que incluye
+  - `costo_por_caso_test`: costo del bucket `task` en `test` / pares (caso,
+    repeticion) en que la tarea respondio; sin fallas, k x casos de test. Un caso
+    sin respuesta (429 agotado, entrada rechazada) no se paga y no debe diluir el
+    costo. Se mide por caso inferido, no por llamada HTTP, asi que incluye
     fallbacks, etapas y tokens de razonamiento. Si la fase `test` no registro
     ninguna llamada de la tarea, es `N/A` (FR-004);
   - `costo_por_resolucion`: costo del bucket `task` en `test` / S, donde S es la
@@ -84,10 +86,12 @@ recomendacion automatica de combinacion; cambiar la semantica de
   `referencia` MUST reportarse aparte como costo de medicion, y MUST NOT entrar
   en `costo_por_caso_test` ni en `costo_por_resolucion` (en produccion no hay
   juez ni probes).
-- FR-004 Casos limite: con S = 0, sin casos evaluados, con testset vacio o con
-  un modelo sin precio en la tabla, el costo afectado MUST reportarse como `N/A`
-  con el motivo, nunca como 0 ni infinito. Una corrida abortada MAY reportar los
-  costos de las fases que completo, marcada como abortada.
+- FR-004 Casos limite: con S = 0, sin casos evaluados, con testset vacio, con un
+  modelo sin precio en la tabla o con un bucket cuyas llamadas no informan tokens,
+  el costo afectado MUST reportarse como `N/A` con el motivo, nunca como 0 ni
+  infinito. Si solo algunas llamadas no informan tokens, MUST contarse y avisarse.
+  Una corrida abortada MAY reportar los costos de las fases que completo, marcada
+  como abortada.
 - FR-005 `Costo Real USD` MUST conservar su semantica (total de la corrida, todas
   las fases) y debe coincidir con la suma de los costos por fase.
 - FR-006 Persistencia: los tres costos, el uso por fase y bucket y el precio
@@ -146,14 +150,14 @@ recomendacion automatica de combinacion; cambiar la semantica de
 
 | Requisito | Derivado (codigo/test/config) |
 |---|---|
-| FR-001 | `shared/llm/usage.py` (`set_phase`, `usage_phase`, `phase_snapshot`), `shared/llm/attribution.py`; `tests/test_usage_phases.py`. Orquestadores de ambos subproyectos (pendiente) |
-| FR-002 | `shared/analysis/run_costs.py`, `shared/analysis/roi_calculator.py::find_model_pricing`, `shared/scoring/aggregation.py` (`score_sum`); `tests/test_run_costs.py`. Registro de corrida en ambos subproyectos (pendiente) |
-| FR-003 | idem FR-002 (pendiente) |
-| FR-004 | idem FR-002 (casos limite en `tests/test_run_costs.py`); corridas abortadas en los orquestadores (pendiente) |
+| FR-001 | `shared/llm/usage.py` (`set_phase`, `usage_phase`, `phase_snapshot`), `shared/llm/attribution.py`; `gepa_standalone/universal_optimizer.py`, `dspy_gepa_poc/reflexio_declarativa.py`; `tests/test_usage_phases.py`, `tests/test_sc005_logs_vs_run_json.py` |
+| FR-002 | `shared/analysis/run_costs.py`, `shared/analysis/roi_calculator.py::find_model_pricing`, `shared/scoring/aggregation.py` (`score_sum`); `_measured_costs` en ambos orquestadores; `tests/test_run_costs.py`, `tests/test_sc006_no_failure_regression.py` |
+| FR-003 | idem FR-002; `tests/test_sc005_logs_vs_run_json.py` (corrida RAG) |
+| FR-004 | idem FR-002 (casos limite en `tests/test_run_costs.py`); aborto en test: `tests/test_sc005_logs_vs_run_json.py` (`test_abort_during_test_keeps_the_optimization_cost`, ambos subproyectos) |
 | FR-005 | `shared/analysis/roi_calculator.py::cost_from_usage` (sin cambios); `tests/test_run_costs.py::test_phases_add_up_to_the_run_total` |
-| FR-006 | `shared/logging/metadata.py`, segun la clarificacion `shared/logging/csv_writer.py` y `shared/utils/migrate_metrics_csv.py` (pendiente) |
+| FR-006 | `shared/logging/metadata.py::create_run` (`costs`), `shared/analysis/run_costs.py::csv_cost_fields`, `shared/logging/csv_writer.py`, `gepa_standalone/utils/results_logger.py`; `tests/test_run_costs.py`, `tests/test_sc006_no_failure_regression.py` |
 | FR-007 | `shared/analysis/roi_calculator.py`, `shared/analysis/leaderboard.py` (pendiente) |
 | FR-008 | idem FR-007 (pendiente) |
-| FR-009 | `docs/analisis/ANALISIS_UTILIDADES.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md` |
+| FR-009 | `docs/analisis/ANALISIS_UTILIDADES.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (pendiente) |
 | SC-001..SC-005 | tests con uso y scores sinteticos + verificacion sobre una corrida real (pendiente) |
-| SC-006 | `./shared/utils/ci_local.sh` |
+| SC-006 | `./shared/utils/ci_local.sh` (pendiente: corrida real de la fase 6) |

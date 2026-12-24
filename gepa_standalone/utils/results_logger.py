@@ -63,6 +63,7 @@ class GEPAResultsLogger(ExperimentLogger):
         tokens_reflection: int | None = None,
         cost_real_usd: str | None = None,
         judge_model: str = "",
+        measured_costs: dict[str, str] | None = None,
     ) -> str:
         """Log an experiment row, returning the generated run_id."""
         return self.log_run(
@@ -82,6 +83,7 @@ class GEPAResultsLogger(ExperimentLogger):
                     tokens_reflection if tokens_reflection is not None else "N/A"
                 ),
                 "cost_real_usd": cost_real_usd if cost_real_usd is not None else "N/A",
+                **(measured_costs or {}),
                 "notes": notes,
             }
         )
@@ -102,6 +104,7 @@ def log_experiment_result(
     tokens_reflection: int | None = None,
     cost_real_usd: str | None = None,
     judge_model: str = "",
+    measured_costs: dict[str, str] | None = None,
 ) -> str:
     """Legacy positional wrapper around ``GEPAResultsLogger.log_experiment``."""
     return GEPAResultsLogger().log_experiment(
@@ -119,4 +122,5 @@ def log_experiment_result(
         tokens_reflection=tokens_reflection,
         cost_real_usd=cost_real_usd,
         judge_model=judge_model,
+        measured_costs=measured_costs,
     )

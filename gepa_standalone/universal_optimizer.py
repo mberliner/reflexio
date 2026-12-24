@@ -42,6 +42,7 @@ from gepa_standalone.data.data_loader import load_gepa_data
 from gepa_standalone.utils.results_logger import log_experiment_result, save_run_details
 from gepa_standalone.wizard.interactive import InteractiveWizard
 from shared.analysis.roi_calculator import cost_from_usage
+from shared.analysis.run_costs import compute_run_costs, csv_cost_fields
 from shared.display import (
     configure_stdio,
     log_error,
@@ -64,6 +65,7 @@ from shared.llm import (
     enable_rate_limit_console,
     exit_code_for,
     get_failure_tracker,
+    task_responded,
 )
 from shared.llm.config import resolve_judge_config
 from shared.llm.usage import get_tracker, reflection_tokens_for_csv
@@ -111,6 +113,7 @@ class UniversalOptimizer:
         self.task_config = None
         self.reflection_config = None
         self.judge_config = None
+        self._optimization_completed = False
 
     def abort_message(self, exc: RunAborted) -> str:
         """Mensaje de una corrida abortada (FR-006), con el modelo del rol que fallo."""
@@ -153,6 +156,28 @@ class UniversalOptimizer:
         judge_config = getattr(self.adapter, "judge_config", None)
         return judge_config.model if judge_config is not None else None
 
+    def _measured_costs(
+        self, test: MetricSummary | None, *, optimization_completed: bool
+    ) -> dict[str, Any]:
+        """Costos medidos de la corrida (SPEC-120 FR-002); `test` None si no se completo."""
+        reflection = self.reflection_config
+        costs = compute_run_costs(
+            get_tracker().phase_snapshot(),
+            models={
+                "task": self.task_config.model,
+                "reflection": reflection.model if reflection is not None else None,
+                "judge": self._judge_model(),
+            },
+            test=test,
+            optimization_completed=optimization_completed,
+        )
+        if costs["llamadas_sin_tokens"]:
+            log_warn(
+                f"{costs['llamadas_sin_tokens']} llamadas sin tokens informados por el "
+                "proveedor: los costos medidos las subestiman."
+            )
+        return costs
+
     def save_aborted_run(self) -> Path:
         """
         Escribe solo `run.json` (estado `aborted`) de una corrida abortada (FR-008).
@@ -176,6 +201,9 @@ class UniversalOptimizer:
             status="aborted",
             failures=get_failure_tracker().snapshot(),
             telemetry=get_tracker().telemetry_snapshot(),
+            costs=self._measured_costs(
+                None, optimization_completed=getattr(self, "_optimization_completed", False)
+            ),
         )
 
     def build_llm_configs(self):
@@ -518,6 +546,7 @@ class UniversalOptimizer:
         k = max(1, int(getattr(self, "eval_repeats", 1)))
         repeats: list[list[tuple[Any, float, bool]]] = []
         means: list[float] = []
+        responses = 0
         eval_result = None
         for _ in range(k):
             eval_result = self.adapter.evaluate(data, prompt)
@@ -527,11 +556,12 @@ class UniversalOptimizer:
                 for output, score in zip(eval_result.outputs, eval_result.scores, strict=True)
             ]
             repeats.append(cases)
+            responses += sum(task_responded(o.get("failure")) for o in eval_result.outputs)
             scored = [score for _, score, evaluated in cases if evaluated]
             if scored:
                 means.append(sum(scored) / len(scored))
         rng = (max(means) - min(means)) * 100 if len(means) > 1 else 0.0
-        return summarize(repeats), rng, eval_result
+        return summarize(repeats, responses), rng, eval_result
 
     def load_prompt(self) -> dict[str, str]:
         """
@@ -646,6 +676,8 @@ class UniversalOptimizer:
         get_failure_tracker().check_abort()
 
         log_info(f"Verificando generalizacion en test (k={self.eval_repeats})...")
+        self._optimization_completed = True
+        get_tracker().set_phase("test")
         test, test_range, eval_test = self._eval_repeated(self.test_data, optimized_prompt)
         print_kv("Test accuracy", format_metric_line(test, test_range))
         get_failure_tracker().check_abort()
@@ -742,6 +774,7 @@ class UniversalOptimizer:
             usage, task_config.model, reflect_config.model, judge_model=self._judge_model()
         )
         usage["cost_usd"] = cost
+        costs = self._measured_costs(self.metric_summaries.get("test"), optimization_completed=True)
 
         # Write run-level metadata (includes real usage block)
         delta = getattr(self, "paired_delta", None)
@@ -756,6 +789,7 @@ class UniversalOptimizer:
             metrics=metrics_coverage(self.metric_summaries),
             paired_delta=delta.to_dict() if delta is not None else None,
             telemetry=get_tracker().telemetry_snapshot(),
+            costs=costs,
         )
 
         # Log to master CSV (real tokens + cost; European comma decimal)
@@ -772,6 +806,7 @@ class UniversalOptimizer:
             tokens_reflection=reflection_tokens_for_csv(usage),
             cost_real_usd=f"{cost:.6f}".replace(".", ","),
             judge_model=self._judge_model() or "",
+            measured_costs=csv_cost_fields(costs),
         )
 
         return run_dir

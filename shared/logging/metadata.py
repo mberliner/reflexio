@@ -316,6 +316,7 @@ class MetadataManager:
         metrics: dict[str, Any] | None = None,
         paired_delta: dict[str, Any] | None = None,
         telemetry: dict[str, Any] | None = None,
+        costs: dict[str, Any] | None = None,
     ) -> Path:
         """
         Write run-level metadata (run.json) to the run directory.
@@ -336,6 +337,7 @@ class MetadataManager:
                 {"baseline": {"n_evaluados": 9, "n_total": 10}}. Omitted when None.
             paired_delta: PairedDelta.to_dict() over val cases evaluated with both
                 prompts (FR-003 / FR-008). Omitted when None (e.g. aborted runs).
+            costs: compute_run_costs() (SPEC-120 FR-006). Omitted when None.
 
         Returns:
             Path to run.json.
@@ -370,6 +372,8 @@ class MetadataManager:
             data["usage"] = usage
         if telemetry is not None:
             data["telemetry"] = telemetry
+        if costs is not None:
+            data["costs"] = costs
 
         payload = json.dumps(data, indent=2)
         run_dir.mkdir(parents=True, exist_ok=True)

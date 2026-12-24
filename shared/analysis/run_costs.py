@@ -14,6 +14,14 @@ from .roi_calculator import ModelPricing, find_model_pricing
 
 _BUCKETS = ("task", "reflection", "judge")
 
+# Clave de `costs` -> clave interna de la columna del CSV maestro (FR-006). Con 10
+# decimales: un caso de clasificacion puede costar menos de 0,0001 USD.
+_CSV_KEYS = {
+    "costo_optimizacion": "cost_optimization_usd",
+    "costo_por_caso_test": "cost_per_test_case_usd",
+    "costo_por_resolucion": "cost_per_resolution_usd",
+}
+
 
 def _tokens(bucket: dict[str, int]) -> int:
     return bucket["prompt_tokens"] + bucket["completion_tokens"]
@@ -33,8 +41,10 @@ class _Pricer:
         total = 0.0
         for name in buckets:
             bucket = usage[name]
-            if not _tokens(bucket):
+            if not bucket["calls"]:
                 continue
+            if not _tokens(bucket):
+                return None, f"sin tokens informados: {name}"
             price = self.prices[name]
             if price is None:
                 return None, f"modelo sin precio: {self.models.get(name) or name}"
@@ -54,15 +64,30 @@ class _Pricer:
         }
 
 
+def _responses(test: MetricSummary) -> int:
+    """Pares (caso, repeticion) en que la tarea respondio."""
+    return test.repeats * test.n_total if test.n_respuestas is None else test.n_respuestas
+
+
 def _missing_test_reason(test: MetricSummary | None, test_calls: int) -> str:
     """Motivo por el que la fase `test` no permite calcular costos, o ''."""
     if test is None:
         return "la corrida no completo la fase test"
-    if test.n_total == 0:
+    if not test.n_total or not test.repeats:
         return "test vacio"
     if test_calls == 0:
         return "sin uso de la tarea medido en test"
+    if _responses(test) <= 0:
+        return "ningun caso con respuesta"
     return ""
+
+
+def csv_cost_fields(costs: dict[str, Any]) -> dict[str, str]:
+    """Columnas de costo medido del CSV: decimal europeo, o `N/A` si no es calculable."""
+    return {
+        column: "N/A" if costs[key] is None else f"{costs[key]:.10f}".replace(".", ",")
+        for key, column in _CSV_KEYS.items()
+    }
 
 
 def compute_run_costs(
@@ -96,12 +121,13 @@ def compute_run_costs(
             reasons[name] = reason
         return value
 
-    if optimization_completed:
-        optimization = keep(
-            "costo_optimizacion", *pricer.cost(phase_usage["optimizacion"], *_BUCKETS)
-        )
-    else:
+    optimization_usage = phase_usage["optimizacion"]
+    if not optimization_completed:
         optimization = keep("costo_optimizacion", None, "la corrida no completo la optimizacion")
+    elif not any(bucket["calls"] for bucket in optimization_usage.values()):
+        optimization = keep("costo_optimizacion", None, "sin uso medido en optimizacion")
+    else:
+        optimization = keep("costo_optimizacion", *pricer.cost(optimization_usage, *_BUCKETS))
 
     task_cost, price_reason = pricer.cost(phase_usage["test"], "task")
     reason = _missing_test_reason(test, phase_usage["test"]["task"]["calls"]) or price_reason
@@ -109,9 +135,9 @@ def compute_run_costs(
     repeats = test.repeats if test is not None else 0
     score_sum = test.score_sum if test is not None else 0.0
 
-    per_case = None if reason else task_cost / (repeats * cases)
+    per_case = None if reason else task_cost / _responses(test)
     resolution_reason = reason
-    if not reason and score_sum <= 0:
+    if not reason and not score_sum > 0:  # tambien descarta NaN
         resolution_reason = (
             "sin casos evaluados" if test.sin_casos_evaluados else "ningun caso resuelto"
         )
@@ -132,7 +158,14 @@ def compute_run_costs(
             "suma_scores": score_sum,
             "casos": cases,
             "repeticiones": repeats,
+            "respuestas": _responses(test) if test is not None else 0,
         },
+        # Llamadas pagadas cuyo uso no informo el proveedor: los costos las subestiman.
+        "llamadas_sin_tokens": sum(
+            bucket["calls_without_tokens"]
+            for buckets in phase_usage.values()
+            for bucket in buckets.values()
+        ),
         "precios": pricer.describe(),
         "uso_por_fase": phase_usage,
     }

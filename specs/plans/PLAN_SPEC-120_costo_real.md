@@ -61,6 +61,21 @@ Dependencias cumplidas: SPEC-104 y SPEC-106 `active`.
 - D8 El ROI conserva sus numeros: sigue usando `Costo Real USD` (H6) y la marca de
   estimado. Los costos medidos van en columnas propias (FR-007).
 
+- D9 (revision, 2026-12-24) `mixto` exige dos o mas claves effort/thinking conocidas
+  y distintas entre las corridas medidas del grupo; las que no tienen `run.json`
+  legible se informan aparte. `param_key` y `make_param_resolver` se mueven de
+  `seed_protocol.py` a `shared/logging/metadata.py` y se reexportan; `load_metrics`
+  conserva el `results_dir` de cada fila.
+- D10 Los reportes distinguen tres estados por costo: sin medicion, `N/A` y numero,
+  con un parser propio (no `parse_real_cost`). El conteo del promedio es por costo:
+  con 3 corridas medidas y una `N/A` se muestra `2/3`.
+- D11 Moneda con decimales adaptables: un costo distinto de 0 nunca se ve `$0.00`. Las
+  cifras de ROI, ahorro y break-even se rotulan `(estimado)`.
+- D12 El comando ROI lista los grupos con Tarea == Profesor, con ROI `N/A` y sus
+  costos medidos.
+- D13 El orquestador DSPy crea el logger del CSV al guardar, no al construirse: los
+  entry points que no registran corridas no deben reescribirlo.
+
 ## Fases
 
 Cada fase cierra con el pipeline local en verde y un commit
@@ -72,8 +87,8 @@ Cada fase cierra con el pipeline local en verde y un commit
 | 0 | Resolver Q1 a Q4 en la spec y actualizar su Contexto; enmendar SPEC-100 FR-007 (tercera excepcion) | `specs/` | - | hecho |
 | 1 | Uso por fase, con hilos y probes | `shared/llm/usage.py`, `shared/llm/attribution.py` | FR-001, SC-004 | hecho |
 | 2 | Suma S, precio sin sustituto y calculo puro | `shared/scoring/aggregation.py`, `shared/analysis/roi_calculator.py`, `shared/analysis/run_costs.py` | FR-002 a FR-005; SC-002, SC-003, SC-005 | hecho |
-| 3 | Fases en ambos orquestadores y `run.json`, incluidas las corridas abortadas | `gepa_standalone/universal_optimizer.py`, `dspy_gepa_poc/reflexio_declarativa.py`, `shared/logging/metadata.py` | FR-001, FR-004, FR-006; SC-001 | pendiente |
-| 4 | Columnas del CSV | `shared/logging/csv_writer.py`, loggers de ambos subproyectos | FR-006 | pendiente |
+| 3 | Fases en ambos orquestadores y `run.json`, incluidas las corridas abortadas | `gepa_standalone/universal_optimizer.py`, `dspy_gepa_poc/reflexio_declarativa.py`, `shared/logging/metadata.py` | FR-001, FR-004, FR-006; SC-001 | hecho |
+| 4 | Columnas del CSV | `shared/logging/csv_writer.py`, loggers de ambos subproyectos | FR-006 | hecho |
 | 5 | Leaderboard y ROI: columnas medidas, terna y marca `mixto` | `shared/analysis/leaderboard.py`, `shared/analysis/roi_calculator.py`, `shared/analysis/base.py` | FR-007, FR-008 | pendiente |
 | 6 | Docs, corrida real y cierre | `docs/analisis/`, `specs/`, `historial/` | FR-009; SC-001, SC-002, SC-006 | pendiente |
 
@@ -103,6 +118,10 @@ MUST pedirse autorizacion al usuario, con el costo estimado, antes de lanzarlas.
   caso y metrica. El reporte lo aclara.
 - El promedio de un grupo excluye las corridas `N/A` (p. ej. S = 0) y puede verse
   mejor de lo real; por eso se muestra `medidas/total`.
+- Un proveedor que no informa tokens en algunas llamadas subestima los costos:
+  `costs.llamadas_sin_tokens` las cuenta y la corrida avisa.
+- Para Q2, `baseline_only.py` de DSPy evalua siempre con k=1; el de GEPA respeta
+  `eval_repeats`.
 - Agrupar por terna (Q3) cambia filas del leaderboard que hoy se comparan a mano.
 
 ## Bloqueos

@@ -25,6 +25,7 @@ from shared.llm import (
     failure_to_dict,
     get_failure_tracker,
     is_evaluated,
+    task_responded,
 )
 from tests.conftest import make_completion_response, project_warnings
 from tests.litellm_failure_payloads import ALL_FAILURE_CASES
@@ -403,3 +404,20 @@ class TestAttributionKeepsRateLimit:
         assert tracker.is_rate_limit_abort() is True
         with pytest.raises(RunAborted):
             tracker.check_abort()
+
+
+@pytest.mark.parametrize(
+    ("clase", "rol", "finish_reason", "expected"),
+    [
+        ("infraestructura", "task", None, False),
+        ("entrada", "task", None, False),
+        ("presupuesto", "task", "length", True),
+        ("formato", "task", None, True),
+        ("infraestructura", "judge", None, True),
+    ],
+)
+def test_task_responded(clase, rol, finish_reason, expected):
+    """SPEC-120 FR-002: que casos traen una respuesta pagada de la tarea."""
+    failure = LLMFailure(FailureClass(clase), rol, "x", finish_reason=finish_reason)
+    assert task_responded(failure_to_dict(failure)) is expected
+    assert task_responded(None) is True

@@ -4,6 +4,7 @@ import csv
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import dspy
 import pytest
@@ -175,3 +176,14 @@ def test_blind_v1_dataset_contract_and_isolation():
     assert sum(r["factibilidad"] == "avanza_fast_gate" for r in main_rows) == 12
     assert sum(r["factibilidad"] == "avanza_con_redisenio" for r in main_rows) == 12
     assert sum(r["factibilidad"] == "no_avanza" for r in main_rows) == 12
+
+
+def test_building_the_orchestrator_does_not_open_the_metrics_csv(monkeypatch):
+    """SPEC-120: abrir el CSV puede reescribirlo; `baseline_only` no registra corridas."""
+    opened = MagicMock()
+    monkeypatch.setattr("dspy_gepa_poc.reflexio_declarativa.ResultsLogger", opened)
+
+    orchestrator = baseline_only.ReflexioDeclarativa(str(CONFIG))
+
+    assert orchestrator.logger is None
+    opened.assert_not_called()

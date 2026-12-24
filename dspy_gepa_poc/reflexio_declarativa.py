@@ -2,11 +2,16 @@ import argparse
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from dspy.evaluate import Evaluate
 
 from dspy_gepa_poc import AppConfig, CSVDataLoader, GEPAOptimizer, LLMConfig, LLMConnectionError
-from dspy_gepa_poc.call_failures import guard_program_and_metric, run_evaluate
+from dspy_gepa_poc.call_failures import (
+    FailedCallPrediction,
+    guard_program_and_metric,
+    run_evaluate,
+)
 from dspy_gepa_poc.config import models_overrides
 from dspy_gepa_poc.dynamic_factory import DynamicModuleFactory
 from dspy_gepa_poc.metrics import (
@@ -17,6 +22,7 @@ from dspy_gepa_poc.metrics import (
 )
 from dspy_gepa_poc.results_logger import ResultsLogger
 from shared.analysis.roi_calculator import cost_from_usage
+from shared.analysis.run_costs import compute_run_costs, csv_cost_fields
 from shared.display import (
     configure_stdio,
     log_error,
@@ -36,7 +42,9 @@ from shared.llm import (
     RunAborted,
     enable_rate_limit_console,
     exit_code_for,
+    failure_to_dict,
     get_failure_tracker,
+    task_responded,
 )
 from shared.llm.dspy_lm import configure_dspy
 from shared.llm.usage import get_tracker, reflection_tokens_for_csv
@@ -135,7 +143,10 @@ class ReflexioDeclarativa:
         self.config = AppConfig(yaml_path=config_path)
         run_ts = datetime.now()
         self.run_id = run_ts.strftime("%Y%m%d_%H%M%S")
-        self.logger = ResultsLogger()
+        # Se crea en `save_results`: abrirlo puede reescribir el CSV maestro, y un entry
+        # point que no registra corridas (`baseline_only`) no debe tocarlo.
+        self.logger: ResultsLogger | None = None
+        self._optimization_completed = False
 
         self.results_dir = get_dspy_paths().run_dir(
             case_name=self.config.raw_config["case"]["name"],
@@ -173,6 +184,28 @@ class ReflexioDeclarativa:
             rate_limit_max_wait=section.get("rate_limit_max_wait"),
         )
 
+    def _measured_costs(
+        self, test: MetricSummary | None, *, optimization_completed: bool
+    ) -> dict[str, Any]:
+        """Costos medidos de la corrida (SPEC-120 FR-002); `test` None si no se completo."""
+        reflection = self.reflection_config
+        costs = compute_run_costs(
+            get_tracker().phase_snapshot(),
+            models={
+                "task": self.task_config.model,
+                "reflection": reflection.model if reflection is not None else None,
+                "judge": None,
+            },
+            test=test,
+            optimization_completed=optimization_completed,
+        )
+        if costs["llamadas_sin_tokens"]:
+            log_warn(
+                f"{costs['llamadas_sin_tokens']} llamadas sin tokens informados por el "
+                "proveedor: los costos medidos las subestiman."
+            )
+        return costs
+
     def save_aborted_run(self) -> Path:
         """
         Escribe solo `run.json` (estado `aborted`) de una corrida abortada (FR-008).
@@ -193,6 +226,9 @@ class ReflexioDeclarativa:
             status="aborted",
             failures=get_failure_tracker().snapshot(),
             telemetry=get_tracker().telemetry_snapshot(),
+            costs=self._measured_costs(
+                None, optimization_completed=getattr(self, "_optimization_completed", False)
+            ),
         )
 
     def setup_models(self, roles: tuple[str, ...] = ("task", "reflection")):
@@ -670,6 +706,8 @@ class ReflexioDeclarativa:
         print_kv("Optimized (val)", format_metric_line(optimized, optimized_range))
         get_failure_tracker().check_abort()
 
+        self._optimization_completed = True
+        get_tracker().set_phase("test")
         if len(self.testset) > 0:
             log_info(f"Verificando generalizacion en test (k={self.eval_repeats})...")
             evaluator_test = Evaluate(
@@ -815,6 +853,9 @@ class ReflexioDeclarativa:
         usage = tracker.snapshot()
         cost = cost_from_usage(usage, self.task_config.model, self.reflection_config.model)
         usage["cost_usd"] = cost
+        costs = self._measured_costs(
+            getattr(self, "metric_summaries", {}).get("test"), optimization_completed=True
+        )
 
         delta = getattr(self, "paired_delta", None)
         self.metadata_mgr.create_run(
@@ -828,10 +869,13 @@ class ReflexioDeclarativa:
             metrics=metrics_coverage(getattr(self, "metric_summaries", {})),
             paired_delta=delta.to_dict() if delta is not None else None,
             telemetry=tracker.telemetry_snapshot(),
+            costs=costs,
         )
 
         # Log to master CSV
         _case = self.config.raw_config["case"]
+        if self.logger is None:
+            self.logger = ResultsLogger()
         self.logger.log_run(
             {
                 "case_name": _case.get("title", _case["name"]),
@@ -848,6 +892,7 @@ class ReflexioDeclarativa:
                 "tokens_task": usage["task"]["prompt_tokens"] + usage["task"]["completion_tokens"],
                 "tokens_reflection": reflection_tokens_for_csv(usage),
                 "cost_real_usd": f"{cost:.6f}".replace(".", ","),
+                **csv_cost_fields(costs),
                 "notes": (
                     f"Strategy: {self.config.gepa.auto_budget}, {few_shot_info}, "
                     f"prompt_changed={'yes' if getattr(self, 'prompt_changed', False) else 'no'}, "
@@ -912,6 +957,7 @@ class ReflexioDeclarativa:
         k = max(1, int(getattr(self, "eval_repeats", 1)))
         repeats: list[list[tuple]] = []
         means: list[float] = []
+        responses = 0
         self._last_eval_results = None
         for _ in range(k):
             result = run_evaluate(evaluator, student)
@@ -922,11 +968,14 @@ class ReflexioDeclarativa:
             self._last_eval_results = getattr(result, "results", None)
             cases = self.case_results(result)
             repeats.append(cases)
+            for _, prediction, _ in result.results:
+                failed = isinstance(prediction, FailedCallPrediction)
+                responses += task_responded(failure_to_dict(prediction.failure) if failed else None)
             scored = [score for _, score, evaluated in cases if evaluated]
             if scored:
                 means.append(sum(scored) / len(scored))
         rng = (max(means) - min(means)) * _PERCENT if len(means) > 1 else 0.0
-        return summarize(repeats), rng
+        return summarize(repeats, responses), rng
 
     @staticmethod
     def _to_float_score(score_value) -> float:

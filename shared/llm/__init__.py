@@ -11,6 +11,7 @@ from .attribution import (
     attribute_failure,
     failure_to_dict,
     is_evaluated,
+    task_responded,
 )
 from .call import (
     call_with_infra_retry,
@@ -43,6 +44,7 @@ __all__ = [
     "BaselineProbe",
     "attribute_failure",
     "failure_to_dict",
+    "task_responded",
     "is_evaluated",
     "EmptyResponseError",
     "FailureClass",

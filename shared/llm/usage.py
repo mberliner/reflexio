@@ -63,6 +63,13 @@ class UsageBucket:
 
 
 @dataclass
+class PhaseBucket(UsageBucket):
+    """Usage of a role within a phase; also counts the calls without reported tokens."""
+
+    calls_without_tokens: int = 0
+
+
+@dataclass
 class TelemetryBucket:
     """Additive per-call telemetry for a single role (SPEC-125 FR-020)."""
 
@@ -117,7 +124,7 @@ class UsageTracker:
         self._buckets = _new_buckets()
         self._telemetry = _new_telemetry_buckets()
         self._phase = _DEFAULT_PHASE
-        self._phases = {phase: _new_buckets() for phase in PHASES}
+        self._phases = {phase: {name: PhaseBucket() for name in _BUCKETS} for phase in PHASES}
 
     def reset(self) -> None:
         """Clear all accumulated usage and return to the first phase."""
@@ -141,7 +148,10 @@ class UsageTracker:
         bucket_name = _normalize_role(role)
         with self._lock:
             phase = _phase_override.get() or self._phase
-            for bucket in (self._buckets[bucket_name], self._phases[phase][bucket_name]):
+            phase_bucket = self._phases[phase][bucket_name]
+            if not prompt_tokens and not completion_tokens:
+                phase_bucket.calls_without_tokens += 1
+            for bucket in (self._buckets[bucket_name], phase_bucket):
                 bucket.calls += 1
                 bucket.prompt_tokens += int(prompt_tokens or 0)
                 bucket.completion_tokens += int(completion_tokens or 0)
