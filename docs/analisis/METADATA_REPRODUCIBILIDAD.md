@@ -199,6 +199,25 @@ terminaron, el mismo de `latencies_s`. Ese orden solo coincide con el de los
 casos en evaluaciones de un hilo y una llamada por caso. `run.json` anteriores
 no la tienen.
 
+**Costos medidos (SPEC-120 FR-006):** la clave `costs` guarda los costos de la
+corrida y los datos para recalcularlos. Formulas y columnas del CSV:
+[ANALISIS_UTILIDADES.md](ANALISIS_UTILIDADES.md), "Costos medidos". `usage` no cambia.
+`run.json` anteriores no la tienen y no se pueden recalcular, porque no separan fases.
+
+| Clave de `costs` | Significado |
+|-------|-------------|
+| `costo_optimizacion`, `costo_por_caso_test`, `costo_por_resolucion` | USD sin redondear; `null` si no es calculable |
+| `medicion` | Costos ajenos a produccion, en USD: `juez_test`, `atribucion` (probes de SPEC-104) y `referencia` (baseline sobre test; hoy ninguna corrida lo evalua) |
+| `motivos` | `{costo: motivo}` de cada `null` (p. ej. `ningun caso resuelto`, `modelo sin precio: ...`) |
+| `test` | Datos de la formula: `costo_tarea`, `suma_scores`, `casos`, `repeticiones`, `respuestas` |
+| `llamadas_sin_tokens` | Llamadas cuyo uso no informo el proveedor; si es mayor que 0, los costos estan subestimados |
+| `precios` | Precio aplicado por rol (`modelo`, `input_usd_1m`, `output_usd_1m`), o `null` si el rol no se usa o no tiene precio |
+| `uso_por_fase` | Llamadas y tokens por fase (`optimizacion`, `test`, `atribucion`, `referencia`) y rol |
+
+La suma de los costos por fase coincide con `usage.cost_usd`, salvo que un modelo no
+tenga precio: ahi `cost_usd` usa un precio sustituto y `costs` informa `null`. Una
+corrida abortada guarda los costos de las fases que completo.
+
 **Versiones de librerias (SPEC-100 FR-009):** `run.json` guarda en `frameworks`
 las versiones de `dspy`, `gepa`, `litellm` y `openai` de esa corrida (Nivel 1 solo
 guarda las actuales y se sobrescribe). La misma informacion va a la columna

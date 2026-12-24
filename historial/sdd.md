@@ -72,6 +72,6 @@ Reglas:
 
 | Mes | Temas principales |
 |---|---|
-| `historial/archivo/2026-12.md` | SPEC-125 y SPEC-130; programas de experimentos Anthropic, Gemini, profesores, RAG y Triage; reordenamiento de la documentacion; Fable 5.2; `baseline_only` GEPA; campana RAG v2-v5 (`D-045`); evaluacion ciega `triage_factibilidad` (`blind_v1`, `I-002` flash-lite); Fase 2 profesores en `cv_triage_v3` |
+| `historial/archivo/2026-12.md` | SPEC-120, SPEC-125 y SPEC-130; programas de experimentos Anthropic, Gemini, profesores, RAG y Triage; reordenamiento de la documentacion; Fable 5.2; `baseline_only` GEPA; campana RAG v2-v5 (`D-045`); evaluacion ciega `triage_factibilidad` (`blind_v1`, `I-002` flash-lite); Fase 2 profesores en `cv_triage_v3` |
 | `historial/archivo/2026-11.md` | SPEC-103 a SPEC-106, SPEC-110, SPEC-111 y SPEC-115; upgrade de DSPy y GEPA (D-018) |
 | `historial/archivo/2026-06.md` | Adopcion de SDD; SPEC-100 a SPEC-102; flujo-intents y fast_gate |

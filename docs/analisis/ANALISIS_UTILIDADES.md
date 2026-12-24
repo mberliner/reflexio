@@ -21,6 +21,8 @@ reflexio/
     ├── __init__.py              # Exports publicos
     ├── base.py                  # Carga de datos y utilidades comunes
     ├── cli.py                   # Dispatcher de comandos
+    ├── run_costs.py             # Calculo de los costos medidos de una corrida
+    ├── measured_costs.py        # Costos medidos y agrupacion por terna (reportes)
     ├── leaderboard.py           # Ranking + anomalias + ROI
     ├── roi_calculator.py        # Calculo retorno de inversion
     ├── stats_evolution.py       # Evolucion temporal por lotes
@@ -124,6 +126,7 @@ Con filtros de fila activos (`--case`, `--student`/`--task` o `--teacher`/`--ref
 ```
 
 **Metricas calculadas:**
+- Costos medidos del grupo (ver "Costos medidos")
 - Costo de optimizacion (task + reflection calls)
 - Costo en produccion sin/con GEPA
 - Ahorro neto y porcentaje ROI
@@ -133,16 +136,45 @@ Con filtros de fila activos (`--case`, `--student`/`--task` o `--teacher`/`--ref
 - El ROI modela un ahorro por **sustitucion de modelo**: sin GEPA se usaria el
   modelo Profesor (caro) en produccion; con GEPA, el modelo Tarea (barato). Si
   Tarea == Profesor no hay sustitucion y el ROI no aplica (se muestra `N/A`,
-  mismo criterio en `roi` y en `leaderboard`).
-- **Costo de optimizacion (la inversion):** usa el costo real medido por corrida
-  (columna `Costo Real USD`) cuando esta disponible; cae a estimacion
-  (`budget x val_size x tokens_estimados`) para corridas sin ese dato.
+  mismo criterio en `roi` y en `leaderboard`); el grupo se lista igual, con sus
+  costos medidos.
+- **Costo de optimizacion (la inversion):** `roi` usa el costo total medido por
+  corrida (columna `Costo Real USD`, que incluye la evaluacion de test y el juez)
+  cuando esta disponible; cae a estimacion (`budget x val_size x tokens_estimados`)
+  para corridas sin ese dato. `leaderboard` usa siempre la estimacion.
+- **ROI, ahorro y break-even** se rotulan `(estimado)`: no usan los costos medidos
+  por caso ni por resolucion.
 - **Tokens de produccion (input/output por inferencia):** estimacion fija por
   familia (`DEFAULT_TOKEN_ESTIMATES`); las columnas `Tokens Task`/`Tokens
   Reflection` son agregados de toda la optimizacion, no sirven por-inferencia.
 - **Overhead del prompt optimizado:** `DEFAULT_PROMPT_OVERHEAD`, medido por
   familia sobre pares `initial_prompt`/`final_prompt` reales (~1100 en CV, ~720
   Text-to-SQL, ~380 Email). Se aplica tanto al ahorro como al break-even.
+
+#### Costos medidos (`leaderboard` y `roi`)
+
+Definidos en `specs/SPEC-120-costo-real-por-resolucion.md`, calculados al terminar
+cada corrida con sus tokens reales (`shared/analysis/run_costs.py`):
+
+| Columna del CSV | Formula | En el reporte |
+|---|---|---|
+| `Costo Optimizacion USD` | costo de todos los roles en la fase `optimizacion` | promedio por corrida |
+| `Costo Caso Test USD` | costo de la tarea en `test` / pares (caso, repeticion) con respuesta | cada 1000 casos |
+| `Costo Resolucion USD` | costo de la tarea en `test` / suma de los scores de test | cada 1000 resoluciones |
+
+- El juez en test y los probes de atribucion son costo de medicion: no entran en los
+  costos por caso ni por resolucion. Quedan en `run.json`
+  ([METADATA_REPRODUCIBILIDAD.md](METADATA_REPRODUCIBILIDAD.md)).
+- El costo por resolucion solo es comparable dentro del mismo caso y metrica. Con una
+  metrica continua cuenta casos equivalentes (dos casos con score 0,5 suman uno).
+- **Agrupacion:** por caso y terna (tarea, profesor, juez).
+- **Tres estados:** `sin medicion` (corrida anterior, celda vacia en el CSV), `N/A`
+  (medida pero no calculable; el motivo esta en `run.json`) y el valor.
+- **`Medidas`:** corridas medidas / corridas del grupo. El promedio usa solo las que
+  tienen valor; `(2/3)` avisa que una de las tres medidas dio `N/A`, y entonces el
+  promedio puede verse mejor que lo real.
+- **`Effort/thinking`:** `mixto` si las corridas medidas difieren en esos parametros;
+  `N sin verificar` si su `run.json` no permite saberlo.
 
 #### stats
 
@@ -286,6 +318,7 @@ Las utilidades esperan el formato estandar de `shared/logging`:
 | Reflexion Positiva | Si el caso usa reflexion positiva |
 | Budget | Max metric calls durante la optimizacion |
 | Tokens Task / Tokens Reflection / Costo Real USD | Uso real de tokens y costo del run |
+| Costo Optimizacion USD / Costo Caso Test USD / Costo Resolucion USD | Costos medidos (SPEC-120); vacio = sin medicion, `N/A` = no calculable |
 | Versiones Librerias | `dspy`/`gepa`/`litellm`/`openai` del run (SPEC-100 FR-009) |
 | Notas | Informacion adicional (texto libre) |
 

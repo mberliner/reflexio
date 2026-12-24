@@ -1,6 +1,6 @@
 # SPEC-120-costo-real-por-resolucion — Costo real de cada combinacion de roles
 
-Estado: draft
+Estado: active
 Iteracion: 2 (rev. 2026-12-24: resueltas las clarificaciones de FR-006 y FR-007; terna y marca `mixto` en FR-008)
 Depende de: [[SPEC-106-roles-intercambiables]] (combinacion de roles registrada y bucket `judge`), [[SPEC-104-fallas-tecnicas-justas]] (casos evaluados y probes de atribucion)
 Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (formato del CSV, comparabilidad), docs/analisis/ANALISIS_UTILIDADES.md, docs/analisis/METADATA_REPRODUCIBILIDAD.md
@@ -162,6 +162,6 @@ recomendacion automatica de combinacion; cambiar la semantica de
 | FR-006 | `shared/logging/metadata.py::create_run` (`costs`), `shared/analysis/run_costs.py::csv_cost_fields`, `shared/logging/csv_writer.py`, `gepa_standalone/utils/results_logger.py`; `tests/test_run_costs.py`, `tests/test_sc006_no_failure_regression.py` |
 | FR-007 | `shared/analysis/measured_costs.py`, `shared/analysis/roi_calculator.py`, `shared/analysis/leaderboard.py`, `shared/analysis/base.py::format_currency`; `tests/test_measured_costs.py`, `tests/test_shared_analysis.py::test_roi_lists_same_model_groups_without_roi` |
 | FR-008 | `shared/analysis/measured_costs.py` (`group_by_combination`, `CostSummarizer`), `shared/logging/metadata.py` (`param_key`, `make_param_resolver`); `tests/test_measured_costs.py` |
-| FR-009 | `docs/analisis/ANALISIS_UTILIDADES.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (pendiente) |
-| SC-001..SC-005 | tests con uso y scores sinteticos + verificacion sobre una corrida real (pendiente) |
-| SC-006 | `./shared/utils/ci_local.sh` (pendiente: corrida real de la fase 6) |
+| FR-009 | `docs/analisis/ANALISIS_UTILIDADES.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md` |
+| SC-001..SC-005 | tests con uso y scores sinteticos; tres corridas reales el 2026-12-24 (plan, "Resultado de la verificacion real"). SC-003 y SC-004 solo con datos sinteticos |
+| SC-006 | `./shared/utils/ci_local.sh`; `tests/test_run_costs.py::test_phases_add_up_to_the_run_total` |
