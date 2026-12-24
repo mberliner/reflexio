@@ -1,9 +1,11 @@
 # SPEC-120-costo-real-por-resolucion — Costo real de cada combinacion de roles
 
 Estado: draft
-Iteracion: 1 (rev. 2026-11-26)
+Iteracion: 2 (rev. 2026-12-24: resueltas las clarificaciones de FR-006 y FR-007; terna y marca `mixto` en FR-008)
 Depende de: [[SPEC-106-roles-intercambiables]] (combinacion de roles registrada y bucket `judge`), [[SPEC-104-fallas-tecnicas-justas]] (casos evaluados y probes de atribucion)
 Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (formato del CSV, comparabilidad), docs/analisis/ANALISIS_UTILIDADES.md, docs/analisis/METADATA_REPRODUCIBILIDAD.md
+Enmienda: [[SPEC-100-veredicto-senal-ruido]] FR-007 (tercera excepcion al formato del CSV)
+Plan de implementacion: specs/plans/PLAN_SPEC-120_costo_real.md
 
 Origen: FR-007 y FR-008 de la iteracion 1 de SPEC-106, separados en su
 iteracion 2 (2026-11-26) tras una revision que encontro huecos de definicion en
@@ -17,7 +19,7 @@ cada caso resuelto por el estudiante, medido con tokens reales sobre los casos
 de prueba, para elegir por costo real y no por precio por token.
 Prioridad: P2
 
-## Contexto (estado al 2026-11-26)
+## Contexto (estado al 2026-12-24)
 
 - `shared/llm/usage.py::UsageTracker` acumula tokens reales por bucket durante
   toda la corrida, sin distinguir fases. Con SPEC-106 FR-004 hay buckets `task`,
@@ -37,7 +39,11 @@ Prioridad: P2
   modulos de varias etapas).
 - `calculate_production_roi` compara el profesor en produccion (estimado por
   `DEFAULT_TOKEN_ESTIMATES`) contra el estudiante con el prompt optimizado.
-  `leaderboard.py` no usa `Costo Real USD`. Ninguno lee `run.json`.
+  `leaderboard.py` no usa `Costo Real USD`; el comando ROI lo usa como costo de
+  optimizacion, aunque incluye la evaluacion de test. Ninguno lee `run.json`.
+- Un modelo sin precio se tarifa como `gpt-4o-mini` con aviso
+  (`get_model_pricing`).
+- Las corridas anteriores no guardan uso por fase: sus costos no se recalculan.
 
 ## Alcance
 
@@ -67,7 +73,8 @@ recomendacion automatica de combinacion; cambiar la semantica de
   - `costo_optimizacion`: todos los buckets de la fase `optimizacion`;
   - `costo_por_caso_test`: costo del bucket `task` en `test` / (k x casos de
     test). Se mide por caso inferido, no por llamada HTTP, asi que incluye
-    fallbacks, etapas y tokens de razonamiento;
+    fallbacks, etapas y tokens de razonamiento. Si la fase `test` no registro
+    ninguna llamada de la tarea, es `N/A` (FR-004);
   - `costo_por_resolucion`: costo del bucket `task` en `test` / S, donde S es la
     suma de los scores de los casos evaluados (SPEC-104 FR-003) en las k
     repeticiones. Con metrica binaria equivale a costo por caso resuelto. Con
@@ -83,14 +90,11 @@ recomendacion automatica de combinacion; cambiar la semantica de
   costos de las fases que completo, marcada como abortada.
 - FR-005 `Costo Real USD` MUST conservar su semantica (total de la corrida, todas
   las fases) y debe coincidir con la suma de los costos por fase.
-- FR-006 Persistencia: los tres costos y el uso por fase y bucket MUST quedar en
-  `run.json`.
-  [NEEDS CLARIFICATION: ademas, columnas nuevas en el CSV maestro (tercera
-  excepcion a SPEC-100 FR-007, con migracion que deja vacias las filas
-  antiguas), o que `roi_calculator` y `leaderboard` lean `run.json`
-  (rutas con `\` de Windows, filas sin `run.json` anteriores a 2026-01-12)?
-  Recomendacion: columnas en el CSV, porque todo el analisis ya lee el CSV y
-  `run.json` queda como detalle.]
+- FR-006 Persistencia: los tres costos, el uso por fase y bucket y el precio
+  aplicado a cada bucket MUST quedar en `run.json`. Los tres costos MUST quedar
+  ademas en columnas propias del CSV maestro (tercera excepcion a SPEC-100
+  FR-007): vacio significa "sin medicion" (corridas anteriores) y `N/A`, medido
+  pero no calculable (FR-004).
 - FR-007 ROI y leaderboard:
   - MUST mostrar los costos medidos de FR-002 cuando existan, en columnas
     propias, y "sin medicion" en corridas antiguas.
@@ -99,11 +103,14 @@ recomendacion automatica de combinacion; cambiar la semantica de
     `cost_with_gepa` medido con un `cost_without_gepa` estimado en el mismo
     calculo.
   - Los grupos que mezclan corridas medidas y antiguas MUST indicarlo.
-  [NEEDS CLARIFICATION: se quiere un ROI de produccion medido? Exige medir al
-  profesor (o al modelo de referencia) resolviendo el test, que es una corrida
-  extra y sale del alcance actual.]
+  - El ROI de produccion medido queda fuera de esta iteracion: exige medir al
+    profesor resolviendo el test.
 - FR-008 Los costos MUST compararse solo entre corridas de la misma combinacion
-  (terna de [[SPEC-106-roles-intercambiables]] FR-006).
+  (terna de [[SPEC-106-roles-intercambiables]] FR-006): leaderboard y ROI MUST
+  agrupar por caso y terna. Un grupo cuyas corridas medidas difieran en effort o
+  thinking de algun rol, segun su `run.json`
+  ([[SPEC-111-parametros-efectivos-registrados]]), MUST marcarse `mixto`, sin
+  separarse.
 - FR-009 MUST documentarse en `docs/analisis/ANALISIS_UTILIDADES.md` (formulas y
   columnas) y `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (bloque de costos de
   `run.json`).
@@ -139,11 +146,11 @@ recomendacion automatica de combinacion; cambiar la semantica de
 
 | Requisito | Derivado (codigo/test/config) |
 |---|---|
-| FR-001 | `shared/llm/usage.py` (fase), `shared/llm/attribution.py`, orquestadores de ambos subproyectos (pendiente) |
-| FR-002 | `shared/analysis/roi_calculator.py`, registro de corrida en ambos subproyectos (pendiente) |
+| FR-001 | `shared/llm/usage.py` (`set_phase`, `usage_phase`, `phase_snapshot`), `shared/llm/attribution.py`; `tests/test_usage_phases.py`. Orquestadores de ambos subproyectos (pendiente) |
+| FR-002 | `shared/analysis/run_costs.py`, `shared/analysis/roi_calculator.py::find_model_pricing`, `shared/scoring/aggregation.py` (`score_sum`); `tests/test_run_costs.py`. Registro de corrida en ambos subproyectos (pendiente) |
 | FR-003 | idem FR-002 (pendiente) |
-| FR-004 | idem FR-002; tests de casos limite (pendiente) |
-| FR-005 | `shared/analysis/roi_calculator.py::cost_from_usage` (pendiente) |
+| FR-004 | idem FR-002 (casos limite en `tests/test_run_costs.py`); corridas abortadas en los orquestadores (pendiente) |
+| FR-005 | `shared/analysis/roi_calculator.py::cost_from_usage` (sin cambios); `tests/test_run_costs.py::test_phases_add_up_to_the_run_total` |
 | FR-006 | `shared/logging/metadata.py`, segun la clarificacion `shared/logging/csv_writer.py` y `shared/utils/migrate_metrics_csv.py` (pendiente) |
 | FR-007 | `shared/analysis/roi_calculator.py`, `shared/analysis/leaderboard.py` (pendiente) |
 | FR-008 | idem FR-007 (pendiente) |

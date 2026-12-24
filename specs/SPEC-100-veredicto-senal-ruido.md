@@ -38,6 +38,8 @@ Prioridad: P1
   Enmendado por [[SPEC-106-roles-intercambiables]] FR-006 (2026-11-27): segunda
   excepcion al formato congelado, la columna `Modelo Juez`, agregada por el
   logger y no por el veredicto.
+  Enmendado por [[SPEC-120-costo-real-por-resolucion]] FR-006 (2026-12-24): tercera
+  excepcion, las columnas de costo medido, tambien agregadas por el logger.
 - FR-008 La referencia previa MUST igualar los modelos (`Modelo Tarea` y
   `Modelo Profesor`; desde [[SPEC-106-roles-intercambiables]] FR-006, la terna con
   `Modelo Juez` y por la cadena cruda del modelo) del lote nuevo: las filas previas con un par de modelos

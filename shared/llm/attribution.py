@@ -5,7 +5,8 @@ Sin importar `dspy`, `gepa_standalone` ni `dspy_gepa_poc`. El nucleo es comun a
 ambos subproyectos; cada uno aporta solo la forma de llamar al baseline sobre un
 caso (`call_baseline`). La llamada de atribucion no cuenta como intento ni como
 falla (D4): llama directo a la capa de llamada, que nunca cuenta; la unica falla
-que se registra es la del candidato ya atribuida.
+que se registra es la del candidato ya atribuida. Su uso de tokens va a la fase
+`atribucion` (SPEC-120 FR-001).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 from .failures import FailureClass, LLMCallFailure, LLMFailure, count_key
+from .usage import usage_phase
 
 _ATTRIBUTABLE = (FailureClass.entrada, FailureClass.presupuesto)
 _CANDIDATE_SCORED_KEYS = frozenset({"entrada_candidato", "presupuesto_candidato", "formato"})
@@ -99,7 +101,8 @@ class BaselineProbe:
             if cached is not None:
                 return cached
             try:
-                returned = self._call_baseline(case)
+                with usage_phase("atribucion"):
+                    returned = self._call_baseline(case)
                 result = returned if isinstance(returned, BaselineOutcome) else BaselineOutcome()
             except LLMCallFailure as exc:
                 failure = exc.failure

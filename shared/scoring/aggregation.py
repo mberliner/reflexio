@@ -35,6 +35,8 @@ class MetricSummary:
     repeats: int
     ne_repeats: int
     per_case: dict[Any, float] = field(default_factory=dict)
+    # Suma de scores de los pares (caso, repeticion) evaluados (SPEC-120 FR-002).
+    score_sum: float = 0.0
 
     @property
     def sin_casos_evaluados(self) -> bool:
@@ -133,6 +135,7 @@ def summarize(repeats: Sequence[Iterable[CaseResult]]) -> MetricSummary:
         repeats=len(validated),
         ne_repeats=ne_repeats,
         per_case=per_case,
+        score_sum=sum(sums.values()),
     )
 
 

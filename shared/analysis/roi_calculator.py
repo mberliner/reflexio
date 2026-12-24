@@ -179,6 +179,13 @@ def lookup_by_case(case_name: str, table: dict, default):
     return table.get("default", default)
 
 
+def find_model_pricing(model_name: str | None, pricing: dict | None = None) -> ModelPricing | None:
+    """Pricing of a model, or None when it is not in the table (never a substitute)."""
+    if not model_name:
+        return None
+    return (pricing or DEFAULT_PRICING).get(normalize_model(model_name))
+
+
 def get_model_pricing(model_name: str, pricing: dict = None) -> ModelPricing:
     """Get pricing for a model, warning (not silently guessing) when unknown.
 
@@ -187,9 +194,9 @@ def get_model_pricing(model_name: str, pricing: dict = None) -> ModelPricing:
     for pricier models. Add the model to DEFAULT_PRICING to fix.
     """
     pricing = pricing or DEFAULT_PRICING
-    model_key = normalize_model(model_name)
-    if model_key in pricing:
-        return pricing[model_key]
+    found = find_model_pricing(model_name, pricing)
+    if found is not None:
+        return found
     logger.warning(
         "Modelo sin precio configurado: '%s'. Usando gpt-4o-mini ($0.15/$0.60) como fallback: "
         "el costo puede quedar subestimado. Agregalo a DEFAULT_PRICING.",

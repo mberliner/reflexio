@@ -19,9 +19,34 @@ start of a run and ``snapshot()`` at the end.
 
 import math
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 
 _BUCKETS = ("task", "reflection", "judge")
+
+# Run phases (SPEC-120 FR-001). The current one is tracker state, so every worker
+# thread sees it; only `usage_phase` overrides it, for the calls of its own thread.
+PHASES = ("optimizacion", "test", "atribucion", "referencia")
+_DEFAULT_PHASE = PHASES[0]
+_phase_override: ContextVar[str | None] = ContextVar("usage_phase_override", default=None)
+
+
+def _check_phase(phase: str) -> str:
+    if phase not in PHASES:
+        raise ValueError(f"fase de uso desconocida: {phase!r} (validas: {', '.join(PHASES)})")
+    return phase
+
+
+@contextmanager
+def usage_phase(phase: str) -> Iterator[None]:
+    """Record the calls made by this thread inside the block under ``phase``."""
+    token = _phase_override.set(_check_phase(phase))
+    try:
+        yield
+    finally:
+        _phase_override.reset(token)
 
 
 @dataclass
@@ -86,23 +111,40 @@ class UsageTracker:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
+        self._init_state()
+
+    def _init_state(self) -> None:
         self._buckets = _new_buckets()
         self._telemetry = _new_telemetry_buckets()
+        self._phase = _DEFAULT_PHASE
+        self._phases = {phase: _new_buckets() for phase in PHASES}
 
     def reset(self) -> None:
-        """Clear all accumulated usage (call at the start of a run)."""
+        """Clear all accumulated usage and return to the first phase."""
         with self._lock:
-            self._buckets = _new_buckets()
-            self._telemetry = _new_telemetry_buckets()
+            self._init_state()
+
+    @property
+    def phase(self) -> str:
+        """Current run phase (without the per-thread override)."""
+        with self._lock:
+            return self._phase
+
+    def set_phase(self, phase: str) -> None:
+        """Set the run phase for every thread (SPEC-120 FR-001)."""
+        _check_phase(phase)
+        with self._lock:
+            self._phase = phase
 
     def record(self, role: str, prompt_tokens: int, completion_tokens: int) -> None:
         """Add a single call's token counts to the appropriate bucket."""
         bucket_name = _normalize_role(role)
         with self._lock:
-            bucket = self._buckets[bucket_name]
-            bucket.calls += 1
-            bucket.prompt_tokens += int(prompt_tokens or 0)
-            bucket.completion_tokens += int(completion_tokens or 0)
+            phase = _phase_override.get() or self._phase
+            for bucket in (self._buckets[bucket_name], self._phases[phase][bucket_name]):
+                bucket.calls += 1
+                bucket.prompt_tokens += int(prompt_tokens or 0)
+                bucket.completion_tokens += int(completion_tokens or 0)
 
     def record_telemetry(
         self,
@@ -151,6 +193,14 @@ class UsageTracker:
             total = sum(self._buckets[name].total_tokens for name in _BUCKETS)
         snap["total_tokens"] = total
         return snap
+
+    def phase_snapshot(self) -> dict[str, dict[str, dict[str, int]]]:
+        """Return usage per phase and bucket; its sum equals ``snapshot()``."""
+        with self._lock:
+            return {
+                phase: {name: asdict(bucket) for name, bucket in buckets.items()}
+                for phase, buckets in self._phases.items()
+            }
 
     def telemetry_snapshot(self) -> dict:
         """Return additive per-role reasoning and pure-call latency telemetry."""
