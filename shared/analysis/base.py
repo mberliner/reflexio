@@ -6,6 +6,7 @@ Agnostic to project directory names.
 """
 
 import csv
+import math
 import re
 from datetime import datetime
 from pathlib import Path
@@ -101,7 +102,8 @@ def load_metrics(
 
     Returns:
         List of dicts with metrics data. Each dict has a 'source' key
-        indicating which project it came from.
+        indicating which project it came from and a 'results_dir' key with the
+        directory that 'Run Directory' is relative to.
 
     Raises:
         FileNotFoundError: If no CSV files found.
@@ -147,7 +149,8 @@ def load_metrics(
 
 def _load_single_csv(csv_path: Path) -> list[dict[str, Any]]:
     """Load a single CSV file and add source metadata."""
-    project_name = csv_path.parent.parent.parent.name
+    results_dir = csv_path.parent.parent
+    project_name = results_dir.parent.name
     data = []
 
     with open(csv_path, encoding="utf-8-sig") as f:
@@ -160,6 +163,7 @@ def _load_single_csv(csv_path: Path) -> list[dict[str, Any]]:
                 continue
 
             row["source"] = project_name
+            row["results_dir"] = results_dir
             data.append(row)
 
     return data
@@ -232,8 +236,16 @@ def format_float(value: float, decimals: int = 4) -> str:
 
 
 def format_currency(amount: float) -> str:
-    """Format amount as USD currency."""
-    return f"${amount:,.2f}"
+    """Format amount as USD currency.
+
+    Two decimals from one dollar up; below that, up to three significant digits,
+    so a nonzero cost is never shown as ``$0.00`` (SPEC-120 FR-007).
+    """
+    if not 0 < abs(amount) < 1:
+        return f"${amount:,.2f}"
+    decimals = max(2, 2 - math.floor(math.log10(abs(amount))))
+    whole, _, fraction = f"{amount:.{decimals}f}".partition(".")
+    return f"${whole}.{fraction.rstrip('0').ljust(2, '0')}"
 
 
 def format_percentage(value: float) -> str:

@@ -294,7 +294,7 @@ class TestMakeParamResolver:
     def test_fila_azure_no_lee_disco(self, tmp_path, monkeypatch):
         """R7: sin roles anthropic/ devuelve () sin tocar `run.json`."""
         calls = []
-        monkeypatch.setattr(sp, "load_run_json", lambda d: calls.append(d))
+        monkeypatch.setattr("shared.logging.metadata.load_run_json", lambda d: calls.append(d))
         resolver = sp.make_param_resolver(tmp_path / "no_existe")
         row = _prow("a", prof="azure/gpt-5", run_dir="runs/r1")
         assert resolver(row) == ()

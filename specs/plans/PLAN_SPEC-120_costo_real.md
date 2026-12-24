@@ -89,7 +89,7 @@ Cada fase cierra con el pipeline local en verde y un commit
 | 2 | Suma S, precio sin sustituto y calculo puro | `shared/scoring/aggregation.py`, `shared/analysis/roi_calculator.py`, `shared/analysis/run_costs.py` | FR-002 a FR-005; SC-002, SC-003, SC-005 | hecho |
 | 3 | Fases en ambos orquestadores y `run.json`, incluidas las corridas abortadas | `gepa_standalone/universal_optimizer.py`, `dspy_gepa_poc/reflexio_declarativa.py`, `shared/logging/metadata.py` | FR-001, FR-004, FR-006; SC-001 | hecho |
 | 4 | Columnas del CSV | `shared/logging/csv_writer.py`, loggers de ambos subproyectos | FR-006 | hecho |
-| 5 | Leaderboard y ROI: columnas medidas, terna y marca `mixto` | `shared/analysis/leaderboard.py`, `shared/analysis/roi_calculator.py`, `shared/analysis/base.py` | FR-007, FR-008 | pendiente |
+| 5 | Leaderboard y ROI: columnas medidas, terna y marca `mixto` | `shared/analysis/measured_costs.py`, `shared/analysis/leaderboard.py`, `shared/analysis/roi_calculator.py`, `shared/analysis/base.py`, `shared/logging/metadata.py` | FR-007, FR-008 | hecho |
 | 6 | Docs, corrida real y cierre | `docs/analisis/`, `specs/`, `historial/` | FR-009; SC-001, SC-002, SC-006 | pendiente |
 
 Las fases 1 y 2 son independientes entre si. La 3 necesita ambas; la 4 y la 5 van

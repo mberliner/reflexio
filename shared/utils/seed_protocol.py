@@ -43,8 +43,13 @@ from typing import Any
 import yaml
 
 from shared.llm.failures import EXIT_RATE_LIMIT
-from shared.llm.providers import profile_for
-from shared.logging.metadata import load_run_json, resolve_run_dir
+from shared.logging.metadata import (  # noqa: F401  (reexporta la clave de SPEC-111)
+    ROLE_COLUMNS,
+    ParamKey,
+    ParamResolver,
+    make_param_resolver,
+    param_key,
+)
 from shared.paths import get_dspy_paths, get_gepa_paths
 
 # Columnas del CSV compartido (ver shared/logging/csv_writer.py).
@@ -57,7 +62,6 @@ COL_BASE = "Baseline Score"
 COL_OPT = "Optimizado Score"
 COL_ROB = "Robustez Score"
 COL_VERSIONS = "Versiones Librerias"
-COL_RUN_DIR = "Run Directory"
 
 # Umbrales del veredicto senal-vs-ruido (escala 0-100). SSOT de su semantica:
 # docs/PROTOCOLO_N_SEEDS.md (seccion "Criterio de exito").
@@ -208,53 +212,6 @@ def filter_reference_by_models(
     new_models = {_models(r) for r in new_rows}
     same = [r for r in before if _models(r) in new_models]
     return same, len(before) - len(same)
-
-
-# Clave de parametros (SPEC-111 FR-002): ((rol, effort, thinking), ...) por rol
-# cuyo proveedor registra effort/thinking (SPEC-125 FR-013). None = desconocida;
-# () = sin tales roles.
-ParamKey = tuple[tuple[str, str | None, str | None], ...]
-ParamResolver = Callable[[dict[str, str]], ParamKey | None]
-ROLE_COLUMNS = (
-    ("task", COL_MODELO_TASK),
-    ("reflection", COL_MODELO_PROF),
-    ("judge", COL_MODELO_JUEZ),
-)
-
-
-def param_key(row: dict[str, str], run_json: dict | None) -> ParamKey | None:
-    """Clave (effort, thinking) por rol con proveedor que lo registra (funcion pura).
-
-    Solo aportan los roles cuyo perfil registra effort/thinking (columna no vacia). Falta de
-    ``run.json``, de ``models.<rol>`` o de la clave ``effort``/``thinking`` ->
-    None (desconocida, no se infiere). Un valor ``null`` presente es conocido.
-    """
-    key: list[tuple[str, str | None, str | None]] = []
-    for role, col in ROLE_COLUMNS:
-        model = (row.get(col) or "").strip()
-        if not model or not profile_for(model).tracks_reasoning:
-            continue
-        models = run_json.get("models") if run_json else None
-        data = models.get(role) if isinstance(models, dict) else None
-        if not isinstance(data, dict) or "effort" not in data or "thinking" not in data:
-            return None
-        key.append((role, data["effort"], data["thinking"]))
-    return tuple(key)
-
-
-def make_param_resolver(results_dir: Path) -> ParamResolver:
-    """Resolvedor con I/O: lee el ``run.json`` de ``Run Directory`` (cacheado)."""
-    cache: dict[str, dict | None] = {}
-
-    def resolver(row: dict[str, str]) -> ParamKey | None:
-        if param_key(row, None) == ():  # sin roles con effort/thinking: nada que leer
-            return ()
-        value = row.get(COL_RUN_DIR) or ""
-        if value not in cache:
-            cache[value] = load_run_json(resolve_run_dir(results_dir, value))
-        return param_key(row, cache[value])
-
-    return resolver
 
 
 @dataclass

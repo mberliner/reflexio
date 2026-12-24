@@ -24,6 +24,12 @@ from .base import (
     parse_float,
     parse_real_cost,
 )
+from .measured_costs import (
+    MEASURED_HEADERS,
+    MEASURED_NOTES,
+    CostSummarizer,
+    group_by_combination,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -412,7 +418,6 @@ def run(
         teacher_filter: Filter to specific teacher / reflection model (progressive substring match)
         merge: Whether to combine multiple discovered CSVs (False raises ValueError)
     """
-    from collections import defaultdict
     from statistics import mean
 
     data = load_metrics(csv_path=csv_path, project=project, merge=merge)
@@ -446,26 +451,18 @@ def run(
             seen.add(price.name)
     print()
 
-    # Group by (caso, task_model, reflection_model)
-    groups = defaultdict(list)
-    for exp in data:
-        gkey = (
-            exp.get("Caso", "Unknown"),
-            exp.get("Modelo Tarea", "gpt-4o-mini"),
-            exp.get("Modelo Profesor", "gpt-4o"),
-        )
-        groups[gkey].append(exp)
+    groups = group_by_combination(
+        [{"Modelo Tarea": "gpt-4o-mini", "Modelo Profesor": "gpt-4o", **exp} for exp in data]
+    )
+    summarizer = CostSummarizer()
 
     results = []
-    skipped_same_model = 0
-    for (case_name, task_model, reflection_model), rows in groups.items():
+    for (case_name, task_model, reflection_model, judge_model), rows in groups.items():
         # El ROI mide ahorro por sustitucion de modelo (Profesor caro en
         # produccion -> Tarea barato gracias al prompt optimizado). Si Tarea y
-        # Profesor son el mismo modelo no hay sustitucion posible y la funcion
-        # de ROI devuelve None; aqui los omitimos del listado con un aviso.
-        if normalize_model(task_model) == normalize_model(reflection_model):
-            skipped_same_model += 1
-            continue
+        # Profesor son el mismo modelo no hay sustitucion posible: el grupo se
+        # lista igual, con ROI N/A y sus costos medidos (SPEC-120 FR-007).
+        same_model = normalize_model(task_model) == normalize_model(reflection_model)
         # Extract budget from Notas (scan all rows in group)
         max_calls = extract_budget_from_rows(rows, FALLBACK_MAX_CALLS)
 
@@ -493,6 +490,9 @@ def run(
             "case_name": case_name,
             "task_model": task_model,
             "reflection_model": reflection_model,
+            "judge_model": judge_model,
+            "same_model": same_model,
+            "costs": summarizer.summarize(rows),
             "max_calls": max_calls,
             "avg_delta": avg_delta,
             "opt_cost": opt_cost,
@@ -503,7 +503,7 @@ def run(
         }
 
         # ROI only meaningful when optimization improved results
-        if avg_delta <= 0:
+        if same_model or avg_delta <= 0:
             results.append({**common, "roi_data": None, "breakeven": None})
         else:
             roi_data = calculate_production_roi(
@@ -512,20 +512,21 @@ def run(
             breakeven = roi_data["breakeven_calls"] if roi_data else None
             results.append({**common, "roi_data": roi_data, "breakeven": breakeven})
 
-    if skipped_same_model:
+    n_same_model = sum(res["same_model"] for res in results)
+    if n_same_model:
         print(
-            f"[NOTA] Omitidos {skipped_same_model} grupo(s) con Modelo Tarea == "
-            "Modelo Profesor: sin sustitucion de modelo no hay ahorro de tokens "
-            "que medir (el ROI por costo no aplica a ese escenario).\n"
+            f"[NOTA] {n_same_model} grupo(s) con Modelo Tarea == Modelo Profesor: sin "
+            "sustitucion de modelo no hay ahorro de tokens que medir. Se listan con ROI N/A.\n"
         )
-
-    if not results:
+    if n_same_model == len(results):
         print(
             "No hay grupos con sustitucion de modelo (Tarea distinto de Profesor) "
-            "para calcular ROI."
+            "para calcular ROI.\n"
         )
-        print("=" * 100)
-        return
+
+    print("COSTOS:")
+    for note in MEASURED_NOTES:
+        print(f"  {note}")
 
     # Sort: profitable first (by breakeven ascending), then N/A
     results.sort(key=lambda x: (x["breakeven"] is None, x["breakeven"] or 0))
@@ -537,12 +538,18 @@ def run(
         print(f"{'-' * 100}")
         print(f"Modelo Tarea: {res['task_model']}")
         print(f"Modelo Profesor: {res['reflection_model']}")
+        print(f"Modelo Juez: {res['judge_model'] or '-'}")
         print(f"Budget (max_calls): {res['max_calls']}")
+        print()
+
+        print("COSTOS MEDIDOS:")
+        for header, cell in zip(MEASURED_HEADERS, res["costs"].cells(), strict=True):
+            print(f"  - {header}: {cell}")
         print()
 
         if res["cost_source"] == "real":
             print(
-                f"COSTO DE OPTIMIZACION (real, medido - promedio de "
+                f"COSTO TOTAL DE LA CORRIDA (real, medido - promedio de "
                 f"{res['n_real']}/{res['n_runs']} runs):"
             )
             print(f"  - TOTAL: {format_currency(res['opt_total'])}")
@@ -561,20 +568,22 @@ def run(
         print()
 
         if res["roi_data"] is None:
-            print(
-                f"ROI EN PRODUCCION: N/A "
-                f"(delta promedio: {res['avg_delta']:+.2f}, optimizacion no mejoro)"
+            reason = (
+                "Tarea == Profesor, sin sustitucion de modelo"
+                if res["same_model"]
+                else f"delta promedio: {res['avg_delta']:+.2f}, optimizacion no mejoro"
             )
-            print("PUNTO DE EQUILIBRIO: N/A")
+            print(f"ROI EN PRODUCCION (estimado): N/A ({reason})")
+            print("PUNTO DE EQUILIBRIO (estimado): N/A")
         else:
-            print(f"ROI EN PRODUCCION (volumen: {volume:,} llamadas):")
+            print(f"ROI EN PRODUCCION (estimado, volumen: {volume:,} llamadas):")
             roi = res["roi_data"]
             print(f"  - Sin GEPA: {format_currency(roi['cost_without_gepa'])}")
             print(f"  - Con GEPA: {format_currency(roi['cost_with_gepa_total'])}")
             print(f"  - Ahorro: {format_currency(roi['savings'])}")
             print(f"  - ROI: {format_percentage(roi['roi_percentage'])}")
             print()
-            print(f"PUNTO DE EQUILIBRIO: {res['breakeven']:,} llamadas")
+            print(f"PUNTO DE EQUILIBRIO (estimado): {res['breakeven']:,} llamadas")
 
     print()
     print("=" * 100)

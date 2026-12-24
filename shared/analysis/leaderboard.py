@@ -2,10 +2,10 @@
 GEPA Leaderboard - Comprehensive experiment analysis.
 
 Analyzes experiment history and presents:
-1. Leaderboard table grouped by model pairs
+1. Leaderboard table grouped by case and model combination (task, teacher, judge)
 2. Case statistics
 3. Anomaly detection
-4. ROI analysis
+4. Measured costs and estimated ROI, in separate columns (SPEC-120 FR-007)
 5. Optional charts (requires matplotlib)
 
 Outputs:
@@ -31,6 +31,12 @@ from .base import (
     load_metrics,
     parse_float,
     print_table,
+)
+from .measured_costs import (
+    MEASURED_HEADERS,
+    MEASURED_NOTES,
+    CostSummarizer,
+    group_by_combination,
 )
 from .roi_calculator import (
     FALLBACK_MAX_CALLS,
@@ -125,13 +131,17 @@ def generate_charts(case_stats: list[dict], grouped_data: list[dict], output_dir
         if profitable:
             profitable.sort(key=lambda x: x["savings_1k"], reverse=False)
 
-            names = [f"{d['case']}\n({d['task']})" for d in profitable]
+            # Un nombre repetido superpone barras: lleva la combinacion completa.
+            names = [
+                f"{d['case']}\n({' / '.join(filter(None, (d['task'], d['reflect'], d['judge'])))})"
+                for d in profitable
+            ]
             savings = [d["savings_1k"] for d in profitable]
 
             fig, ax = plt.subplots(figsize=(10, len(profitable) * 1.2 + 2))
             bars = ax.barh(names, savings, color="#3498db", height=0.6)
 
-            ax.set_xlabel("Ahorro por 1,000 llamadas (USD)")
+            ax.set_xlabel("Ahorro por 1,000 llamadas (USD, estimado)")
             ax.set_title("ROI Estimado con GEPA")
             ax.grid(axis="x", linestyle="--", alpha=0.7)
 
@@ -140,7 +150,7 @@ def generate_charts(case_stats: list[dict], grouped_data: list[dict], output_dir
                 ax.text(
                     width + (max(savings) * 0.02),
                     bar.get_y() + bar.get_height() / 2,
-                    f"${width:.2f}",
+                    format_currency(width),
                     va="center",
                     fontsize=10,
                 )
@@ -198,18 +208,12 @@ def run(
         return
 
     # Group data
-    groups = defaultdict(list)
-    for row in data:
-        key = (
-            row.get("Caso", "Unknown"),
-            row.get("Modelo Tarea", "Unknown"),
-            row.get("Modelo Profesor", "Unknown"),
-        )
-        groups[key].append(row)
+    groups = group_by_combination(data)
+    summarizer = CostSummarizer()
 
     # Calculate statistics per group
     grouped_data = []
-    for (case, task, reflect), rows in groups.items():
+    for (case, task, reflect, judge), rows in groups.items():
         base = [parse_float(r.get("Baseline Score", "0")) for r in rows]
         opt = [parse_float(r.get("Optimizado Score", "0")) for r in rows]
         rob = [parse_float(r.get("Robustez Score", "0")) for r in rows]
@@ -249,6 +253,8 @@ def run(
                 "case": case,
                 "task": task,
                 "reflect": reflect,
+                "judge": judge,
+                "costs": summarizer.summarize(rows),
                 "runs": len(rows),
                 "avg_base_pct": avg_base * to_pct,
                 "avg_opt_pct": avg_opt * to_pct,
@@ -269,6 +275,7 @@ def run(
         "Caso",
         "Tarea",
         "Profesor",
+        "Juez",
         "Runs",
         "Base%",
         "Opt%",
@@ -276,8 +283,9 @@ def run(
         "Std%",
         "Estado",
         "Delta%",
-        "Ahorro/1k",
-        "Break-even",
+        *MEASURED_HEADERS,
+        "Ahorro/1k (estimado)",
+        "Break-even (estimado)",
     ]
     table_rows = []
     for r in grouped_data:
@@ -293,6 +301,7 @@ def run(
                 r["case"],
                 r["task"],
                 r["reflect"],
+                r["judge"] or "-",
                 r["runs"],
                 format_float(r["avg_base_pct"], 2),
                 format_float(r["avg_opt_pct"], 2),
@@ -300,6 +309,7 @@ def run(
                 format_float(r["std_pct"], 2),
                 r["status"],
                 f"{r['delta_pct']:+.2f}".replace(".", ","),
+                *r["costs"].cells(),
                 savings_str,
                 breakeven_str,
             ]
@@ -316,6 +326,10 @@ def run(
     print()
     print("ESCALA DE ESTABILIDAD (Std/Escala):")
     print("  Alta (<5%) | Buena (5-10%) | Atencion (10-15%) | Inestable (>15%)")
+    print()
+    print("COSTOS:")
+    for note in MEASURED_NOTES:
+        print(f"  {note}")
 
     # Case statistics
     case_stats = []
@@ -402,6 +416,7 @@ def run(
     md_content += "\n"
     md_content += "## Leaderboard por Modelo\n\n"
     md_content += format_md_table(headers, table_rows)
+    md_content += "\n" + "".join(f"- {note}\n" for note in MEASURED_NOTES)
     md_content += "\n## Estadisticas por Caso\n\n"
     md_content += format_md_table(case_headers, case_rows)
 

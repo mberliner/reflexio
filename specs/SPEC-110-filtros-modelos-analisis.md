@@ -125,11 +125,11 @@ regulares; coincidencia exacta normalizada sin prefijo; cambios en
   `leaderboard.csv`, `leaderboard.md` ni graficos PNG.
   En `roi`, si el filtrado deja filas pero todos los grupos tienen
   `Modelo Tarea == Modelo Profesor` (p. ej. `--student gpt-4o --teacher gpt-4o`),
-  MUST conservarse el comportamiento vigente: imprimir la `[NOTA]` de grupos
-  omitidos y `"No hay grupos con sustitucion de modelo (Tarea distinto de
+  MUST imprimirse la `[NOTA]` que los cuenta (se listan con ROI `N/A`,
+  [[SPEC-120-costo-real-por-resolucion]] FR-007) y `"No hay grupos con sustitucion de modelo (Tarea distinto de
   Profesor) para calcular ROI."`, y retornar sin excepcion.
 - FR-007 En `leaderboard`, los 3 filtros MUST aplicarse antes de agrupar por
-  `(Caso, Modelo Tarea, Modelo Profesor)`, calcular `Estadisticas por Caso`,
+  caso y terna de modelos ([[SPEC-120-costo-real-por-resolucion]] FR-008), calcular `Estadisticas por Caso`,
   detectar `Anomalias` y escribir CSV/Markdown/graficos, de modo que todas las
   secciones de la salida sean coherentes con el subconjunto filtrado.
   La escritura de salida con `--student`/`--teacher` activos MUST ser identica
@@ -214,7 +214,7 @@ regulares; coincidencia exacta normalizada sin prefijo; cambios en
   `./analyze leaderboard --teacher gpt-5.4`, Then aparece solo `azure/gpt-5.4`.
 - Given filas con `Modelo Tarea == Modelo Profesor == azure/gpt-4o`, When se
   ejecuta `./analyze roi --student gpt-4o --teacher gpt-4o`, Then imprime la
-  `[NOTA]` de grupos omitidos y el mensaje de "No hay grupos con sustitucion",
+  `[NOTA]` de esos grupos y el mensaje de "No hay grupos con sustitucion",
   sin excepcion.
 - Given una fila sin la columna `Modelo Profesor` (o vacia), When se filtra con
   `--teacher gpt-4o`, Then la fila se excluye sin error; When no se pasa

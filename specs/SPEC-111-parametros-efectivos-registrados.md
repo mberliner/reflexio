@@ -294,7 +294,7 @@ nuevas en el CSV (SPEC-100 FR-007).
 | Requisito | Derivado (codigo/test/config) |
 |---|---|
 | FR-001 | `shared/logging/metadata.py` (`resolve_run_dir`, `load_run_json`); `shared/utils/migrate_metrics_csv.py` sin `_run_json`; tests en `tests/test_shared_metadata.py` (`test_resolve_run_dir_aplica_strip_al_valor`) y `tests/test_migrate_metrics_csv.py` (`test_is_rag_run_usa_resolve_run_dir_con_strip`) |
-| FR-002 | `shared/utils/seed_protocol.py` (`param_key`, `make_param_resolver`, `ROLE_COLUMNS`); tests en `tests/test_seed_protocol.py` (`TestParamKey`, `TestMakeParamResolver`, incluido `test_fila_azure_no_lee_disco`); roles Gemini (SPEC-125 FR-013): `TestComparabilidadGemini` |
+| FR-002 | `shared/logging/metadata.py` (`param_key`, `make_param_resolver`, `ROLE_COLUMNS`), reexportadas en `shared/utils/seed_protocol.py`; tests en `tests/test_seed_protocol.py` (`TestParamKey`, `TestMakeParamResolver`, incluido `test_fila_azure_no_lee_disco`); roles Gemini (SPEC-125 FR-013): `TestComparabilidadGemini` |
 | FR-003 | `shared/utils/seed_protocol.py` (`filter_reference_by_params`, `report`); tests en `tests/test_seed_protocol.py` (`TestFilterByParams`, `TestReportParams`, incluido `test_referencia_vacia_por_effort_da_sin_referencia`) |
 | FR-004 | `shared/utils/seed_protocol.py` (`mixed_param_keys`, `report`); tests en `tests/test_seed_protocol.py` (`TestReportParams`) |
 | FR-005 | `shared/llm/config.py` (`effective_reasoning`, exportada en `shared/llm/__init__.py`); `shared/utils/seed_triage.py` (`target_params`, `ParamTarget`); tests en `tests/test_shared_llm.py` (`test_sc003_*`) y `tests/test_seed_triage.py` (`TestTargetParams`, `TestTargetParamsRolDelNombre`, `TestTargetParamsGemini`, SPEC-125) |

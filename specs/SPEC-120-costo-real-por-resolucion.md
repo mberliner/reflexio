@@ -4,7 +4,7 @@ Estado: draft
 Iteracion: 2 (rev. 2026-12-24: resueltas las clarificaciones de FR-006 y FR-007; terna y marca `mixto` en FR-008)
 Depende de: [[SPEC-106-roles-intercambiables]] (combinacion de roles registrada y bucket `judge`), [[SPEC-104-fallas-tecnicas-justas]] (casos evaluados y probes de atribucion)
 Relacionada con: [[SPEC-100-veredicto-senal-ruido]] (formato del CSV, comparabilidad), docs/analisis/ANALISIS_UTILIDADES.md, docs/analisis/METADATA_REPRODUCIBILIDAD.md
-Enmienda: [[SPEC-100-veredicto-senal-ruido]] FR-007 (tercera excepcion al formato del CSV)
+Enmienda: [[SPEC-100-veredicto-senal-ruido]] FR-007 (tercera excepcion al formato del CSV); [[SPEC-110-filtros-modelos-analisis]] FR-006 y FR-007 (grupos Tarea == Profesor y agrupacion por terna)
 Plan de implementacion: specs/plans/PLAN_SPEC-120_costo_real.md
 
 Origen: FR-007 y FR-008 de la iteracion 1 de SPEC-106, separados en su
@@ -106,7 +106,11 @@ recomendacion automatica de combinacion; cambiar la semantica de
     `cost_without_gepa` sea una estimacion. MUST NOT combinar un
     `cost_with_gepa` medido con un `cost_without_gepa` estimado en el mismo
     calculo.
-  - Los grupos que mezclan corridas medidas y antiguas MUST indicarlo.
+  - Los grupos que mezclan corridas medidas y antiguas MUST indicarlo, y cada
+    promedio MUST indicar cuantas corridas medidas lo componen si alguna dio `N/A`.
+  - El comando ROI MUST listar los grupos con Tarea == Profesor, con ROI `N/A` y sus
+    costos medidos.
+  - Un costo distinto de 0 MUST NOT mostrarse como `$0.00`.
   - El ROI de produccion medido queda fuera de esta iteracion: exige medir al
     profesor resolviendo el test.
 - FR-008 Los costos MUST compararse solo entre corridas de la misma combinacion
@@ -156,8 +160,8 @@ recomendacion automatica de combinacion; cambiar la semantica de
 | FR-004 | idem FR-002 (casos limite en `tests/test_run_costs.py`); aborto en test: `tests/test_sc005_logs_vs_run_json.py` (`test_abort_during_test_keeps_the_optimization_cost`, ambos subproyectos) |
 | FR-005 | `shared/analysis/roi_calculator.py::cost_from_usage` (sin cambios); `tests/test_run_costs.py::test_phases_add_up_to_the_run_total` |
 | FR-006 | `shared/logging/metadata.py::create_run` (`costs`), `shared/analysis/run_costs.py::csv_cost_fields`, `shared/logging/csv_writer.py`, `gepa_standalone/utils/results_logger.py`; `tests/test_run_costs.py`, `tests/test_sc006_no_failure_regression.py` |
-| FR-007 | `shared/analysis/roi_calculator.py`, `shared/analysis/leaderboard.py` (pendiente) |
-| FR-008 | idem FR-007 (pendiente) |
+| FR-007 | `shared/analysis/measured_costs.py`, `shared/analysis/roi_calculator.py`, `shared/analysis/leaderboard.py`, `shared/analysis/base.py::format_currency`; `tests/test_measured_costs.py`, `tests/test_shared_analysis.py::test_roi_lists_same_model_groups_without_roi` |
+| FR-008 | `shared/analysis/measured_costs.py` (`group_by_combination`, `CostSummarizer`), `shared/logging/metadata.py` (`param_key`, `make_param_resolver`); `tests/test_measured_costs.py` |
 | FR-009 | `docs/analisis/ANALISIS_UTILIDADES.md`, `docs/analisis/METADATA_REPRODUCIBILIDAD.md` (pendiente) |
 | SC-001..SC-005 | tests con uso y scores sinteticos + verificacion sobre una corrida real (pendiente) |
 | SC-006 | `./shared/utils/ci_local.sh` (pendiente: corrida real de la fase 6) |

@@ -11,10 +11,15 @@ import hashlib
 import json
 import logging
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from shared.llm.providers import profile_for
+
+from .csv_writer import STANDARD_COLUMN_MAPPING
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +51,53 @@ def load_run_json(run_dir: Path | None) -> dict | None:
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None
+
+
+# Clave de parametros (SPEC-111 FR-002): ((rol, effort, thinking), ...) por rol
+# cuyo proveedor registra effort/thinking (SPEC-125 FR-013). None = desconocida;
+# () = sin tales roles.
+ParamKey = tuple[tuple[str, str | None, str | None], ...]
+ParamResolver = Callable[[dict[str, str]], ParamKey | None]
+ROLE_COLUMNS = (
+    ("task", STANDARD_COLUMN_MAPPING["task_model"]),
+    ("reflection", STANDARD_COLUMN_MAPPING["reflection_model"]),
+    ("judge", STANDARD_COLUMN_MAPPING["judge_model"]),
+)
+
+
+def param_key(row: dict[str, str], run_json: dict | None) -> ParamKey | None:
+    """Clave (effort, thinking) por rol con proveedor que lo registra (funcion pura).
+
+    Solo aportan los roles cuyo perfil registra effort/thinking (columna no vacia). Falta de
+    ``run.json``, de ``models.<rol>`` o de la clave ``effort``/``thinking`` ->
+    None (desconocida, no se infiere). Un valor ``null`` presente es conocido.
+    """
+    key: list[tuple[str, str | None, str | None]] = []
+    for role, col in ROLE_COLUMNS:
+        model = (row.get(col) or "").strip()
+        if not model or not profile_for(model).tracks_reasoning:
+            continue
+        models = run_json.get("models") if run_json else None
+        data = models.get(role) if isinstance(models, dict) else None
+        if not isinstance(data, dict) or "effort" not in data or "thinking" not in data:
+            return None
+        key.append((role, data["effort"], data["thinking"]))
+    return tuple(key)
+
+
+def make_param_resolver(results_dir: Path) -> ParamResolver:
+    """Resolvedor con I/O: lee el ``run.json`` de ``Run Directory`` (cacheado)."""
+    cache: dict[str, dict | None] = {}
+
+    def resolver(row: dict[str, str]) -> ParamKey | None:
+        if param_key(row, None) == ():  # sin roles con effort/thinking: nada que leer
+            return ()
+        value = row.get(STANDARD_COLUMN_MAPPING["run_dir"]) or ""
+        if value not in cache:
+            cache[value] = load_run_json(resolve_run_dir(results_dir, value))
+        return param_key(row, cache[value])
+
+    return resolver
 
 
 def metrics_coverage(summaries: dict[str, Any]) -> dict[str, dict[str, int]]:
