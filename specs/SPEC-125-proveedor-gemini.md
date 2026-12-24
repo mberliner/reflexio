@@ -1,7 +1,7 @@
 # SPEC-125-proveedor-gemini — Gemini como proveedor verificado sobre perfiles de proveedor
 
 Estado: active
-Iteracion: 6 (rev. 2026-12-19: cierre enmienda modelos nombrados `_NAMED_MODELS` para `gemini-helium` y telemetria aditiva `FR-020`)
+Iteracion: 7 (rev. 2026-12-24: tokens por llamada en `FR-020`; 2026-12-19: cierre enmienda modelos nombrados `_NAMED_MODELS` para `gemini-helium` y telemetria aditiva `FR-020`)
 Depende de: [[SPEC-103-proveedor-anthropic]] (matriz de soporte y parametros efectivos), [[SPEC-104-fallas-tecnicas-justas]] (taxonomia de fallas), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico y contratos de libreria), [[SPEC-106-roles-intercambiables]] (conexion por rol)
 Enmienda: [[SPEC-103-proveedor-anthropic]] FR-002, FR-007 y FR-011 (FR-014 de esta spec), [[SPEC-106-roles-intercambiables]] FR-003 (FR-015), [[SPEC-111-parametros-efectivos-registrados]] FR-002 a FR-006 y FR-008 (FR-016)
 Relacionada con: [[SPEC-115-limite-de-tasa-proveedor]], [[SPEC-120-costo-real-por-resolucion]], [[SPEC-100-veredicto-senal-ruido]], docs/ARCHITECTURE.md, docs/configuracion/LLM_CONFIG.md
@@ -276,9 +276,12 @@ Capacidades reproducibles (descubierto en la verificacion, 2026-12-05):
   `0` o `None`, para detectar supresion silenciosa del pensamiento); (ii)
   `latencies_s` de cada intento HTTP exitoso medido alrededor de
   `_raw_completion` (excluyendo `BATCH_COOLDOWN`, backoffs y tiempo de intentos
-  fallidos), junto con `latency_mean_s`, `latency_p50_s` y `latency_p95_s`; y
+  fallidos), junto con `latency_mean_s`, `latency_p50_s` y `latency_p95_s`;
   (iii) `retries` (reintentos ocurridos antes de obtener respuesta, separados de
-  la latencia). Los scripts `baseline_only.py` de ambos subproyectos y `run.json`
+  la latencia); y (iv) desde la iteracion 7, `reasoning_tokens_per_call` (`null`
+  si la respuesta no lo expone) y `completion_tokens_per_call`, con una entrada
+  por llamada en el mismo orden que `latencies_s` (D-051). Los scripts
+  `baseline_only.py` de ambos subproyectos y `run.json`
   (`MetadataManager.create_run`) MUST incluir esa clave aditiva (`telemetry`) sin
   modificar `usage` ni `cost_usd`.
 

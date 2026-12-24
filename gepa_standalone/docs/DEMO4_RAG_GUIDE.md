@@ -229,14 +229,17 @@ Controla cuántos ejemplos **exitosos** (score 1.0) se incluyen en el feedback r
 ### Formas de Uso
 
 ```python
-# 1. Default (usa .env o Config: 2)
-adapter = SimpleRAGAdapter()
+task_config = LLMConfig.from_env("task")
+judge_config = resolve_judge_config(LLMConfig.from_env("reflection"))
+
+# 1. Default (Config: 2)
+adapter = SimpleRAGAdapter(judge_config, task_config=task_config)
 
 # 2. Override explícito
-adapter = SimpleRAGAdapter(max_positive_examples=3)
+adapter = SimpleRAGAdapter(judge_config, max_positive_examples=3, task_config=task_config)
 
 # 3. Sin positivos (solo errores)
-adapter = SimpleRAGAdapter(max_positive_examples=0)
+adapter = SimpleRAGAdapter(judge_config, max_positive_examples=0, task_config=task_config)
 ```
 
 ### Verificación

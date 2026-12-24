@@ -12,6 +12,7 @@ from gepa import EvaluationBatch
 
 from gepa_standalone.adapters.base_adapter import BaseAdapter
 from gepa_standalone.config import Config
+from shared.llm import LLMConfig
 from shared.scoring import VALID_FIELD_MODES, score_field
 
 
@@ -37,8 +38,10 @@ class SimpleExtractorAdapter(BaseAdapter):
         default_mode: str = "exact",
         fuzzy_threshold: float = 0.85,
         list_separators: str = ",;",
+        *,
+        task_config: LLMConfig,
     ):
-        super().__init__(temperature=temperature)
+        super().__init__(task_config=task_config, temperature=temperature)
         self.required_fields = required_fields
         self.ignore_fields = set(ignore_fields or [])
 

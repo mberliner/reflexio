@@ -162,11 +162,10 @@ class UniversalOptimizer:
         """
         run_dir = get_paths().run_dir(self.config["case"]["name"], run_id=str(uuid.uuid4())[:8])
         usage = get_tracker().snapshot()
+        # Sin profesor (rol no usado) no hay tokens de reflexion que costear (D-032).
+        reflection = self.reflection_config or self.task_config
         usage["cost_usd"] = cost_from_usage(
-            usage,
-            self.task_config.model,
-            self.reflection_config.model,
-            judge_model=self._judge_model(),
+            usage, self.task_config.model, reflection.model, judge_model=self._judge_model()
         )
         return self.metadata_mgr.create_run(
             run_dir=run_dir,
@@ -437,7 +436,9 @@ class UniversalOptimizer:
         if adapter_type == "classifier":
             valid_classes = self.config["adapter"]["valid_classes"]
             self.adapter = SimpleClassifierAdapter(
-                valid_classes=valid_classes, temperature=self.active_temperature
+                valid_classes=valid_classes,
+                temperature=self.active_temperature,
+                task_config=task_cfg,
             )
 
         elif adapter_type == "extractor":
@@ -461,10 +462,15 @@ class UniversalOptimizer:
                 default_mode=opt_cfg.get("match_mode", "exact"),
                 fuzzy_threshold=opt_cfg.get("fuzzy_threshold", 0.85),
                 list_separators=opt_cfg.get("list_separators", ",;"),
+                task_config=task_cfg,
             )
 
         elif adapter_type == "sql":
-            self.adapter = SimpleSQLAdapter(temperature=self.active_temperature)
+            self.adapter = SimpleSQLAdapter(
+                temperature=self.active_temperature,
+                task_max_tokens=self.config["adapter"].get("task_max_tokens"),
+                task_config=task_cfg,
+            )
 
         elif adapter_type == "rag":
             max_pos = self.config["adapter"].get("max_positive_examples")
@@ -482,6 +488,7 @@ class UniversalOptimizer:
                 judge_config=self.judge_config,
                 temperature=self.active_temperature,
                 max_positive_examples=max_pos,
+                task_config=task_cfg,
                 **rag_kwargs,
             )
 

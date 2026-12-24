@@ -133,7 +133,9 @@ class TestSimpleClassifierAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleClassifierAdapter(valid_classes=["greeting", "farewell"])
+        adapter = SimpleClassifierAdapter(
+            valid_classes=["greeting", "farewell"], task_config=LLMConfig.from_env("task")
+        )
         candidate = {"system_prompt": "Classify as greeting or farewell"}
 
         result = adapter.evaluate(classifier_batch, candidate)
@@ -159,7 +161,9 @@ class TestSimpleClassifierAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleClassifierAdapter(valid_classes=["greeting", "farewell"])
+        adapter = SimpleClassifierAdapter(
+            valid_classes=["greeting", "farewell"], task_config=LLMConfig.from_env("task")
+        )
         candidate = {"system_prompt": "Classify..."}
 
         result = adapter.evaluate(classifier_batch, candidate)
@@ -177,7 +181,9 @@ class TestSimpleClassifierAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleClassifierAdapter(valid_classes=["greeting", "farewell"])
+        adapter = SimpleClassifierAdapter(
+            valid_classes=["greeting", "farewell"], task_config=LLMConfig.from_env("task")
+        )
 
         with pytest.raises(RunAborted):
             adapter.evaluate(classifier_batch, {"system_prompt": "Classify..."})
@@ -186,7 +192,9 @@ class TestSimpleClassifierAdapter:
 
     def test_classifier_make_reflective_negatives(self, mock_env):
         """Only examples with score < 1.0 in reflective dataset."""
-        adapter = SimpleClassifierAdapter(valid_classes=["greeting", "farewell"])
+        adapter = SimpleClassifierAdapter(
+            valid_classes=["greeting", "farewell"], task_config=LLMConfig.from_env("task")
+        )
         eval_batch = EvaluationBatch(
             outputs=[
                 {"predicted": "greeting", "expected": "greeting", "text": "hello"},
@@ -213,7 +221,9 @@ class TestSimpleClassifierAdapter:
         """Texts > Config.CLASSIFIER_TEXT_MAX_LENGTH are truncated."""
         monkeypatch.setattr("gepa_standalone.config.Config.CLASSIFIER_TEXT_MAX_LENGTH", 10)
 
-        adapter = SimpleClassifierAdapter(valid_classes=["greeting"])
+        adapter = SimpleClassifierAdapter(
+            valid_classes=["greeting"], task_config=LLMConfig.from_env("task")
+        )
         long_text = "a" * 50
         eval_batch = EvaluationBatch(
             outputs=[{"predicted": "wrong", "expected": "greeting", "text": long_text}],
@@ -234,7 +244,9 @@ class TestSimpleClassifierAdapter:
 
     def test_classifier_label_key_detection(self):
         """_get_label_key searches for urgency/label/class/sentiment."""
-        adapter = SimpleClassifierAdapter(valid_classes=["urgent", "normal"])
+        adapter = SimpleClassifierAdapter(
+            valid_classes=["urgent", "normal"], task_config=LLMConfig.from_env("task")
+        )
 
         assert adapter._get_label_key({"urgency": "urgent"}) == "urgency"
         assert adapter._get_label_key({"label": "normal"}) == "label"
@@ -252,7 +264,9 @@ class TestSimpleClassifierAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleClassifierAdapter(valid_classes=["greeting"])
+        adapter = SimpleClassifierAdapter(
+            valid_classes=["greeting"], task_config=LLMConfig.from_env("task")
+        )
         batch = [{"case_id": "c0", "text": "hello", "label": "greeting"}]  # Lowercase
         candidate = {"system_prompt": "..."}
 
@@ -270,7 +284,9 @@ class TestSimpleClassifierAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleClassifierAdapter(valid_classes=["greeting", "farewell"])
+        adapter = SimpleClassifierAdapter(
+            valid_classes=["greeting", "farewell"], task_config=LLMConfig.from_env("task")
+        )
         candidate = {"system_prompt": "Classify..."}
 
         result = adapter.evaluate(classifier_batch, candidate, capture_traces=True)
@@ -305,7 +321,9 @@ class TestSimpleExtractorAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleExtractorAdapter(required_fields=["name", "age", "role"])
+        adapter = SimpleExtractorAdapter(
+            required_fields=["name", "age", "role"], task_config=LLMConfig.from_env("task")
+        )
         candidate = {"system_prompt": "Extract fields..."}
 
         result = adapter.evaluate(extractor_batch, candidate)
@@ -326,7 +344,9 @@ class TestSimpleExtractorAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleExtractorAdapter(required_fields=["name", "age", "role"])
+        adapter = SimpleExtractorAdapter(
+            required_fields=["name", "age", "role"], task_config=LLMConfig.from_env("task")
+        )
         batch = [
             {
                 "case_id": "c0",
@@ -350,7 +370,9 @@ class TestSimpleExtractorAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleExtractorAdapter(required_fields=["name"])
+        adapter = SimpleExtractorAdapter(
+            required_fields=["name"], task_config=LLMConfig.from_env("task")
+        )
         batch = [{"case_id": "c0", "text": "John", "extracted": {"name": "John"}}]
         candidate = {"system_prompt": "..."}
 
@@ -360,7 +382,9 @@ class TestSimpleExtractorAdapter:
 
     def test_extractor_extract_json_from_text(self):
         """Parses JSON embedded in markdown."""
-        adapter = SimpleExtractorAdapter(required_fields=["name"])
+        adapter = SimpleExtractorAdapter(
+            required_fields=["name"], task_config=LLMConfig.from_env("task")
+        )
 
         text = 'Here is the result: {"name": "John", "age": 30} and more text'
         extracted = adapter._extract_json_from_text(text)
@@ -369,7 +393,11 @@ class TestSimpleExtractorAdapter:
 
     def test_extractor_make_reflective_negatives(self, mock_env):
         """Only score < 1.0 in reflective dataset."""
-        adapter = SimpleExtractorAdapter(required_fields=["name"], max_positive_examples=0)
+        adapter = SimpleExtractorAdapter(
+            required_fields=["name"],
+            max_positive_examples=0,
+            task_config=LLMConfig.from_env("task"),
+        )
         eval_batch = EvaluationBatch(
             outputs=[
                 {
@@ -404,7 +432,11 @@ class TestSimpleExtractorAdapter:
 
     def test_extractor_make_reflective_positives(self, mock_env):
         """Includes score == 1.0 if max_positive_examples > 0."""
-        adapter = SimpleExtractorAdapter(required_fields=["name"], max_positive_examples=2)
+        adapter = SimpleExtractorAdapter(
+            required_fields=["name"],
+            max_positive_examples=2,
+            task_config=LLMConfig.from_env("task"),
+        )
         eval_batch = EvaluationBatch(
             outputs=[
                 {
@@ -435,7 +467,11 @@ class TestSimpleExtractorAdapter:
         """Truncates according to Config.EXTRACTOR_TEXT_MAX_LENGTH."""
         monkeypatch.setattr("gepa_standalone.config.Config.EXTRACTOR_TEXT_MAX_LENGTH", 10)
 
-        adapter = SimpleExtractorAdapter(required_fields=["name"], max_positive_examples=0)
+        adapter = SimpleExtractorAdapter(
+            required_fields=["name"],
+            max_positive_examples=0,
+            task_config=LLMConfig.from_env("task"),
+        )
         long_text = "a" * 50
         eval_batch = EvaluationBatch(
             outputs=[
@@ -471,7 +507,9 @@ class TestSimpleExtractorAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleExtractorAdapter(required_fields=["name"])
+        adapter = SimpleExtractorAdapter(
+            required_fields=["name"], task_config=LLMConfig.from_env("task")
+        )
         # Lowercase
         batch = [{"case_id": "c0", "text": "john doe", "extracted": {"name": "john doe"}}]
         candidate = {"system_prompt": "..."}
@@ -490,7 +528,9 @@ class TestSimpleExtractorAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleExtractorAdapter(required_fields=["name"])
+        adapter = SimpleExtractorAdapter(
+            required_fields=["name"], task_config=LLMConfig.from_env("task")
+        )
         batch = [{"case_id": "c0", "text": "test", "extracted": {"name": "John"}}]
         candidate = {"system_prompt": "..."}
 
@@ -508,7 +548,9 @@ class TestSimpleExtractorAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleExtractorAdapter(required_fields=["name"])
+        adapter = SimpleExtractorAdapter(
+            required_fields=["name"], task_config=LLMConfig.from_env("task")
+        )
         batch = [{"case_id": "c0", "text": "John", "extracted": {"name": "John"}}]
         candidate = {"system_prompt": "..."}
 
@@ -538,7 +580,7 @@ class TestSimpleSQLAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleSQLAdapter()
+        adapter = SimpleSQLAdapter(task_config=LLMConfig.from_env("task"))
         candidate = {"system_prompt": "Generate SQL..."}
 
         result = adapter.evaluate(sql_batch, candidate)
@@ -556,7 +598,7 @@ class TestSimpleSQLAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleSQLAdapter()
+        adapter = SimpleSQLAdapter(task_config=LLMConfig.from_env("task"))
         batch = [
             {
                 "case_id": "c0",
@@ -580,7 +622,7 @@ class TestSimpleSQLAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleSQLAdapter()
+        adapter = SimpleSQLAdapter(task_config=LLMConfig.from_env("task"))
         batch = [
             {
                 "case_id": "c0",
@@ -596,7 +638,7 @@ class TestSimpleSQLAdapter:
 
     def test_sql_compare_removes_semicolon(self):
         """SELECT * FROM t; == SELECT * FROM t."""
-        adapter = SimpleSQLAdapter()
+        adapter = SimpleSQLAdapter(task_config=LLMConfig.from_env("task"))
 
         assert adapter._compare_sql("SELECT * FROM t;", "SELECT * FROM t")
         assert adapter._compare_sql("SELECT * FROM t", "SELECT * FROM t;")
@@ -611,7 +653,7 @@ class TestSimpleSQLAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleSQLAdapter()
+        adapter = SimpleSQLAdapter(task_config=LLMConfig.from_env("task"))
         batch = [
             {
                 "case_id": "c0",
@@ -627,7 +669,7 @@ class TestSimpleSQLAdapter:
 
     def test_sql_make_reflective_only_negatives(self, mock_env):
         """Only score < 1.0, no positives."""
-        adapter = SimpleSQLAdapter()
+        adapter = SimpleSQLAdapter(task_config=LLMConfig.from_env("task"))
         eval_batch = EvaluationBatch(
             outputs=[
                 {"predicted": "SELECT *", "expected": "SELECT *", "question": "q1"},
@@ -648,7 +690,7 @@ class TestSimpleSQLAdapter:
 
     def test_sql_whitespace_normalization(self):
         """Multiple spaces → single space."""
-        adapter = SimpleSQLAdapter()
+        adapter = SimpleSQLAdapter(task_config=LLMConfig.from_env("task"))
 
         assert adapter._compare_sql("SELECT  *  FROM   users", "SELECT * FROM users")
 
@@ -662,7 +704,7 @@ class TestSimpleSQLAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleSQLAdapter()
+        adapter = SimpleSQLAdapter(task_config=LLMConfig.from_env("task"))
         batch = [
             {
                 "case_id": "c0",
@@ -685,7 +727,9 @@ class TestSimpleSQLAdapter:
 class TestSimpleRAGAdapter:
     def test_judge_config_is_public_read_only(self, mock_env):
         """`judge_config` expone la configuracion del juez sin acceso privado (D-022)."""
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         assert adapter.judge_config is adapter._judge_config
         assert adapter.judge_config.model == adapter.judge_model
         with pytest.raises(AttributeError):
@@ -709,7 +753,9 @@ class TestSimpleRAGAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         candidate = {"system_prompt": "Answer the question..."}
 
         result = adapter.evaluate([rag_batch[0]], candidate)
@@ -722,7 +768,9 @@ class TestSimpleRAGAdapter:
         mock_completion = MagicMock(return_value=make_completion_response("Success"))
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         messages = [{"role": "user", "content": "test"}]
 
         result = adapter._complete(messages)
@@ -733,7 +781,9 @@ class TestSimpleRAGAdapter:
 
     def test_rag_complete_input_filter_not_retried(self, mock_env):
         """Filtro de entrada (HTTP 400) → 1 llamada HTTP, `entrada`, sin reintento (FR-011)."""
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         messages = [{"role": "user", "content": "test"}]
 
         with intercept_httpx(_payload("azure_400_content_filter_canonico")) as calls:
@@ -746,7 +796,9 @@ class TestSimpleRAGAdapter:
 
     def test_rag_complete_output_filter_not_retried(self, mock_env):
         """Filtro de salida (HTTP 200 sin texto) → 1 llamada HTTP, `filtro_salida`."""
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         messages = [{"role": "user", "content": "test"}]
 
         with intercept_httpx(_payload("azure_200_content_filter_vacio")) as calls:
@@ -768,7 +820,9 @@ class TestSimpleRAGAdapter:
             "gepa_standalone.adapters.simple_rag_adapter.complete_text", fake_complete_text
         )
 
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         result = adapter.evaluate(
             [{"case_id": "c0", "question": "q", "extracted": {"context": "c", "answer": "Paris"}}],
             {"system_prompt": "..."},
@@ -784,7 +838,9 @@ class TestSimpleRAGAdapter:
         tracker = get_failure_tracker()
         tracker.abort(LLMFailure(FailureClass.configuracion, "task", "AuthenticationError"), "test")
 
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         with pytest.raises(RunAborted):
             adapter.evaluate(
                 [{"case_id": "c0", "question": "q", "extracted": {"context": "c", "answer": "a"}}],
@@ -804,7 +860,9 @@ class TestSimpleRAGAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         score, reason = adapter._evaluate_with_judge("q", "gt", "gen")
 
         assert score == 0.75
@@ -815,7 +873,9 @@ class TestSimpleRAGAdapter:
         queda NE con rol `judge` (tabla de la spec: `entrada` del juez es NE)."""
         # El juez usa la config de reflexion: mismo proveedor que el payload (Azure)
         monkeypatch.setenv("LLM_MODEL_REFLECTION", "azure/gpt-4.1-mini")
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         monkeypatch.setattr(adapter, "_task_call", lambda system_prompt, example: "Paris")
         batch = [
             {"case_id": "c0", "question": "q", "extracted": {"context": "c", "answer": "Paris"}}
@@ -833,7 +893,9 @@ class TestSimpleRAGAdapter:
 
     def test_rag_sanitize_for_reflection(self):
         """Replaces problematic terms with [REDACTED] or safe alternatives."""
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
 
         text = "ERROR: This is an error with alucinacion and incorrecta response"
         sanitized = adapter._sanitize_for_reflection(text)
@@ -847,7 +909,11 @@ class TestSimpleRAGAdapter:
 
     def test_rag_make_reflective_negatives(self, mock_env):
         """Only score < 1.0 in reflective dataset."""
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"), max_positive_examples=0)
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"),
+            max_positive_examples=0,
+            task_config=LLMConfig.from_env("task"),
+        )
         eval_batch = EvaluationBatch(
             outputs=[
                 {
@@ -891,7 +957,11 @@ class TestSimpleRAGAdapter:
 
     def test_rag_make_reflective_positives(self, mock_env):
         """Includes score == 1.0 if max_positive_examples > 0."""
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"), max_positive_examples=1)
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"),
+            max_positive_examples=1,
+            task_config=LLMConfig.from_env("task"),
+        )
         eval_batch = EvaluationBatch(
             outputs=[
                 {
@@ -926,7 +996,11 @@ class TestSimpleRAGAdapter:
         """Context > Config.RAG_CONTEXT_MAX_LENGTH is truncated."""
         monkeypatch.setattr("gepa_standalone.config.Config.RAG_CONTEXT_MAX_LENGTH", 10)
 
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"), max_positive_examples=0)
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"),
+            max_positive_examples=0,
+            task_config=LLMConfig.from_env("task"),
+        )
         long_context = "a" * 50
         eval_batch = EvaluationBatch(
             outputs=[
@@ -972,7 +1046,9 @@ class TestSimpleRAGAdapter:
 
         monkeypatch.setattr("litellm.completion", mock_completion)
 
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         batch = [
             {
                 "case_id": "c0",
@@ -992,7 +1068,9 @@ class TestSimpleRAGAdapter:
         """Tarea bloqueada por filtro de entrada y el baseline tambien (mismo transporte):
         `entrada_dato`, NE, el ejemplo conserva su lugar y se hacen 2 llamadas HTTP (la del
         candidato y la unica del baseline; sin el reintento viejo por content_filter)."""
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         adapter.set_baseline("baseline")
         batch = [{"case_id": "c0", "question": "q", "extracted": {"context": "c", "answer": "a"}}]
 
@@ -1009,7 +1087,9 @@ class TestSimpleRAGAdapter:
 
     def test_rag_task_failure_without_baseline_is_a_clear_error(self, mock_env):
         """Sin baseline fijado no se adivina la atribucion de `entrada`/`presupuesto`."""
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         batch = [{"case_id": "c0", "question": "q", "extracted": {"context": "c", "answer": "a"}}]
 
         with intercept_httpx(_payload("azure_400_content_filter_canonico")):
@@ -1031,7 +1111,9 @@ class TestExtractorFieldConfigs:
             return response
 
         monkeypatch.setattr("litellm.completion", mock_completion)
-        return SimpleExtractorAdapter(required_fields=list(payload.keys()), **kwargs)
+        return SimpleExtractorAdapter(
+            required_fields=list(payload.keys()), **kwargs, task_config=LLMConfig.from_env("task")
+        )
 
     def test_default_mode_exact_is_strict(self, mock_env, monkeypatch):
         """Sin field_configs el default es exact: variante de acentos no matchea."""
@@ -1081,8 +1163,14 @@ class TestExtractorFieldConfigs:
 
     def test_invalid_default_mode_raises(self, mock_env):
         with pytest.raises(ValueError, match="default_mode invalido"):
-            SimpleExtractorAdapter(required_fields=["a"], default_mode="bogus")
+            SimpleExtractorAdapter(
+                required_fields=["a"], default_mode="bogus", task_config=LLMConfig.from_env("task")
+            )
 
     def test_invalid_field_mode_raises(self, mock_env):
         with pytest.raises(ValueError, match="Modo invalido"):
-            SimpleExtractorAdapter(required_fields=["a"], field_configs={"a": {"mode": "bogus"}})
+            SimpleExtractorAdapter(
+                required_fields=["a"],
+                field_configs={"a": {"mode": "bogus"}},
+                task_config=LLMConfig.from_env("task"),
+            )

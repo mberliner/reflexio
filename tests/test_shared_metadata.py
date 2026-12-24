@@ -84,6 +84,12 @@ class TestCollectModelInfo:
         assert info["reflection"]["max_tokens"] == 2000
         assert "judge" not in info
 
+    def test_without_reflection_role_the_key_is_omitted(self):
+        """D-032: un entry point que solo usa `task` no tiene profesor."""
+        task = _cfg("azure/gpt-4o")
+
+        assert collect_model_info(task, None) == {"task": task.effective_params()}
+
     def test_anthropic_reports_what_is_sent(self):
         task = _cfg("anthropic/claude-opus-4-7", temperature=0.3, max_tokens=500)
         reflection = _cfg("anthropic/claude-opus-5-5", "reflection", effort="high")

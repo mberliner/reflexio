@@ -13,6 +13,7 @@ import pytest
 
 from gepa_standalone.config_schema import ConfigValidator
 from gepa_standalone.data.data_loader import load_gepa_data
+from shared.llm import LLMConfig
 from shared.paths import get_paths
 from tests.conftest import make_completion_response
 
@@ -147,6 +148,7 @@ class TestGEPAAdapterEvaluation:
         adapter = SimpleClassifierAdapter(
             valid_classes=["greeting", "farewell"],
             temperature=0.0,
+            task_config=LLMConfig.from_env("task"),
         )
         assert adapter.valid_classes == ["greeting", "farewell"]
         assert adapter.model is not None
@@ -162,6 +164,7 @@ class TestGEPAAdapterEvaluation:
         adapter = SimpleClassifierAdapter(
             valid_classes=["greeting", "farewell"],
             temperature=0.0,
+            task_config=LLMConfig.from_env("task"),
         )
 
         batch = [
@@ -192,6 +195,7 @@ class TestGEPAAdapterEvaluation:
         adapter = SimpleClassifierAdapter(
             valid_classes=["greeting", "farewell"],
             temperature=0.0,
+            task_config=LLMConfig.from_env("task"),
         )
 
         batch = [
@@ -237,6 +241,7 @@ class TestGEPAEndToEnd:
         adapter = SimpleClassifierAdapter(
             valid_classes=gepa_config["adapter"]["valid_classes"],
             temperature=0.0,
+            task_config=LLMConfig.from_env("task"),
         )
 
         # 4. Load prompt

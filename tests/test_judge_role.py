@@ -422,7 +422,7 @@ class TestYamlOverridesAndInjection:
         injected = LLMConfig(
             model="openai/injected-judge", api_key="injected-key", role="judge", temperature=0.0
         )
-        adapter = SimpleRAGAdapter(injected)
+        adapter = SimpleRAGAdapter(injected, task_config=LLMConfig.from_env("task"))
         monkeypatch.setenv("LLM_MODEL_JUDGE", "openai/from-env")
         monkeypatch.setenv("LLM_API_KEY_JUDGE", "key-from-env")
 
@@ -460,4 +460,4 @@ class TestYamlOverridesAndInjection:
 
     def test_adapter_requires_the_judge_config(self) -> None:
         with pytest.raises(TypeError):
-            SimpleRAGAdapter()  # type: ignore[call-arg]
+            SimpleRAGAdapter(task_config=LLMConfig.from_env("task"))  # type: ignore[call-arg]

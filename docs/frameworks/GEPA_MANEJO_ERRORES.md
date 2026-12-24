@@ -327,7 +327,9 @@ Para verificar que funciona correctamente:
 # Simular error técnico
 from unittest.mock import patch
 
-adapter = SimpleClassifierAdapter(["urgent", "normal", "low"])
+adapter = SimpleClassifierAdapter(
+    ["urgent", "normal", "low"], task_config=LLMConfig.from_env("task")
+)
 
 # Mock para lanzar excepción
 with patch.object(adapter.client.chat.completions, "create") as mock_create:

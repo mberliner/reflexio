@@ -128,10 +128,11 @@ def call_llm(
     system_prompt: str = None,
     temperature: float = None,
     max_tokens: int = None,
+    config: LLMConfig | None = None,
 ) -> str:
     """
     Fachada de la llamada comun a LiteLLM (`shared.llm.config.complete_text`):
-    resuelve la config por rol y aplica los overrides.
+    toma la config del rol y aplica los overrides.
 
     Args:
         prompt: El prompt del usuario.
@@ -139,11 +140,13 @@ def call_llm(
         system_prompt: Prompt del sistema (opcional).
         temperature: Override de temperatura (opcional).
         max_tokens: Override de max_tokens (opcional).
+        config: Config ya armada y validada; si es None se resuelve del entorno por rol.
 
     Returns:
         Respuesta del modelo como string.
     """
-    config = LLMConfig.from_env(model_name)
+    if config is None:
+        config = LLMConfig.from_env(model_name)
 
     messages = []
     if system_prompt:

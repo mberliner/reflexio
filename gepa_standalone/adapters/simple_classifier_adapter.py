@@ -11,6 +11,7 @@ from gepa import EvaluationBatch
 
 from gepa_standalone.adapters.base_adapter import BaseAdapter
 from gepa_standalone.config import Config
+from shared.llm import LLMConfig
 
 
 class SimpleClassifierAdapter(BaseAdapter):
@@ -20,9 +21,10 @@ class SimpleClassifierAdapter(BaseAdapter):
 
     task_max_tokens = 50
 
-    def __init__(self, valid_classes: list[str], temperature: float = 0.0):
-        # Inicializar clase base (configura cliente y deployment)
-        super().__init__(temperature=temperature)
+    def __init__(
+        self, valid_classes: list[str], temperature: float = 0.0, *, task_config: LLMConfig
+    ):
+        super().__init__(task_config=task_config, temperature=temperature)
         self.valid_classes = valid_classes
 
     def _task_call(self, system_prompt: str, example: dict[str, Any]) -> str:

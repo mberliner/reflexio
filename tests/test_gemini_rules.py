@@ -258,7 +258,9 @@ class TestSimpleRagAdapter:
         gemini_env("gemini-2.5-flash-lite", reflection="gemini-4-hydrogen")
         monkeypatch.setenv("LLM_EFFORT_REFLECTION", "xhigh")
         adapter = SimpleRAGAdapter(
-            LLMConfig.from_env("reflection"), temperature=REQUESTED_TEMPERATURE
+            LLMConfig.from_env("reflection"),
+            temperature=REQUESTED_TEMPERATURE,
+            task_config=LLMConfig.from_env("task"),
         )
         messages = [{"role": "user", "content": "hi"}]
 
@@ -802,7 +804,11 @@ class TestGeminiHeliumNamedModel:
         gemini_env("gemini-helium", reflection="gemini-helium")
         monkeypatch.setenv("LLM_EFFORT_TASK", "low")
         monkeypatch.setenv("LLM_EFFORT_REFLECTION", "medium")
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"), temperature=0.2)
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"),
+            temperature=0.2,
+            task_config=LLMConfig.from_env("task"),
+        )
         adapter._complete([{"role": "user", "content": "hi"}], max_tokens=400)
         g3_task = _assert_wire(capture_gemini_send, "gemini-helium")
         assert "temperature" not in g3_task

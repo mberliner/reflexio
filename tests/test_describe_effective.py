@@ -1,9 +1,5 @@
 """SPEC-103 FR-010: describe() muestra los parametros efectivos enviados."""
 
-from unittest.mock import patch
-
-import pytest
-
 from gepa_standalone.adapters.simple_classifier_adapter import SimpleClassifierAdapter
 from gepa_standalone.adapters.simple_extractor_adapter import SimpleExtractorAdapter
 from gepa_standalone.adapters.simple_rag_adapter import SimpleRAGAdapter
@@ -87,48 +83,48 @@ class TestDescribeOtherProviders:
         assert "thinking:" not in text
 
 
-@pytest.fixture
-def _patched_configs():
-    cfg = LLMConfig(model="azure/gpt-4.1-mini", api_key="x")
-    with (
-        patch("gepa_standalone.adapters.base_adapter.get_task_config", return_value=cfg),
-    ):
-        yield
+TASK_CFG = LLMConfig(model="azure/gpt-4.1-mini", api_key="x")
 
 
-@pytest.mark.usefixtures("_patched_configs")
 class TestAdapterMaxTokens:
     def test_classifier(self):
-        assert SimpleClassifierAdapter(valid_classes=["a"]).task_max_tokens == 50
+        assert (
+            SimpleClassifierAdapter(valid_classes=["a"], task_config=TASK_CFG).task_max_tokens == 50
+        )
 
     def test_sql(self):
-        assert SimpleSQLAdapter().task_max_tokens == 200
+        assert SimpleSQLAdapter(task_config=TASK_CFG).task_max_tokens == 200
 
     def test_extractor_default_and_explicit(self):
-        assert SimpleExtractorAdapter(required_fields=["a"]).task_max_tokens == 4000
-        explicit = SimpleExtractorAdapter(required_fields=["a"], max_response_tokens=123)
+        assert (
+            SimpleExtractorAdapter(required_fields=["a"], task_config=TASK_CFG).task_max_tokens
+            == 4000
+        )
+        explicit = SimpleExtractorAdapter(
+            required_fields=["a"], max_response_tokens=123, task_config=TASK_CFG
+        )
         assert explicit.task_max_tokens == 123
 
     def test_rag_task_and_judge(self):
         cfg = LLMConfig(model="azure/gpt-4.1-mini", api_key="x")
-        adapter = SimpleRAGAdapter(cfg)
+        adapter = SimpleRAGAdapter(cfg, task_config=TASK_CFG)
 
         assert adapter.task_max_tokens == 400
         assert adapter.judge_max_tokens == 600
 
-        explicit = SimpleRAGAdapter(cfg, judge_max_tokens=850)
+        explicit = SimpleRAGAdapter(cfg, judge_max_tokens=850, task_config=TASK_CFG)
         assert explicit.judge_max_tokens == 850
 
     def test_rag_judge_describe_sonnet_5_5_thinking_off_vs_adaptive(self):
         judge_off = _cfg("claude-sonnet-5-5", role="judge", thinking="off")
-        adapter_off = SimpleRAGAdapter(judge_off)
+        adapter_off = SimpleRAGAdapter(judge_off, task_config=TASK_CFG)
         desc_off = adapter_off.judge_config.describe(max_tokens=adapter_off.judge_max_tokens)
         assert "thinking:    off" in desc_off
         assert "max_tokens:  600" in desc_off
         assert "override" not in desc_off
 
         judge_adaptive = _cfg("claude-sonnet-5-5", role="judge", thinking="default")
-        adapter_adaptive = SimpleRAGAdapter(judge_adaptive)
+        adapter_adaptive = SimpleRAGAdapter(judge_adaptive, task_config=TASK_CFG)
         desc_adaptive = adapter_adaptive.judge_config.describe(
             max_tokens=adapter_adaptive.judge_max_tokens
         )

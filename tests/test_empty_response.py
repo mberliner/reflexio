@@ -126,13 +126,15 @@ class TestAdapters:
 
         _scripted(monkeypatch, respond)
         if adapter_kind == "classifier":
-            adapter = SimpleClassifierAdapter(valid_classes=["greeting", "farewell"])
+            adapter = SimpleClassifierAdapter(
+                valid_classes=["greeting", "farewell"], task_config=LLMConfig.from_env("task")
+            )
             batch = [
                 {"case_id": "a", "text": "FALLA", "label": "greeting"},
                 {"case_id": "b", "text": "hi", "label": "greeting"},
             ]
         else:
-            adapter = SimpleSQLAdapter()
+            adapter = SimpleSQLAdapter(task_config=LLMConfig.from_env("task"))
             ex = {"schema": "t(a)", "expected_sql": "SELECT 1"}
             batch = [
                 {"case_id": "a", "question": "FALLA", "extracted": ex},
@@ -169,13 +171,15 @@ class TestAdapters:
         completion = MagicMock(side_effect=[RuntimeError("boom"), _response("greeting")])
         monkeypatch.setattr("litellm.completion", completion)
         if adapter_kind == "classifier":
-            adapter = SimpleClassifierAdapter(valid_classes=["greeting"])
+            adapter = SimpleClassifierAdapter(
+                valid_classes=["greeting"], task_config=LLMConfig.from_env("task")
+            )
             batch = [
                 {"case_id": "a", "text": "x", "label": "greeting"},
                 {"case_id": "b", "text": "hi", "label": "greeting"},
             ]
         else:
-            adapter = SimpleSQLAdapter()
+            adapter = SimpleSQLAdapter(task_config=LLMConfig.from_env("task"))
             ex = {"schema": "t(a)", "expected_sql": "SELECT 1"}
             batch = [
                 {"case_id": "a", "question": "a", "extracted": ex},
@@ -198,7 +202,9 @@ class TestAdapters:
             return _response('{"name": "Ana"}')
 
         _scripted(monkeypatch, respond)
-        adapter = SimpleExtractorAdapter(required_fields=["name"])
+        adapter = SimpleExtractorAdapter(
+            required_fields=["name"], task_config=LLMConfig.from_env("task")
+        )
         adapter.set_baseline("base")
         batch = [{"case_id": "a", "text": "x", "extracted": {"name": "Ana"}}]
         evaluated, key = TASK_TREATMENT[clase]
@@ -220,7 +226,9 @@ class TestAdapters:
             return _response("ok")
 
         _scripted(monkeypatch, respond)
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         adapter.set_baseline("base")
         batch = [{"case_id": "a", "question": "q", "extracted": {"context": "c", "answer": "a"}}]
         evaluated, key = TASK_TREATMENT[clase]
@@ -244,7 +252,9 @@ class TestAdapters:
             return _response("Paris")
 
         _scripted(monkeypatch, respond)
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         batch = [
             {"case_id": "a", "question": "q", "extracted": {"context": "c", "answer": "Paris"}}
         ]
@@ -263,13 +273,17 @@ class TestAdapters:
 
     def test_rag_judge_failure_propagates_from_helper(self, mock_env, monkeypatch):
         _patch_completion(monkeypatch, None, "length")
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         with pytest.raises(LLMCallFailure) as exc_info:
             adapter._evaluate_with_judge("q", "gt", "gen")
         assert exc_info.value.failure.rol == "judge"
 
     def test_rag_judge_config_error_propagates(self, mock_env, monkeypatch):
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
 
         def raise_config_error(*args, **kwargs):
             raise LLMConfigError("invalida", "anthropic/claude-opus-5-5", "LLM_EFFORT_TASK")

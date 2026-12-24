@@ -189,7 +189,9 @@ class TestPathsDelegate:
         roles = _spy_checked_completion(monkeypatch)
         completion = MagicMock(return_value=make_completion_response("ok"))
         monkeypatch.setattr("litellm.completion", completion)
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         messages = [{"role": "user", "content": "hola"}]
 
         assert adapter._complete(messages) == "ok"
@@ -303,9 +305,9 @@ class TestRunAbortedWithoutHttp:
         monkeypatch.setattr("litellm.completion", completion)
 
         with pytest.raises(RunAborted):
-            SimpleRAGAdapter(LLMConfig.from_env("reflection"))._complete(
-                [{"role": "user", "content": "hola"}], is_judge=True
-            )
+            SimpleRAGAdapter(
+                LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+            )._complete([{"role": "user", "content": "hola"}], is_judge=True)
 
         assert completion.call_count == 0
 
@@ -399,7 +401,9 @@ class TestDropParamsPerCall:
 
     def test_rag_adapter_task_and_judge(self, mock_env, monkeypatch: pytest.MonkeyPatch) -> None:
         completion = self._capture(monkeypatch)
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         messages = [{"role": "user", "content": "hola"}]
         adapter._complete(messages)
         adapter._complete(messages, is_judge=True)

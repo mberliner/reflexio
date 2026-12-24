@@ -13,12 +13,13 @@ al dataset reflexivo.
 from dataclasses import replace
 from typing import Any
 
-from gepa_standalone.core.llm_factory import call_llm, get_task_config
+from gepa_standalone.core.llm_factory import call_llm
 from shared.llm import (
     BaselineOutcome,
     BaselineProbe,
     FailureClass,
     LLMCallFailure,
+    LLMConfig,
     LLMFailure,
     capture_finish_reason,
     failure_to_dict,
@@ -27,6 +28,13 @@ from shared.llm import (
 )
 
 _ATTRIBUTABLE = (FailureClass.entrada, FailureClass.presupuesto)
+
+
+def positive_int(name: str, value: Any) -> int:
+    """`value` si es un entero >= 1; si no, `ValueError` con el nombre del parametro."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"{name} debe ser un entero >= 1: {value!r}")
+    return value
 
 
 class BaseAdapter:
@@ -38,9 +46,11 @@ class BaseAdapter:
     # max_tokens fijado por llamada de tarea (SPEC-103 FR-010); None = el de LLMConfig.
     task_max_tokens: int | None = None
 
-    def __init__(self, temperature: float = 0.0):
+    def __init__(self, *, task_config: LLMConfig, temperature: float = 0.0):
         self.temperature = temperature
-        self._config = get_task_config()
+        # Configuracion de la tarea inyectada por el orquestador, igual que la del juez:
+        # el adapter no la reconstruye desde el entorno (D-031).
+        self._config = task_config
         # Modelo en formato LiteLLM (ej: "azure/gpt-4.1-mini")
         self.model = self._config.model
         self._baseline_prompt: str | None = None
@@ -64,6 +74,7 @@ class BaseAdapter:
             system_prompt=system_prompt,
             temperature=self.temperature,
             max_tokens=max_tokens,
+            config=self._config,
         )
 
     # ==================== SPEC-104: resultado por caso y atribucion ====================

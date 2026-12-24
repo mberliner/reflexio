@@ -253,7 +253,9 @@ class TestMatrixSimpleRagAdapter:
         anthropic_env("claude-sonnet-4-6", reflection="claude-opus-5-5")
         monkeypatch.setenv("LLM_EFFORT_REFLECTION", "high")
         adapter = SimpleRAGAdapter(
-            LLMConfig.from_env("reflection"), temperature=REQUESTED_TEMPERATURE
+            LLMConfig.from_env("reflection"),
+            temperature=REQUESTED_TEMPERATURE,
+            task_config=LLMConfig.from_env("task"),
         )
         messages = [{"role": "user", "content": "hi"}]
 
@@ -285,7 +287,7 @@ class TestMatrixSimpleRagAdapter:
         monkeypatch.delenv("LLM_EFFORT_JUDGE", raising=False)
 
         judge_cfg = LLMConfig.from_env("judge", load_env=False)
-        adapter = SimpleRAGAdapter(judge_cfg)
+        adapter = SimpleRAGAdapter(judge_cfg, task_config=LLMConfig.from_env("task"))
         messages = [{"role": "user", "content": "hi"}]
 
         adapter._complete(messages, max_tokens=adapter.judge_max_tokens, is_judge=True)
@@ -296,7 +298,9 @@ class TestMatrixSimpleRagAdapter:
         assert body["output_config"] == {"effort": "medium"}
         assert body["max_tokens"] == DEFAULT_JUDGE_MAX_TOKENS == 600
 
-        custom = SimpleRAGAdapter(judge_cfg, judge_max_tokens=900)
+        custom = SimpleRAGAdapter(
+            judge_cfg, judge_max_tokens=900, task_config=LLMConfig.from_env("task")
+        )
         custom._complete(messages, max_tokens=custom.judge_max_tokens, is_judge=True)
         assert capture_anthropic_post["body"]["max_tokens"] == 900
         assert capture_anthropic_post["body"]["thinking"] == {"type": "between_tools"}
@@ -311,7 +315,9 @@ class TestMatrixSimpleRagAdapter:
         monkeypatch.delenv("LLM_THINKING_JUDGE", raising=False)
         monkeypatch.setenv("LLM_EFFORT_JUDGE", "low")
 
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("judge", load_env=False))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("judge", load_env=False), task_config=LLMConfig.from_env("task")
+        )
         adapter._complete(
             [{"role": "user", "content": "hi"}],
             max_tokens=adapter.judge_max_tokens,

@@ -14,6 +14,7 @@ from gepa_standalone.adapters.simple_rag_adapter import (
     DEFAULT_JUDGE_MAX_TOKENS,
     SimpleRAGAdapter,
 )
+from gepa_standalone.adapters.simple_sql_adapter import SimpleSQLAdapter
 from gepa_standalone.config import Config
 from gepa_standalone.config_schema import ConfigValidator
 from shared.llm import LLMCallFailure, LLMConfig, get_failure_tracker
@@ -58,7 +59,9 @@ class TestJudgePromptAsksForJson:
 
         monkeypatch.setattr("litellm.completion", spy)
 
-        SimpleRAGAdapter(LLMConfig.from_env("reflection"))._evaluate_with_judge("q", "gt", "gen")
+        SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )._evaluate_with_judge("q", "gt", "gen")
 
         system = captured["messages"][0]["content"]
         assert "JSON" in system and "puntaje" in system
@@ -71,9 +74,9 @@ class TestJudgeScoreParsing:
     def test_valid_score_in_range(self, mock_env, monkeypatch, score):
         JudgeScript(monkeypatch, [_judge_json(score, "buena")])
 
-        value, reason = SimpleRAGAdapter(LLMConfig.from_env("reflection"))._evaluate_with_judge(
-            "q", "gt", "gen"
-        )
+        value, reason = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )._evaluate_with_judge("q", "gt", "gen")
 
         assert value == float(score)
         assert reason == "buena"
@@ -81,9 +84,9 @@ class TestJudgeScoreParsing:
     def test_json_inside_code_fence_is_accepted(self, mock_env, monkeypatch):
         JudgeScript(monkeypatch, ["```json\n" + _judge_json(0.75) + "\n```"])
 
-        value, _ = SimpleRAGAdapter(LLMConfig.from_env("reflection"))._evaluate_with_judge(
-            "q", "gt", "gen"
-        )
+        value, _ = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )._evaluate_with_judge("q", "gt", "gen")
 
         assert value == 0.75
 
@@ -108,9 +111,9 @@ class TestJudgeRetries:
     def test_unreadable_or_out_of_range_then_valid_retries(self, mock_env, monkeypatch, bad):
         script = JudgeScript(monkeypatch, [bad, _judge_json(0.5)])
 
-        value, _ = SimpleRAGAdapter(LLMConfig.from_env("reflection"))._evaluate_with_judge(
-            "q", "gt", "gen"
-        )
+        value, _ = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )._evaluate_with_judge("q", "gt", "gen")
 
         assert value == 0.5
         assert len(script.judge_calls) == 2
@@ -119,9 +122,9 @@ class TestJudgeRetries:
         script = JudgeScript(monkeypatch, ["basura"])
 
         with pytest.raises(LLMCallFailure) as exc_info:
-            SimpleRAGAdapter(LLMConfig.from_env("reflection"))._evaluate_with_judge(
-                "q", "gt", "gen"
-            )
+            SimpleRAGAdapter(
+                LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+            )._evaluate_with_judge("q", "gt", "gen")
 
         assert len(script.judge_calls) == 3
         failure = exc_info.value.failure
@@ -133,7 +136,9 @@ class TestJudgeRetries:
 
         with pytest.raises(LLMCallFailure):
             SimpleRAGAdapter(
-                LLMConfig.from_env("reflection"), judge_retries=0
+                LLMConfig.from_env("reflection"),
+                judge_retries=0,
+                task_config=LLMConfig.from_env("task"),
             )._evaluate_with_judge("q", "gt", "gen")
 
         assert len(script.judge_calls) == 1
@@ -141,15 +146,19 @@ class TestJudgeRetries:
     @pytest.mark.parametrize("bad", [-1, True, 1.5, "2"])
     def test_invalid_retries_value_is_rejected(self, mock_env, bad):
         with pytest.raises(ValueError, match="judge_retries"):
-            SimpleRAGAdapter(LLMConfig.from_env("reflection"), judge_retries=bad)
+            SimpleRAGAdapter(
+                LLMConfig.from_env("reflection"),
+                judge_retries=bad,
+                task_config=LLMConfig.from_env("task"),
+            )
 
     def test_layer_one_failure_is_not_retried_as_format(self, mock_env, monkeypatch):
         script = JudgeScript(monkeypatch, [(None, "length")])
 
         with pytest.raises(LLMCallFailure) as exc_info:
-            SimpleRAGAdapter(LLMConfig.from_env("reflection"))._evaluate_with_judge(
-                "q", "gt", "gen"
-            )
+            SimpleRAGAdapter(
+                LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+            )._evaluate_with_judge("q", "gt", "gen")
 
         assert len(script.judge_calls) == 1
         assert exc_info.value.failure.clase.value == "presupuesto"
@@ -160,7 +169,9 @@ class TestUnreadableJudgeLeavesCaseNE:
     def test_case_is_ne_format_of_judge_and_counted_once(self, mock_env, monkeypatch):
         """Agotados los reintentos: NE `formato` del juez; una sola falla contada."""
         script = JudgeScript(monkeypatch, ["basura"])
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
 
         result = adapter.evaluate([CASE], {"system_prompt": "p"})
 
@@ -176,7 +187,9 @@ class TestUnreadableJudgeLeavesCaseNE:
 
     def test_ne_case_never_reaches_the_reflective_dataset(self, mock_env, monkeypatch):
         JudgeScript(monkeypatch, ["basura"])
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         result = adapter.evaluate([CASE], {"system_prompt": "p"}, capture_traces=True)
 
         dataset = adapter.make_reflective_dataset({"system_prompt": "p"}, result, ["system_prompt"])
@@ -185,7 +198,9 @@ class TestUnreadableJudgeLeavesCaseNE:
 
     def test_recovered_judge_leaves_case_evaluated_without_failure(self, mock_env, monkeypatch):
         JudgeScript(monkeypatch, ["basura", _judge_json(0.75, "ok")])
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
 
         result = adapter.evaluate([CASE], {"system_prompt": "p"})
 
@@ -195,7 +210,9 @@ class TestUnreadableJudgeLeavesCaseNE:
 
     def test_judge_truncated_by_max_tokens_is_ne_presupuesto(self, mock_env, monkeypatch):
         JudgeScript(monkeypatch, [('{"puntaje": 0.5, "raz', "length")])
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
 
         result = adapter.evaluate([CASE], {"system_prompt": "p"})
 
@@ -214,7 +231,9 @@ class TestJudgeMaxTokens:
 
         monkeypatch.setattr("litellm.completion", fake_completion)
 
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         assert DEFAULT_JUDGE_MAX_TOKENS == 600
         assert SimpleRAGAdapter.judge_max_tokens == 600
         assert adapter.judge_max_tokens == 600
@@ -233,7 +252,11 @@ class TestJudgeMaxTokens:
 
         monkeypatch.setattr("litellm.completion", fake_completion)
 
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"), judge_max_tokens=900)
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"),
+            judge_max_tokens=900,
+            task_config=LLMConfig.from_env("task"),
+        )
         assert adapter.judge_max_tokens == 900
 
         adapter._evaluate_with_judge("q", "gt", "gen")
@@ -243,22 +266,42 @@ class TestJudgeMaxTokens:
         monkeypatch.setattr(Config, "RAG_JUDGE_MAX_TOKENS", Config.RAG_JUDGE_MAX_TOKENS)
         Config.apply_yaml_config({"adapter": {"type": "rag", "judge_max_tokens": 720}})
 
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        )
         assert adapter.judge_max_tokens == 720
 
     @pytest.mark.parametrize("bad", [0, -1, True, False, 1.5, "600"])
     def test_invalid_judge_max_tokens_is_rejected(self, mock_env, bad):
         with pytest.raises(ValueError, match="judge_max_tokens"):
-            SimpleRAGAdapter(LLMConfig.from_env("reflection"), judge_max_tokens=bad)
+            SimpleRAGAdapter(
+                LLMConfig.from_env("reflection"),
+                judge_max_tokens=bad,
+                task_config=LLMConfig.from_env("task"),
+            )
 
     @pytest.mark.parametrize("bad", [0, -1, True, False, 1.5, "600"])
     def test_invalid_task_max_tokens_is_rejected(self, mock_env, bad):
         with pytest.raises(ValueError, match="task_max_tokens"):
-            SimpleRAGAdapter(LLMConfig.from_env("reflection"), task_max_tokens=bad)
+            SimpleRAGAdapter(
+                LLMConfig.from_env("reflection"),
+                task_max_tokens=bad,
+                task_config=LLMConfig.from_env("task"),
+            )
 
     @pytest.mark.parametrize("bad", [0, -5, True, False, 1.5, "600", None])
     def test_config_validator_rejects_invalid_task_max_tokens(self, bad):
         cfg = {"adapter": {"type": "rag", "task_max_tokens": bad}}
+        errors = ConfigValidator._validate_adapter_specific(cfg)
+        assert len(errors) == 1
+        assert "adapter.task_max_tokens" in errors[0]
+
+    @pytest.mark.parametrize("bad", [0, -1, True, False, 1.5, "600"])
+    def test_sql_rejects_invalid_task_max_tokens(self, mock_env, bad):
+        """SPEC-130 FR-008: misma regla que en RAG, en el adapter y en el validador."""
+        with pytest.raises(ValueError, match="task_max_tokens"):
+            SimpleSQLAdapter(task_max_tokens=bad, task_config=LLMConfig.from_env("task"))
+        cfg = {"adapter": {"type": "sql", "task_max_tokens": bad}}
         errors = ConfigValidator._validate_adapter_specific(cfg)
         assert len(errors) == 1
         assert "adapter.task_max_tokens" in errors[0]
@@ -277,7 +320,11 @@ class TestJudgeMaxTokens:
             "question": "q",
             "extracted": {"context": "ctx", "answer": "ans"},
         }
-        adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"), task_max_tokens=900)
+        adapter = SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"),
+            task_max_tokens=900,
+            task_config=LLMConfig.from_env("task"),
+        )
         adapter.evaluate([case], {"system_prompt": "p"})
 
         assert sent == {"task": 900, "judge": 600}
@@ -310,7 +357,7 @@ class TestJudgeMaxTokens:
             role="judge",
             thinking="off",
         )
-        adapter = SimpleRAGAdapter(judge_cfg)
+        adapter = SimpleRAGAdapter(judge_cfg, task_config=LLMConfig.from_env("task"))
         score, reason = adapter._evaluate_with_judge("q", "gt", "gen")
 
         assert score == 0.75

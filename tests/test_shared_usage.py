@@ -199,6 +199,8 @@ class TestGeminiThinkingTokens:
         assert telemetry["calls"] == 1
         assert telemetry["reasoning_tokens"] == 100
         assert telemetry["reasoning_zero_calls"] == 0
+        assert telemetry["reasoning_tokens_per_call"] == [100]
+        assert telemetry["completion_tokens_per_call"] == [105]
         assert telemetry["retries"] == 0
         assert len(telemetry["latencies_s"]) == 1
         assert telemetry["latency_mean_s"] is not None
@@ -254,6 +256,9 @@ class TestAdditiveTelemetry:
         assert tel["reasoning_tokens"] == 170
         assert tel["reasoning_zero_calls"] == 1
         assert tel["retries"] == 1
+        # D-051: una entrada por llamada, alineada con `latencies_s`.
+        assert tel["reasoning_tokens_per_call"] == [100, None, 70]
+        assert tel["completion_tokens_per_call"] == [None, None, None]
         assert tel["latencies_s"] == [1.0, 3.0, 2.0]
         assert tel["latency_mean_s"] == 2.0
         assert tel["latency_p50_s"] == 2.0

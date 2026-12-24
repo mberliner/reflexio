@@ -58,7 +58,9 @@ def test_every_dataset_case_reaches_task_and_judge_complete(
 ):
     splits = load_gepa_data(csv_filename, "question", ["context", "answer"])
     cases = [case for split in splits for case in split]
-    adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+    adapter = SimpleRAGAdapter(
+        LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+    )
 
     adapter.evaluate(cases, {"system_prompt": "p"})
 
@@ -74,7 +76,9 @@ def test_every_dataset_case_reaches_task_and_judge_complete(
 
 def test_reflective_dataset_carries_context_and_ideal_answer(mock_env, rag_splits, calls):
     case = rag_splits[0][0]
-    adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+    adapter = SimpleRAGAdapter(
+        LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+    )
     result = adapter.evaluate([case], {"system_prompt": "p"}, capture_traces=True)
 
     record = adapter.make_reflective_dataset({"system_prompt": "p"}, result, ["system_prompt"])[
@@ -92,7 +96,9 @@ def test_missing_field_fails_before_any_call(mock_env, calls, field, value):
     case = {"case_id": "c9", "question": "q", "extracted": extracted}
 
     with pytest.raises(ValueError, match=f"c9.*{field}"):
-        SimpleRAGAdapter(LLMConfig.from_env("reflection")).evaluate([case], {"system_prompt": "p"})
+        SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        ).evaluate([case], {"system_prompt": "p"})
 
     assert calls == {"task": [], "judge": []}
 
@@ -101,4 +107,6 @@ def test_flat_example_is_rejected(mock_env, calls):
     case = {"case_id": "c9", "question": "q", "context": "ctx", "answer": "ans"}
 
     with pytest.raises(ValueError, match="c9"):
-        SimpleRAGAdapter(LLMConfig.from_env("reflection")).evaluate([case], {"system_prompt": "p"})
+        SimpleRAGAdapter(
+            LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+        ).evaluate([case], {"system_prompt": "p"})

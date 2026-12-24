@@ -10,7 +10,8 @@ from typing import Any
 
 from gepa import EvaluationBatch
 
-from gepa_standalone.adapters.base_adapter import BaseAdapter
+from gepa_standalone.adapters.base_adapter import BaseAdapter, positive_int
+from shared.llm import LLMConfig
 
 
 class SimpleSQLAdapter(BaseAdapter):
@@ -19,6 +20,18 @@ class SimpleSQLAdapter(BaseAdapter):
     """
 
     task_max_tokens = 200
+
+    def __init__(
+        self,
+        temperature: float = 0.0,
+        task_max_tokens: int | None = None,
+        *,
+        task_config: LLMConfig,
+    ):
+        super().__init__(task_config=task_config, temperature=temperature)
+        # Tope de salida de la tarea por llamada (SPEC-130): YAML o default de la clase.
+        if task_max_tokens is not None:
+            self.task_max_tokens = positive_int("task_max_tokens", task_max_tokens)
 
     @staticmethod
     def _user_content(example: dict[str, Any]) -> str:

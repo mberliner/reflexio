@@ -1,7 +1,7 @@
 # SPEC-115-limite-de-tasa-proveedor — Espera ante limite de tasa del proveedor (429)
 
 Estado: active
-Iteracion: 7 (rev. 2026-11-29)
+Iteracion: 8 (rev. 2026-12-24: FR-009 registra el presupuesto de reintentos)
 Depende de: [[SPEC-104-fallas-tecnicas-justas]] (clasificador de la capa 1, FR-011 reintentos, contador y aborto FR-006), [[SPEC-105-punto-llamada-desacoplado]] (punto de llamada unico en `shared/llm/call.py`, reintentos FR-002 y FR-011, contratos de superficies de libreria FR-007), [[SPEC-106-roles-intercambiables]] (sonda de conexion FR-005)
 Relacionada con: [[SPEC-120-costo-real-por-resolucion]] (el tiempo de espera no entra en `usage`), docs/frameworks/GEPA_MANEJO_ERRORES.md, docs/configuracion/YAML_CONFIG_REFERENCE.md, docs/analisis/METADATA_REPRODUCIBILIDAD.md, docs/PROTOCOLO_N_SEEDS.md
 Plan: `specs/plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md`
@@ -185,7 +185,9 @@ suma los de cada una.
   si FR-006 interrumpe y acumulados por hilo si `num_threads > 1`. El campo MUST
   vivir dentro de `failures` (no es una clave nueva de primer nivel), MUST NOT
   tocar `failures.counts` ni `usage`, y MUST describirse en
-  `docs/analisis/METADATA_REPRODUCIBILIDAD.md`.
+  `docs/analisis/METADATA_REPRODUCIBILIDAD.md`. Desde la iteracion 8,
+  `failures.retry_budget` MUST registrar ademas los valores vigentes de
+  `infra_retries`, `rate_limit_retries` y `rate_limit_max_wait` (D-036).
 - FR-010 Una corrida abortada por limite de tasa MUST salir con el codigo 75
   (`EX_TEMPFAIL`), definido como constante unica `EXIT_RATE_LIMIT = 75` en
   `shared/llm/failures.py` y reexportada en `shared/llm/__init__.py`; no colisiona
@@ -443,7 +445,7 @@ y SPEC-106 FR-005 estan en esas specs (subfase 4b).
 | FR-006 | `shared/llm/call.py` (espera en tramos con `check_abort` y corte); `tests/test_rate_limit_wait.py` |
 | FR-007 | `shared/llm/call.py` (cooldown por rol), `shared/llm/rate_limit.py` (`RateLimitState`), `FailureTracker.reset`; `tests/test_rate_limit_wait.py` |
 | FR-008 | `tests/test_rate_limit_wait.py` (el modelo del rol no cambia entre intentos) |
-| FR-009 | `shared/llm/failures.py::FailureTracker.snapshot`; `docs/analisis/METADATA_REPRODUCIBILIDAD.md`; `tests/test_sc006_no_failure_regression.py` |
+| FR-009 | `shared/llm/failures.py::FailureTracker.snapshot`; `docs/analisis/METADATA_REPRODUCIBILIDAD.md`; `tests/test_sc006_no_failure_regression.py`, `tests/test_failures.py::TestRetryBudgetInSnapshot` |
 | FR-010 | `shared/llm/failures.py` (`EXIT_RATE_LIMIT`, `is_rate_limit_abort`), `shared/llm/errors.py` (`exit_code_for`), `shared/llm/__init__.py`; `dspy_gepa_poc/reflexio_declarativa.py`, `gepa_standalone/universal_optimizer.py`, `dspy_gepa_poc/scripts/baseline_only.py`; `tests/test_rate_limit_exit.py`; `docs/DEVELOPMENT.md` |
 | FR-011 | `shared/llm/call.py::probe_completion`, `shared/llm/config.py`; `gepa_standalone/universal_optimizer.py` (orden); `tests/test_role_probe.py`; `docs/configuracion/LLM_CONFIG.md` |
 | FR-012 | `shared/utils/batch_control.sh`, `dspy_gepa_poc/run_dspy_total.sh`, `gepa_standalone/run_demos_gepa.sh`, `shared/utils/seed_protocol.py`; `docs/DEVELOPMENT.md`, `docs/PROTOCOLO_N_SEEDS.md` |

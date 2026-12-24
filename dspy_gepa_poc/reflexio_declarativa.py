@@ -181,9 +181,9 @@ class ReflexioDeclarativa:
         la corrida ya haya dejado (p. ej. `candidates.json`) quedan en el directorio.
         """
         usage = get_tracker().snapshot()
-        usage["cost_usd"] = cost_from_usage(
-            usage, self.task_config.model, self.reflection_config.model
-        )
+        # Sin profesor (rol no usado) no hay tokens de reflexion que costear (D-032).
+        reflection = self.reflection_config or self.task_config
+        usage["cost_usd"] = cost_from_usage(usage, self.task_config.model, reflection.model)
         return self.metadata_mgr.create_run(
             run_dir=self.results_dir,
             experiment_name=self.config.raw_config["case"]["name"],

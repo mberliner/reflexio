@@ -76,18 +76,17 @@ def collect_model_info(
 
     Args:
         task_config: LLMConfig for the task model.
-        reflection_config: LLMConfig for the reflection model.
+        reflection_config: LLMConfig for the reflection model; omitted if None.
         judge_config: LLMConfig of the judge (RAG adapter); omitted if None.
         task_max_tokens: max_tokens fixed per call by the adapter (None = config).
         judge_max_tokens: max_tokens fixed per call for the judge (None = config).
 
     Returns:
-        Dictionary with "task", "reflection" and, if given, "judge" entries.
+        Dictionary with "task" and, if given, "reflection" and "judge" entries.
     """
-    info = {
-        "task": task_config.effective_params(task_max_tokens),
-        "reflection": reflection_config.effective_params(),
-    }
+    info = {"task": task_config.effective_params(task_max_tokens)}
+    if reflection_config is not None:
+        info["reflection"] = reflection_config.effective_params()
     if judge_config is not None:
         info["judge"] = judge_config.effective_params(judge_max_tokens)
     return info

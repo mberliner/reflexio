@@ -192,8 +192,12 @@ por rol (`task`, `reflection`, `judge`) sin alterar `usage` ni `cost_usd`:
 el proveedor/LiteLLM lo expone), `reasoning_zero_calls` (llamadas con `0` o
 `null`), `retries` (reintentos separados de la latencia), `latencies_s`
 (duracion de cada intento HTTP exitoso, excluyendo `BATCH_COOLDOWN` y backoffs),
-`latency_mean_s`, `latency_p50_s` y `latency_p95_s`. `run.json` anteriores no
-la tienen.
+`latency_mean_s`, `latency_p50_s` y `latency_p95_s`. Desde el 2026-12-24 suma
+`reasoning_tokens_per_call` (`null` si no se informo) y
+`completion_tokens_per_call`, una entrada por llamada en el orden en que
+terminaron, el mismo de `latencies_s`. Ese orden solo coincide con el de los
+casos en evaluaciones de un hilo y una llamada por caso. `run.json` anteriores
+no la tienen.
 
 **Versiones de librerias (SPEC-100 FR-009):** `run.json` guarda en `frameworks`
 las versiones de `dspy`, `gepa`, `litellm` y `openai` de esa corrida (Nivel 1 solo
@@ -216,7 +220,8 @@ de las clases y roles: `docs/frameworks/GEPA_MANEJO_ERRORES.md`.
     "unique_cases": {"task": 20, "judge": 0, "reflection": 8},
     "entrada_dato": ["val:3"],
     "aborted": false,
-    "abort": null
+    "abort": null,
+    "retry_budget": {"infra_retries": 3, "rate_limit_retries": 6, "rate_limit_max_wait": 120.0}
   },
   "metrics": {
     "baseline": {"n_evaluados": 18, "n_total": 20},
@@ -242,6 +247,7 @@ de las clases y roles: `docs/frameworks/GEPA_MANEJO_ERRORES.md`.
 | `failures.unique_cases` | `case_id` unicos intentados por rol (denominador de `entrada_dato`) |
 | `failures.entrada_dato` | Lista ordenada de `case_id` con entrada rechazada por causa externa |
 | `failures.rate_limit_waits` | Esperas por limite de tasa del proveedor (SPEC-115), por rol: `{"waits": int, "seconds": float, "cortes": int}`. `waits` cuenta las esperas iniciadas (una por linea `INFO` de espera, incluidas cooldown y sonda), `seconds` los segundos efectivamente dormidos (tramos parciales incluidos; acumulado por hilo con `num_threads > 1`) y `cortes` las activaciones del corte por limite persistente. No toca `failures.counts` ni `usage` |
+| `failures.retry_budget` | Presupuesto de reintentos vigente en la corrida: `infra_retries`, `rate_limit_retries` y `rate_limit_max_wait` (segundos). Corridas anteriores al 2026-12-24 no lo tienen; hoy no entra en la clave de comparabilidad (D-036) |
 | `failures.abort` | Detalle completo del aborto: `clase`, `rol`, `conteo`, `intentos`, `causa`, `motivo` |
 | `metrics` | `n_evaluados / n_total` por metrica reportada (los nombres dependen del subproyecto) |
 | `paired_delta` | Delta pareado optimizado - baseline sobre la interseccion de casos evaluados en val (`delta`, `baseline_score`, `optimized_score`, `n_pareados`, `sin_casos_evaluados`); omitido en corridas abortadas |
@@ -312,7 +318,7 @@ def collect_model_info(
     """Guarda effective_params() de cada LLMConfig (SPEC-103 FR-012)."""
 ```
 
-Retorna dict con claves `"task"` y `"reflection"`, cada una con las claves de `LLMConfig.effective_params()` (tabla de arriba), y `"judge"` si se pasa `judge_config`.
+Retorna dict con la clave `"task"` y, si se pasa su config, `"reflection"` y `"judge"`; cada una con las claves de `LLMConfig.effective_params()` (tabla de arriba).
 
 ## Relacion con Otros Artefactos
 

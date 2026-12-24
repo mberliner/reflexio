@@ -70,10 +70,10 @@ SSOTs de `00-INDEX.md`; NO se registran aqui (modelo del proyecto testigo
 | SPEC-106-roles-intercambiables | Profesor, estudiante y juez intercambiables entre proveedores | active | 5 | `SPEC-106-roles-intercambiables.md` | `plans/PLAN_SPEC-106_roles_intercambiables.md` |
 | SPEC-110-filtros-modelos-analisis | Filtros combinables por caso, estudiante y profesor en el analisis | active | 1 | `SPEC-110-filtros-modelos-analisis.md` | - |
 | SPEC-111-parametros-efectivos-registrados | Parametros efectivos del run.json en la comparabilidad y en la inferencia | active | 3 | `SPEC-111-parametros-efectivos-registrados.md` | `plans/PLAN_SPEC-111_parametros_efectivos.md` |
-| SPEC-115-limite-de-tasa-proveedor | Espera ante limite de tasa del proveedor (429) | active | 7 | `SPEC-115-limite-de-tasa-proveedor.md` | `plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` |
+| SPEC-115-limite-de-tasa-proveedor | Espera ante limite de tasa del proveedor (429) | active | 8 | `SPEC-115-limite-de-tasa-proveedor.md` | `plans/PLAN_SPEC-115_limite_de_tasa_proveedor.md` |
 | SPEC-120-costo-real-por-resolucion | Costo real de cada combinacion de roles | draft | 1 | `SPEC-120-costo-real-por-resolucion.md` | - |
-| SPEC-125-proveedor-gemini | Gemini como proveedor verificado sobre perfiles de proveedor | active | 6 | `SPEC-125-proveedor-gemini.md` | `plans/PLAN_SPEC-125_proveedor_gemini.md` |
-| SPEC-130-max-tokens-por-rol | Tope de salida por rol (`LLM_MAX_TOKENS_<ROL>`) | active | 3 | `SPEC-130-max-tokens-por-rol.md` | - |
+| SPEC-125-proveedor-gemini | Gemini como proveedor verificado sobre perfiles de proveedor | active | 7 | `SPEC-125-proveedor-gemini.md` | `plans/PLAN_SPEC-125_proveedor_gemini.md` |
+| SPEC-130-max-tokens-por-rol | Tope de salida por rol (`LLM_MAX_TOKENS_<ROL>`) | active | 4 | `SPEC-130-max-tokens-por-rol.md` | - |
 
 ## Roadmap de iteraciones
 

@@ -613,6 +613,11 @@ class FailureTracker:
                 "aborted": state is not None,
                 "abort": abort,
                 "rate_limit_waits": self._rl.snapshot_locked(),
+                "retry_budget": {
+                    "infra_retries": self._infra_retries,
+                    "rate_limit_retries": self._rate_limit_retries,
+                    "rate_limit_max_wait": self._rate_limit_max_wait,
+                },
             }
 
 

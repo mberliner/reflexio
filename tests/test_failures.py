@@ -608,6 +608,25 @@ class TestRateLimitWaitsInSnapshot:
         assert snap["counts"] == {} and snap["attempts"]["task"] == 0
 
 
+class TestRetryBudgetInSnapshot:
+    """D-036: `run.json` dice con que presupuesto de reintentos corrio."""
+
+    def test_defaults(self, tracker: Any) -> None:
+        assert tracker.snapshot()["retry_budget"] == {
+            "infra_retries": tracker.infra_retries,
+            "rate_limit_retries": 6,
+            "rate_limit_max_wait": 120.0,
+        }
+
+    def test_configured_values(self, tracker: Any) -> None:
+        tracker.configure(infra_retries=1, rate_limit_retries=2, rate_limit_max_wait=30)
+        assert tracker.snapshot()["retry_budget"] == {
+            "infra_retries": 1,
+            "rate_limit_retries": 2,
+            "rate_limit_max_wait": 30,
+        }
+
+
 class TestSnapshotKeys:
     """Sin marca (verde hoy): `rate_limit_waits` agrega una clave, no quita las vigentes."""
 

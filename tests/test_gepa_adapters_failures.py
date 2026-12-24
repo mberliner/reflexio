@@ -83,25 +83,31 @@ def env(mock_env, monkeypatch):
 
 
 def _classifier(prompt_base="base"):
-    adapter = SimpleClassifierAdapter(valid_classes=["greeting", "farewell"])
+    adapter = SimpleClassifierAdapter(
+        valid_classes=["greeting", "farewell"], task_config=LLMConfig.from_env("task")
+    )
     adapter.set_baseline(prompt_base)
     return adapter
 
 
 def _sql(prompt_base="base"):
-    adapter = SimpleSQLAdapter()
+    adapter = SimpleSQLAdapter(task_config=LLMConfig.from_env("task"))
     adapter.set_baseline(prompt_base)
     return adapter
 
 
 def _extractor(prompt_base="base"):
-    adapter = SimpleExtractorAdapter(required_fields=["name"])
+    adapter = SimpleExtractorAdapter(
+        required_fields=["name"], task_config=LLMConfig.from_env("task")
+    )
     adapter.set_baseline(prompt_base)
     return adapter
 
 
 def _rag(prompt_base="base"):
-    adapter = SimpleRAGAdapter(LLMConfig.from_env("reflection"))
+    adapter = SimpleRAGAdapter(
+        LLMConfig.from_env("reflection"), task_config=LLMConfig.from_env("task")
+    )
     adapter.set_baseline(prompt_base)
     return adapter
 
@@ -431,14 +437,18 @@ class TestAttribution:
 
     def test_missing_baseline_for_attributable_failure_is_a_clear_error(self, env):
         Script(env, lambda s, u: INPUT_FILTER if "FALLA" in u else "greeting")
-        adapter = SimpleClassifierAdapter(valid_classes=["greeting"])
+        adapter = SimpleClassifierAdapter(
+            valid_classes=["greeting"], task_config=LLMConfig.from_env("task")
+        )
 
         with pytest.raises(RuntimeError, match="set_baseline"):
             adapter.evaluate(_classifier_batch(2, ("c1",)), {"system_prompt": "cand"})
 
     def test_missing_baseline_is_fine_for_other_classes(self, env):
         Script(env, lambda s, u: OUTPUT_FILTER if "FALLA" in u else "greeting")
-        adapter = SimpleClassifierAdapter(valid_classes=["greeting"])
+        adapter = SimpleClassifierAdapter(
+            valid_classes=["greeting"], task_config=LLMConfig.from_env("task")
+        )
 
         result = adapter.evaluate(_classifier_batch(2, ("c1",)), {"system_prompt": "cand"})
 
@@ -756,7 +766,11 @@ class TestOrchestratorSetsBaseline:
         env.setattr(
             optimizer,
             "initialize_adapter",
-            lambda: setattr(optimizer, "adapter", SimpleClassifierAdapter(["greeting"])),
+            lambda: setattr(
+                optimizer,
+                "adapter",
+                SimpleClassifierAdapter(["greeting"], task_config=LLMConfig.from_env("task")),
+            ),
         )
         env.setattr(optimizer, "load_prompt", lambda: {"system_prompt": "PROMPT BASE"})
 

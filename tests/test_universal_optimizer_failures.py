@@ -93,7 +93,7 @@ def _optimizer(monkeypatch, *, eval_repeats=1, skip_perfect_score=True, max_metr
         },
     }
     opt.build_llm_configs()
-    opt.adapter = SimpleClassifierAdapter(valid_classes=CLASSES)
+    opt.adapter = SimpleClassifierAdapter(valid_classes=CLASSES, task_config=opt.task_config)
     opt.adapter.set_baseline(BASE)
     opt.train_data, opt.val_data, opt.test_data = _split("t", 4), _split("v", 10), _split("x", 5)
     return opt

@@ -59,6 +59,7 @@ jobs:
           --confidence-level medium
           -f txt
 
+      # CVE-2026-137940: pillow (via matplotlib), sin version corregida. Temporal: D-052.
       # PYSEC-2026-44xx: orjson (via dspy), sin version corregida. Temporal: D-044 en
       # historial/sdd.md. Misma lista en shared/utils/ci_local.sh.
       - name: pip-audit - dependency vulnerabilities
@@ -69,6 +70,7 @@ jobs:
           --ignore-vuln PYSEC-2026-4404
           --ignore-vuln PYSEC-2026-4405
           --ignore-vuln PYSEC-2026-4406
+          --ignore-vuln CVE-2026-137940
 
   test:
     needs: lint

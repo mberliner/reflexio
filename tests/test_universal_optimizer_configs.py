@@ -91,6 +91,7 @@ from shared.llm import (  # noqa: E402
 )
 from shared.logging.metadata import MetadataManager  # noqa: E402
 from shared.scoring import paired_delta, summarize  # noqa: E402
+from tests.conftest import make_completion_response  # noqa: E402
 
 FAILURES_YAML = {
     "infra_retries": 1,
@@ -188,6 +189,55 @@ class TestFailuresSectionWiringGepa:
         assert opt.adapter.task_max_tokens == expected
         assert opt._run_models()["task"]["max_tokens"] == expected
 
+    @pytest.mark.parametrize(
+        ("adapter_cfg", "expected"), [({}, 200), ({"task_max_tokens": 900}, 900)]
+    )
+    def test_sql_task_max_tokens_from_yaml_or_default(
+        self, mock_env, monkeypatch, adapter_cfg, expected
+    ):
+        """SPEC-130 FR-008: lo fija el YAML; `LLM_MAX_TOKENS_TASK` sigue sin efecto."""
+        monkeypatch.setenv("LLM_MAX_TOKENS_TASK", "7000")
+        opt = self._opt(case={"name": "sql"}, adapter={"type": "sql", **adapter_cfg}, models={})
+        opt.build_llm_configs()
+        opt.initialize_adapter()
+
+        assert opt.adapter.task_max_tokens == expected
+        assert opt._run_models()["task"]["max_tokens"] == expected
+
+    @pytest.mark.parametrize(
+        "adapter_cfg",
+        [
+            {"type": "classifier", "valid_classes": ["a"]},
+            {"type": "extractor", "required_fields": ["a"]},
+            {"type": "sql"},
+            {"type": "rag"},
+        ],
+    )
+    def test_task_calls_use_the_validated_config(self, mock_env, monkeypatch, adapter_cfg):
+        """D-031: un cambio del entorno posterior a la validacion no llega a la tarea."""
+        opt = self._opt(case={"name": "caso"}, adapter=adapter_cfg, models={})
+        opt.build_llm_configs()
+        validated = opt.task_config.model
+        monkeypatch.setenv("LLM_MODEL_TASK", "azure/otro-modelo")
+        opt.initialize_adapter()
+        sent = []
+
+        def fake_completion(*args, **kwargs):
+            sent.append(kwargs["model"])
+            return make_completion_response("ok")
+
+        monkeypatch.setattr("litellm.completion", fake_completion)
+        example = {
+            "case_id": "c1",
+            "text": "t",
+            "question": "q",
+            "extracted": {"schema": "s", "context": "c", "answer": "a"},
+        }
+        opt.adapter._task_call("P", example)
+
+        assert opt.adapter._config is opt.task_config
+        assert sent == [validated]
+
     def test_judge_max_tokens_default_and_thinking_off_in_run_models(self, mock_env, monkeypatch):
         from gepa_standalone.adapters.simple_rag_adapter import DEFAULT_JUDGE_MAX_TOKENS
 
@@ -206,6 +256,36 @@ class TestFailuresSectionWiringGepa:
         assert judge_info["thinking_param"] == {"type": "between_tools"}
         assert judge_info["max_tokens"] == 600
         assert judge_info["max_tokens_requested"] == 600
+
+
+class TestAbortedRunWithoutReflection:
+    """D-032: un aborto sin profesor construido deja igual su `run.json`."""
+
+    def test_gepa(self, tmp_path, monkeypatch):
+        opt, paths = TestRunJsonGepa._ready(tmp_path)
+        monkeypatch.setattr("gepa_standalone.universal_optimizer.get_paths", lambda: paths)
+        opt.reflection_config = None
+
+        data = json.loads(opt.save_aborted_run().read_text(encoding="utf-8"))
+
+        assert data["status"] == "aborted"
+        assert set(data["models"]) == {"task"}
+        assert "cost_usd" in data["usage"]
+
+    def test_dspy(self, tmp_path):
+        orchestrator = ReflexioDeclarativa.__new__(ReflexioDeclarativa)
+        orchestrator.config = SimpleNamespace(raw_config={"case": {"name": "caso"}})
+        orchestrator.results_dir = tmp_path / "run"
+        orchestrator.metadata_mgr = MetadataManager(tmp_path / "results")
+        orchestrator.seed = 7
+        orchestrator.task_config = _cfg("task")
+        orchestrator.reflection_config = None
+
+        data = json.loads(orchestrator.save_aborted_run().read_text(encoding="utf-8"))
+
+        assert data["status"] == "aborted"
+        assert set(data["models"]) == {"task"}
+        assert "cost_usd" in data["usage"]
 
 
 class TestRunJsonGepa:
@@ -504,7 +584,9 @@ class TestMaxTokensPerRolePrecedence:
         from gepa_standalone.adapters.simple_extractor_adapter import SimpleExtractorAdapter
 
         monkeypatch.setenv("LLM_MAX_TOKENS_TASK", "9000")
-        adapter = SimpleExtractorAdapter(required_fields=["a"])
+        adapter = SimpleExtractorAdapter(
+            required_fields=["a"], task_config=LLMConfig.from_env("task")
+        )
         assert adapter.max_response_tokens == 9000
         assert adapter.task_max_tokens == 9000
 

@@ -14,7 +14,7 @@ from typing import Any
 
 from gepa import EvaluationBatch
 
-from gepa_standalone.adapters.base_adapter import BaseAdapter
+from gepa_standalone.adapters.base_adapter import BaseAdapter, positive_int
 from gepa_standalone.config import DEFAULT_RAG_JUDGE_MAX_TOKENS, Config
 from shared.llm import FailureClass, LLMCallFailure, LLMConfig, LLMFailure, get_failure_tracker
 from shared.llm.config import complete_text
@@ -23,12 +23,6 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_JUDGE_RETRIES = 2
 DEFAULT_JUDGE_MAX_TOKENS = DEFAULT_RAG_JUDGE_MAX_TOKENS
-
-
-def _positive_int(name: str, value: Any) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise ValueError(f"{name} debe ser un entero >= 1: {value!r}")
-    return value
 
 
 class SimpleRAGAdapter(BaseAdapter):
@@ -52,8 +46,10 @@ class SimpleRAGAdapter(BaseAdapter):
         judge_retries: int = DEFAULT_JUDGE_RETRIES,
         judge_max_tokens: int | None = None,
         task_max_tokens: int | None = None,
+        *,
+        task_config: LLMConfig,
     ):
-        super().__init__(temperature=temperature)
+        super().__init__(task_config=task_config, temperature=temperature)
         if (
             isinstance(judge_retries, bool)
             or not isinstance(judge_retries, int)
@@ -65,7 +61,7 @@ class SimpleRAGAdapter(BaseAdapter):
 
         # Tope de salida de la tarea por llamada (SPEC-130): YAML o default de la clase.
         if task_max_tokens is not None:
-            self.task_max_tokens = _positive_int("task_max_tokens", task_max_tokens)
+            self.task_max_tokens = positive_int("task_max_tokens", task_max_tokens)
 
         # Presupuesto de salida del juez por llamada (tokens).
         # Prioridad: parametro explicito > Config > default (DEFAULT_JUDGE_MAX_TOKENS).
@@ -75,7 +71,7 @@ class SimpleRAGAdapter(BaseAdapter):
             resolved_judge_max_tokens = Config.RAG_JUDGE_MAX_TOKENS
         else:
             resolved_judge_max_tokens = DEFAULT_JUDGE_MAX_TOKENS
-        self.judge_max_tokens = _positive_int("judge_max_tokens", resolved_judge_max_tokens)
+        self.judge_max_tokens = positive_int("judge_max_tokens", resolved_judge_max_tokens)
         # Configuracion del juez inyectada por el orquestador (SPEC-106 D8): el adapter
         # no la reconstruye desde el entorno.
         self._judge_config = judge_config

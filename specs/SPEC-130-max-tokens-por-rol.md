@@ -1,7 +1,7 @@
 # SPEC-130-max-tokens-por-rol — Tope de salida por rol (`LLM_MAX_TOKENS_<ROL>`)
 
 Estado: active
-Iteracion: 3 (rev. 2026-12-17: `adapter.task_max_tokens` configura en el YAML el tope de la tarea en RAG)
+Iteracion: 4 (rev. 2026-12-24: `adapter.task_max_tokens` tambien en SQL, FR-008)
 Origen: D-043 de `historial/sdd.md` (programa experimental Gemini `G3d`)
 Relacionada con: [[SPEC-103-proveedor-anthropic]], [[SPEC-105-punto-llamada-desacoplado]] (FR-011), [[SPEC-106-roles-intercambiables]], [[SPEC-111-parametros-efectivos-registrados]], [[SPEC-125-proveedor-gemini]], docs/configuracion/LLM_CONFIG.md
 
@@ -47,8 +47,8 @@ aviso `[WARN]` si se define `LLM_MAX_TOKENS_JUDGE` sin `LLM_MODEL_JUDGE`
 
 Excluye: campos nuevos en YAML (`models.reflection_max_tokens`, para mantener
 una sola via y no atar YAMLs a modelos); modificar los topes fijos por llamada
-de los adapters `classifier` (`50`), `sql` (`200`) y `rag` (`400` tarea, salvo
-`adapter.task_max_tokens` en el YAML, FR-007;
+de los adapters `classifier` (`50`), `sql` (`200`) y `rag` (`400` tarea; en ambos,
+salvo `adapter.task_max_tokens` en el YAML, FR-007 y FR-008;
 `adapter.judge_max_tokens` / `RAG_JUDGE_MAX_TOKENS` default `600` juez) en
 `gepa_standalone`, por lo que `LLM_MAX_TOKENS_TASK` solo afecta al adapter
 `extractor` y `LLM_MAX_TOKENS_JUDGE` no cambia la llamada real del juez RAG;
@@ -108,6 +108,9 @@ de `run.json` (`effective_params()` ya registra `max_tokens` y
   para el juez. Sin el campo, el tope MUST seguir en `400`. Un valor invalido MUST
   rechazarse al validar la config. `LLM_MAX_TOKENS_TASK` sigue sin efecto en RAG.
   Motivo: `400` corto una respuesta con pasos explicitos (D-039 (a)).
+- FR-008 (iteracion 4) En SQL, `adapter.task_max_tokens` del YAML MUST seguir la
+  misma regla que FR-007, con default `200`. `LLM_MAX_TOKENS_TASK` sigue sin
+  efecto en SQL.
 
 ## Criterios de exito (medibles, agnosticos a tecnologia)
 
@@ -163,4 +166,5 @@ de `run.json` (`effective_params()` ya registra `max_tokens` y
 | FR-005 | `shared/llm/config.py` (`_JUDGE_ROLE_VARS`, `resolve_judge_config`); `tests/test_judge_role.py::TestYamlOverridesAndInjection::test_judge_max_tokens_env_warns_without_judge_model_and_rag_keeps_adapter_cap` |
 | FR-006 | `shared/llm/reflection.py` (`ReflectionGuard.run`); `tests/test_reflection_guard.py::TestReflectionProposer::test_retry_of_failed_iteration_does_not_call_again` (parametrizado con `formato` y `presupuesto` + conteo en `usage`) |
 | FR-007 | `gepa_standalone/adapters/simple_rag_adapter.py`, `gepa_standalone/config_schema.py`, `gepa_standalone/universal_optimizer.py::initialize_adapter`; `tests/test_universal_optimizer_configs.py` (`test_rag_task_max_tokens_from_yaml_or_default`), `tests/test_rag_judge_json.py` (validacion y llamada) |
+| FR-008 | `gepa_standalone/adapters/simple_sql_adapter.py`, `gepa_standalone/config_schema.py`, `gepa_standalone/universal_optimizer.py::initialize_adapter`; `tests/test_universal_optimizer_configs.py` (`test_sql_task_max_tokens_from_yaml_or_default`), `tests/test_rag_judge_json.py` (`test_sql_rejects_invalid_task_max_tokens`) |
 | SC-001..SC-005 | Tests citados arriba + `./shared/utils/ci_local.sh` en verde |

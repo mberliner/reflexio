@@ -46,6 +46,8 @@ class TelemetryBucket:
     reasoning_zero_calls: int = 0
     retries: int = 0
     latencies_s: list[float] = field(default_factory=list)
+    reasoning_tokens_per_call: list[int | None] = field(default_factory=list)
+    completion_tokens_per_call: list[int | None] = field(default_factory=list)
 
 
 def _percentile(sorted_values: list[float], pct: float) -> float | None:
@@ -109,8 +111,13 @@ class UsageTracker:
         *,
         latency_s: float | None = None,
         retries: int = 0,
+        completion_tokens: int | None = None,
     ) -> None:
-        """Add per-call reasoning tokens, successful attempt latency and retry count."""
+        """Add per-call reasoning/completion tokens, successful attempt latency and retries.
+
+        The ``*_per_call`` lists get one entry per call, in completion order (None =
+        not reported). With several threads that order is not the dataset order.
+        """
         bucket_name = _normalize_role(role)
         with self._lock:
             bucket = self._telemetry[bucket_name]
@@ -119,6 +126,10 @@ class UsageTracker:
                 bucket.reasoning_tokens += int(reasoning_tokens)
             else:
                 bucket.reasoning_zero_calls += 1
+            bucket.reasoning_tokens_per_call.append(
+                None if reasoning_tokens is None else int(reasoning_tokens)
+            )
+            bucket.completion_tokens_per_call.append(completion_tokens)
             if latency_s is not None:
                 bucket.latencies_s.append(round(float(latency_s), 4))
             bucket.retries += max(0, int(retries))
@@ -155,6 +166,8 @@ class UsageTracker:
                     "reasoning_tokens": b.reasoning_tokens,
                     "reasoning_zero_calls": b.reasoning_zero_calls,
                     "retries": b.retries,
+                    "reasoning_tokens_per_call": list(b.reasoning_tokens_per_call),
+                    "completion_tokens_per_call": list(b.completion_tokens_per_call),
                     "latencies_s": lats,
                     "latency_mean_s": mean_s,
                     "latency_p50_s": _percentile(sorted_lats, 50.0),
@@ -240,4 +253,11 @@ def record_telemetry(
 ) -> None:
     """Extract reasoning tokens and record call telemetry under the given role."""
     reasoning_tokens = extract_reasoning_tokens(response)
-    _tracker.record_telemetry(role, reasoning_tokens, latency_s=latency_s, retries=retries)
+    _, completion_tokens = extract_usage(response)
+    _tracker.record_telemetry(
+        role,
+        reasoning_tokens,
+        latency_s=latency_s,
+        retries=retries,
+        completion_tokens=completion_tokens,
+    )

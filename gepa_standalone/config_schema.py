@@ -44,7 +44,7 @@ class ConfigValidator(BaseConfigValidator):
         },
         "sql": {
             "required": [],
-            "optional": [],
+            "optional": ["task_max_tokens"],
         },
         "rag": {
             "required": [],
@@ -123,12 +123,15 @@ class ConfigValidator(BaseConfigValidator):
             elif len(required_fields) == 0:
                 errors.append("'adapter.required_fields' cannot be empty")
 
-        # Validate rag specific
-        if adapter_type == "rag":
-            for field in ("judge_max_tokens", "task_max_tokens"):
-                value = adapter_config.get(field, 1)
-                if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-                    errors.append(f"'adapter.{field}' must be an integer >= 1, got: {value!r}")
+        # Validate per-call output caps (SPEC-130 FR-007, FR-008)
+        cap_fields = {
+            "rag": ("judge_max_tokens", "task_max_tokens"),
+            "sql": ("task_max_tokens",),
+        }
+        for field in cap_fields.get(adapter_type, ()):
+            value = adapter_config.get(field, 1)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                errors.append(f"'adapter.{field}' must be an integer >= 1, got: {value!r}")
 
         return errors
 
